@@ -277,12 +277,15 @@ export function parseFxc(source: string): ParseResult {
             ),
           );
         }
-      } else if (!Number.isInteger(v) || v <= 0) {
+      } else if (!Number.isInteger(v) || v < 0) {
+        // Size 0 is accepted by FXCoreCmdAsm and reserves one word (probe p33_mem_zero); negative sizes are
+        // rejected (probe e40_mem_negative). Fractional sizes are accepted by FXCoreCmdAsm but their rounding
+        // is UNVERIFIED (2.7 behaves as 3, 0.5 as 0), so we still refuse them.
         diagnostics.push(
           diag(
             'error',
             'ASM_MEM_SIZE',
-            `The size of delay memory "${stmt.name}" must be a whole number above zero.`,
+            `The size of delay memory "${stmt.name}" must be a whole number, 0 or more.`,
             `.mem ${stmt.name} evaluates to ${v}.`,
             stmt.span.line,
           ),

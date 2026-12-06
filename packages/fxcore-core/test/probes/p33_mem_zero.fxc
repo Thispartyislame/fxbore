@@ -1,0 +1,10 @@
+; probe: .mem with size 0 reserves one word (NAME# = NAME, NAME! = 0)
+.mem a 0
+.mem b 3
+.mem c 0
+wrdel a, r0
+wrdel b, r0
+rddel r1, a#
+rddel r1, c
+rddel r1, c#
+ori r1, a!

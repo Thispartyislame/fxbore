@@ -1,0 +1,3 @@
+; probe (official: error): negative .mem size
+.mem a -1
+wrdel a, r0
