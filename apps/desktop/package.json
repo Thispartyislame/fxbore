@@ -11,6 +11,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fxstudio/audio": "workspace:*",
     "@fxstudio/blocks": "workspace:*",
     "@fxstudio/contracts": "workspace:*",
     "@fxstudio/fxcore-core": "workspace:*",

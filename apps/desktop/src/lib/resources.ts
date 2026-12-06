@@ -51,6 +51,13 @@ export const RESOURCE_INFO: Record<ResourceKind, { label: string; beginner: stri
   },
 };
 
+/** Shown on hover (and under the big meter) when the pipeline can't measure a resource (ADR-014). */
+export const UNKNOWN_WHY: Partial<Record<ResourceKind, string>> = {
+  insclks:
+    "The chip's makers haven't published how long each instruction takes yet, so we can't measure this.",
+};
+export const UNKNOWN_WHY_DEFAULT = "The app can't measure this one yet.";
+
 export type MeterLevel = 'ok' | 'warn' | 'over';
 
 export function meterLevel(used: number, available: number): MeterLevel {
@@ -73,15 +80,16 @@ export function meterFill(used: number, available: number): number {
   return Math.min(1, used / available);
 }
 
-/** Biggest consumers of one resource, descending, ties by node id. */
+/** Biggest consumers of one resource, descending, ties by node id. Empty for an unknown resource. */
 export function topConsumers(
   r: ResourceReport,
   kind: ResourceKind,
   n = 3,
 ): Array<{ nodeId: string; amount: number }> {
+  if (r.unknown?.includes(kind)) return [];
   return Object.entries(r.byNode)
     .map(([nodeId, use]) => ({ nodeId, amount: use[kind] ?? 0 }))
-    .filter((x) => x.amount > 0)
+    .filter((x) => Number.isFinite(x.amount) && x.amount > 0)
     .sort((a, b) => b.amount - a.amount || (a.nodeId < b.nodeId ? -1 : 1))
     .slice(0, n);
 }

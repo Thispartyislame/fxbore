@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { FAKES } from './services.ts';
+import { isUnknown } from './services.ts';
 import { patchStore, useCompiled, usePatch } from './store/index.ts';
 import { getLearnMode, setLearnMode, type LearnMode } from './lib/learnMode.ts';
-import { meterLevel, percentText } from './lib/resources.ts';
+import { meterLevel, percentText, UNKNOWN_WHY } from './lib/resources.ts';
 import { Palette } from './components/Palette.tsx';
 import { Canvas } from './components/Canvas.tsx';
 import { Inspector } from './components/Inspector.tsx';
@@ -22,14 +22,28 @@ export const FIRST_LESSON = 'u1-l1-signal-path';
 
 type Theme = 'dark' | 'light';
 
+const TIME_TIP =
+  "Time per sample: every instruction takes a little time. The chip has a fixed amount of time to process each sample of sound. Fill this bar and the effect can't run.";
+
 function TimeBudgetChip() {
   const { report } = useCompiled();
-  const used = report.used.insclks ?? 0;
-  const avail = report.available.insclks ?? 0;
+  if (isUnknown(report, 'insclks')) {
+    return (
+      <span
+        className="budget-chip meter-unknown"
+        title={`Time per sample: unknown. ${UNKNOWN_WHY.insclks}`}
+        data-testid="budget-chip"
+      >
+        Time per sample <strong>unknown</strong>
+      </span>
+    );
+  }
+  const used = report.used.insclks;
+  const avail = report.available.insclks;
   return (
     <span
       className={`budget-chip meter-${meterLevel(used, avail)}`}
-      title="Time per sample: every instruction takes a little time. The chip has a fixed amount of time to process each sample of sound. Fill this bar and the effect can't run."
+      title={TIME_TIP}
       data-testid="budget-chip"
     >
       Time per sample <strong>{percentText(used, avail)}</strong>
@@ -94,14 +108,6 @@ export function App() {
           </div>
           <span className="spacer" />
           <TimeBudgetChip />
-          {(FAKES.compiler || FAKES.audio) && (
-            <span
-              className="badge"
-              title="The compiler and sound engine are stand-ins until the real ones are ready."
-            >
-              Preview build
-            </span>
-          )}
           <button
             type="button"
             className={`btn toggle-btn${learnMode === 'beginner' ? ' is-on' : ''}`}

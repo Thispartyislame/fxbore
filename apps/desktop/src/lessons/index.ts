@@ -1,6 +1,6 @@
 import { useStore } from 'zustand';
 import type { LessonScript } from '@fxstudio/contracts';
-import { blocks, getAudioEngine, loadProject } from '../services.ts';
+import { blocks, currentAudioEngine, loadProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { emptyGraph } from '../store/patchStore.ts';
 import { lessonMarkdown, lessonPatchText } from './content.ts';
@@ -13,7 +13,11 @@ export const lessonStore = createLessonStore({
   patchText: lessonPatchText,
   parsePatch: (text) => loadProject(text).project.patch,
   storage: typeof localStorage === 'undefined' ? undefined : localStorage,
-  play: (source) => void getAudioEngine().setSource({ kind: 'clip', id: source }),
+  // Built-in clips are not in the audio engine yet (A4); until they are, the current source keeps playing.
+  play: (source) =>
+    void currentAudioEngine()
+      ?.setSource({ kind: 'clip', id: source })
+      .catch(() => undefined),
 });
 
 export function useLesson<T>(selector: (s: LessonState) => T): T {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { linesForNodes } from '../lib/code.ts';
+import { DiagnosticList } from './DiagnosticList.tsx';
 
 export function CodePane() {
   const { asm, diagnostics } = useCompiled();
@@ -20,15 +21,7 @@ export function CodePane() {
         This is the program the chip will run, generated from your blocks. Click a line to find the block that
         made it.
       </p>
-      {diagnostics.length > 0 && (
-        <ul className="diagnostics">
-          {diagnostics.map((d, i) => (
-            <li key={i} className={`diag diag-${d.severity}`}>
-              {d.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DiagnosticList diagnostics={diagnostics} testId="diagnostics" />
       <ol className="code" ref={listRef} aria-label="Generated assembly" data-testid="code">
         {asm.lines.map((l, i) => {
           const origin = l.origin;

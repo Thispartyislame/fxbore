@@ -68,9 +68,11 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   // Code pane: selecting Gain highlights its lines; the output now reads from the gain.
   await page.getByTestId('tab-code').click();
   const code = page.getByTestId('code');
-  await expect(code).toContainText('cpy_sc    OUT0, {gain-1::out.out}');
+  await expect(
+    code.locator('.code-line[data-node="output-1"]').filter({ hasText: /cpy_sc\s+out0, r\d+/ }),
+  ).toHaveCount(1);
   await page.getByTestId('node-gain-1').click();
-  await expect(code.locator('.code-line.is-hl').first()).toContainText('util.gain (gain-1)');
+  await expect(code.locator('.code-line.is-hl').filter({ hasText: 'util.gain (gain-1)' })).toHaveCount(1);
   await expect(page.getByTestId('one-liner')).toHaveText('Turns the sound up or down, like a volume knob.');
 
   // Clicking a line selects the block that made it.
