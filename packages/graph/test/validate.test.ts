@@ -30,7 +30,7 @@ describe('validateEdge', () => {
     expect(d.code).toBe('WIRE_TYPE_MISMATCH');
     expect(d.severity).toBe('error');
     expect(d.message).toBe(
-      "A knob signal can't plug into a sound input. Try connecting it to the Gain block's 'Amount' instead.",
+      "A knob signal can't plug into a sound input. Try the Gain block's 'Amount' input instead.",
     );
     expect(d.detail).toContain("'control'");
     expect(d.detail).toContain("'audio'");
