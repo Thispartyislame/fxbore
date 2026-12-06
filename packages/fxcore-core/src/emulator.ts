@@ -185,6 +185,9 @@ class FxCoreEmulator implements Emulator {
   private readonly lfoPhase = new Float64Array(4);
   private readonly lfoS = new Int32Array(4);
   private readonly lfoC = new Int32Array(4);
+  /** Which LFO outputs the loaded program can read (CPY_CS of LFOn_S/_C, CHR); others are not computed. */
+  private readonly needSin = new Uint8Array(4);
+  private readonly needCos = new Uint8Array(4);
   private readonly rampF = new Int32Array(2);
   private readonly rampR = new Int32Array(2);
   private maxTempo = 0;
@@ -224,6 +227,21 @@ class FxCoreEmulator implements Emulator {
       ops[i] = op;
       rf[i] = (w >>> 16) & 0xff;
       mf[i] = w & 0xffff;
+    }
+    // LFO outputs are pure functions of the phase, so skipping the ones no instruction reads changes nothing.
+    this.needSin.fill(0);
+    this.needCos.fill(0);
+    for (let i = 0; i < n; i++) {
+      const sfr = (mf[i] as number) & 0x3f;
+      if (ops[i] === Op.CPY_CS && sfr >= SFR_LFO_SC && sfr < SFR_LFO_SC + 8) {
+        const k = (sfr - SFR_LFO_SC) >> 1;
+        if ((sfr - SFR_LFO_SC) & 1) this.needCos[k] = 1;
+        else this.needSin[k] = 1;
+      } else if (ops[i] === Op.CHR) {
+        const R = rf[i] as number;
+        if (R & 1) this.needCos[(R >> 1) & 3] = 1;
+        else this.needSin[(R >> 1) & 3] = 1;
+      }
     }
     this.ops = ops;
     this.rf = rf;
@@ -312,8 +330,8 @@ class FxCoreEmulator implements Emulator {
     for (let i = 0; i < 4; i++) {
       const w = (this.lfoF[i] as number) / MAX; // radians per sample (DS_V1 p.13)
       const ph = this.lfoPhase[i] as number;
-      this.lfoS[i] = sat(Math.round(Math.sin(ph) * MAX));
-      this.lfoC[i] = sat(Math.round(Math.cos(ph) * MAX));
+      if (this.needSin[i]) this.lfoS[i] = sat(Math.round(Math.sin(ph) * MAX));
+      if (this.needCos[i]) this.lfoC[i] = sat(Math.round(Math.cos(ph) * MAX));
       let next = ph + w;
       if (next > Math.PI) next -= 2 * Math.PI;
       else if (next < -Math.PI) next += 2 * Math.PI;
@@ -322,8 +340,9 @@ class FxCoreEmulator implements Emulator {
     for (let i = 0; i < 2; i++) this.rampR[i] = ((this.rampR[i] as number) + (this.rampF[i] as number)) | 0;
     for (let i = 0; i < 6; i++) {
       // smth += (raw - smth) >> K, each sample (DS_V1 p.22)
+      // raw and smth both lie in 0 .. 2^31 - 1, so the difference fits 32 bits and >> K is floor(d / 2^K).
       const s = this.potSmth[i] as number;
-      this.potSmth[i] = s + Math.floor(((this.potRaw[i] as number) - s) / 2 ** (this.potK[i] as number));
+      this.potSmth[i] = s + (((this.potRaw[i] as number) - s) >> (this.potK[i] as number));
     }
     const c = this.controls;
     let db = 0;
@@ -426,14 +445,10 @@ class FxCoreEmulator implements Emulator {
     }
   }
 
-  private readDelay(addr: number): number {
-    return (this.delay[(addr + this.counter) & DELAY_MASK] as number) * 65536;
-  }
-
   /** One pass of the program (the PC starts at 0 every sample, DS_V1 p.8). */
   private run(): void {
     const r = this.regs;
-    const { ops, rf, mf, count } = this;
+    const { ops, rf, mf, count, delay, mregs, counter } = this;
     for (let pc = 0; pc < count; pc++) {
       const op = ops[pc] as number;
       const R = rf[pc] as number;
@@ -506,10 +521,10 @@ class FxCoreEmulator implements Emulator {
           this.mac(x, (M << 16) | 0);
           break;
         case Op.MACRD: // ACC64 += reg * {[ADDRESS], 0x0000} (p.18)
-          this.mac(x, this.readDelay(M & DELAY_MASK) | 0);
+          this.mac(x, ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0);
           break;
         case Op.MACID: // ACC64 += {S.7, 0x000000} * {[ADDRESS], 0x0000} (p.19)
-          this.mac((R << 24) | 0, this.readDelay(M & DELAY_MASK) | 0);
+          this.mac((R << 24) | 0, ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0);
           break;
         case Op.MACHRR: // ACC64 += X * (Y >> 3), S3.60 (p.19)
           this.mac(x, y >> 3);
@@ -518,10 +533,16 @@ class FxCoreEmulator implements Emulator {
           this.mac(x, (((M << 16) >> 19) << 16) | 0);
           break;
         case Op.MACHRD: // ACC64 += reg * {[ADDRESS] >> 3, 0x0000} (p.20)
-          this.mac(x, ((this.readDelay(M & DELAY_MASK) >> 19) << 16) | 0);
+          this.mac(
+            x,
+            ((((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) >> 19) << 16) | 0,
+          );
           break;
         case Op.MACHID: // ACC64 += {S.7, 0x000000} * {[ADDRESS] >> 3, 0x0000} (p.20)
-          this.mac((R << 24) | 0, ((this.readDelay(M & DELAY_MASK) >> 19) << 16) | 0);
+          this.mac(
+            (R << 24) | 0,
+            ((((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) >> 19) << 16) | 0,
+          );
           break;
         case Op.LOG2:
           r[ACC] = log2S526(x);
@@ -549,7 +570,7 @@ class FxCoreEmulator implements Emulator {
         // writes the old ACC32 (its top 16 bits, as WRDEL) before ACC32 is replaced.
         case Op.APA: {
           // ACC32 = [ADDRESS] * S.7 + ACC32, R15 = [ADDRESS]
-          const t = this.readDelay(M & DELAY_MASK) | 0;
+          const t = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           r[ACC] = sat(mulFrac(t, (R << 24) | 0) + (r[ACC] as number));
           r[15] = t;
           break;
@@ -557,46 +578,46 @@ class FxCoreEmulator implements Emulator {
         case Op.APB: {
           // [ADDRESS] = ACC32, ACC32 = ACC32 * S.7 + R15
           const a = r[ACC] as number;
-          this.delay[((M & DELAY_MASK) + this.counter) & DELAY_MASK] = a >> 16;
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
           r[ACC] = sat(mulFrac(a, (R << 24) | 0) + (r[15] as number));
           break;
         }
         case Op.APRA: {
           // ACC32 = [ADDRESS] * -CREG + ACC32, R15 = [ADDRESS]; -(-1.0) saturates as NEG does (UNVERIFIED)
-          const t = this.readDelay(M & DELAY_MASK) | 0;
+          const t = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
           r[15] = t;
           break;
         }
         case Op.APRB: {
           const a = r[ACC] as number;
-          this.delay[((M & DELAY_MASK) + this.counter) & DELAY_MASK] = a >> 16;
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
           r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
           break;
         }
         case Op.APRRA: {
           // ACC32 = @CREGY[14:0] * -CREGX + ACC32, R15 = @CREGY[14:0] (@: counter added, as RDDELX)
-          const t = this.readDelay(y & DELAY_MASK) | 0;
+          const t = ((delay[((y & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
           r[15] = t;
           break;
         }
         case Op.APRRB: {
           const a = r[ACC] as number;
-          this.delay[((y & DELAY_MASK) + this.counter) & DELAY_MASK] = a >> 16;
+          delay[((y & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
           r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
           break;
         }
         case Op.APMA: {
           // ACC32 = MREG * -CREG + ACC32, R15 = MREG
-          const t = this.mregs[M & 0x7f] as number;
+          const t = mregs[M & 0x7f] as number;
           r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
           r[15] = t;
           break;
         }
         case Op.APMB: {
           const a = r[ACC] as number;
-          this.mregs[M & 0x7f] = a;
+          mregs[M & 0x7f] = a;
           r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
           break;
         }
@@ -604,37 +625,37 @@ class FxCoreEmulator implements Emulator {
           r[R & 0x1f] = y;
           break;
         case Op.CPY_CM:
-          r[R & 0x1f] = this.mregs[M & 0x7f] as number;
+          r[R & 0x1f] = mregs[M & 0x7f] as number;
           break;
         case Op.CPY_CS:
           r[R & 0x1f] = this.readSfr(M & 0x3f) | 0;
           break;
         case Op.CPY_MC:
-          this.mregs[M & 0x7f] = x;
+          mregs[M & 0x7f] = x;
           break;
         case Op.CPY_SC:
           this.writeSfr(M & 0x3f, x);
           break;
         case Op.CPY_CMX:
-          r[R & 0x1f] = this.mregs[y & 0x7f] as number;
+          r[R & 0x1f] = mregs[y & 0x7f] as number;
           break;
         case Op.RDDEL:
-          r[R & 0x1f] = this.readDelay(M & DELAY_MASK) | 0;
+          r[R & 0x1f] = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDEL:
-          this.delay[((M & DELAY_MASK) + this.counter) & DELAY_MASK] = x >> 16; // CREG31:16 (p.27)
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = x >> 16; // CREG31:16 (p.27)
           break;
         case Op.RDDELX:
-          r[R & 0x1f] = this.readDelay(y & DELAY_MASK) | 0;
+          r[R & 0x1f] = ((delay[((y & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDELX:
-          this.delay[((x & DELAY_MASK) + this.counter) & DELAY_MASK] = y >> 16;
+          delay[((x & DELAY_MASK) + counter) & DELAY_MASK] = y >> 16;
           break;
         case Op.RDDIRX:
-          r[R & 0x1f] = ((this.delay[y & DELAY_MASK] as number) * 65536) | 0;
+          r[R & 0x1f] = ((delay[y & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDIRX:
-          this.delay[x & DELAY_MASK] = y >> 16;
+          delay[x & DELAY_MASK] = y >> 16;
           break;
         case Op.WRDLD:
           r[R & 0x1f] = (M << 16) | 0; // Imm16 into bits 31:16, zeros below (p.28)
@@ -686,8 +707,8 @@ class FxCoreEmulator implements Emulator {
           const depth = ((r[15] as number) >>> 16) & 0x7fff;
           const pos = ((w + TWO31) / 2 ** 32) * depth; // LFO scaled to 0..1 (DS_V1 p.14)
           const i = Math.floor(pos);
-          const a = this.readDelay((M & DELAY_MASK) + i);
-          const b = this.readDelay((M & DELAY_MASK) + i + 1);
+          const a = (delay[((M & DELAY_MASK) + i + counter) & DELAY_MASK] as number) * 65536;
+          const b = (delay[((M & DELAY_MASK) + i + 1 + counter) & DELAY_MASK] as number) * 65536;
           r[ACC] = sat(Math.floor(a + (b - a) * (pos - i)));
           break;
         }
@@ -698,8 +719,8 @@ class FxCoreEmulator implements Emulator {
         case Op.INTERP: {
           // ACC32 = ([b + 1] - [b]) * (CREG15:0 << 15) + [b], b = CREG30:16 + ADDRESS (p.38)
           const base = ((x >>> 16) & 0x7fff) + (M & DELAY_MASK);
-          const s0 = this.readDelay(base);
-          const s1 = this.readDelay(base + 1);
+          const s0 = (delay[(base + counter) & DELAY_MASK] as number) * 65536;
+          const s1 = (delay[(base + 1 + counter) & DELAY_MASK] as number) * 65536;
           r[ACC] = sat(mulFrac(s1 - s0, (x & 0xffff) * 32768) + s0);
           break;
         }
