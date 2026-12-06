@@ -5,8 +5,16 @@ on:
   pull_request:
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Target platforms are Windows and macOS (Steve); Linux is dev/CI only.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
+      # Windows runners default to core.autocrlf=true, which would check text files out with CRLF: Prettier
+      # (endOfLine "lf") and the byte-exact lesson-file tests would then fail on every file. The repo is LF.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -18,13 +26,29 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      # Built-in clips must be bit-identical in JavaScriptCore (WKWebView, the macOS app's engine) and V8.
+      - name: Clips render identically under JavaScriptCore
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          JSC=$(ls /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Helpers/jsc \
+                   /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Resources/jsc 2>/dev/null | head -1)
+          if [ -z "$JSC" ]; then echo "jsc shell not found"; exit 1; fi
+          echo "Using $JSC"
+          node packages/audio/scripts/clips-engine-check.mjs "$JSC"
   rust:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml
   e2e:
+    # Linux only: the e2e suite drives Chromium, which is the same engine on every OS. The OS-specific webviews
+    # (WKWebView, WebView2) are only reachable through a Tauri build (M5 installers).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
