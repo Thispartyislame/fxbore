@@ -1,10 +1,10 @@
 /**
  * The ONLY place the UI touches other agents' packages.
- * Real: block library (@fxstudio/blocks), validation, lowering and project files (@fxstudio/graph),
- *       chip limits (@fxstudio/fxcore-core).
- * Fake (src/fakes/): compile(ir) and the audio engine, until A1's backend/emulator are ready. To go live:
- *   import { compile, toolchain } from '@fxstudio/fxcore-core';
- *   import { createAudioEngine } from '@fxstudio/audio';
+ * Block library (@fxstudio/blocks); validation, lowering and project files (@fxstudio/graph);
+ * compile, assemble, chip limits and the emulator (@fxstudio/fxcore-core); the audio engine (@fxstudio/audio).
+ *
+ * Pipeline per graph: lower(graph) -> compile(ir) -> toolchain.assemble(asm text) -> ProgramImage, which the
+ * simulator runs on the real emulator. Every number the UI shows comes out of this pipeline.
  */
 import type {
   AsmProgram,
@@ -13,10 +13,13 @@ import type {
   BlockType,
   ChipLimits,
   Diagnostic,
+  NodeId,
   PatchGraph,
   PortRef,
   ProgramImage,
   ProjectFile,
+  ResourceKind,
+  ResourceReport,
 } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import {
@@ -29,15 +32,17 @@ import {
   validateGraph as graphValidateGraph,
   type LoadResult,
 } from '@fxstudio/graph';
-import { FXCORE_LIMITS } from '@fxstudio/fxcore-core';
-import { fakeCompile, type CompileResult } from './fakes/compile.ts';
-import { createFakeAudioEngine, fakeAssemble } from './fakes/audioEngine.ts';
+import {
+  availableResources,
+  compile,
+  createEmulator,
+  EmulatorUnsupportedError,
+  FXCORE_LIMITS,
+  toolchain,
+} from '@fxstudio/fxcore-core';
 
-export type { CompileResult, LoadResult };
+export type { LoadResult };
 export { ProjectLoadError } from '@fxstudio/graph';
-
-/** What is still a stand-in. The UI shows a badge and labels placeholder output. */
-export const FAKES = { compiler: true, audio: true } as const;
 
 export const chipLimits: ChipLimits = FXCORE_LIMITS;
 
@@ -51,15 +56,170 @@ export function validateGraph(g: PatchGraph): Diagnostic[] {
   return graphValidateGraph(g, blocks);
 }
 
-/** graph -> lower() (real) -> compile() (fake). Lowering diagnostics come first. */
-export function compilePatch(g: PatchGraph): CompileResult {
-  const { ir, diagnostics } = lower(g, blocks);
-  const r = fakeCompile(ir, chipLimits, (id) => hiddenOwner(id)?.node ?? id);
-  return { ...r, diagnostics: [...diagnostics, ...r.diagnostics] };
+/** Can the simulator run this program? `ok: false` means the simulator plays silence, never the dry sound. */
+export type SimStatus =
+  { ok: true } | { ok: false; reason: 'no-program' | 'unsupported'; message: string; detail?: string };
+
+export interface CompileResult {
+  asm: AsmProgram;
+  /** Usage per node is keyed by the **visible** node (hidden control nodes are folded into their owner). */
+  report: ResourceReport;
+  /** Lowering, compile and assembler diagnostics, in that order. */
+  diagnostics: Diagnostic[];
+  /** The assembled program, or null if any step reported an error. */
+  image: ProgramImage | null;
+  sim: SimStatus;
 }
 
-export function assemble(asm: AsmProgram): ProgramImage {
-  return fakeAssemble(asm);
+/** Visible node that owns a (possibly hidden, `owner#param`) IR node id (ADR-014). */
+export function ownerOf(nodeId: NodeId): NodeId {
+  return hiddenOwner(nodeId)?.node ?? nodeId;
+}
+
+/**
+ * True when the pipeline could not compute this resource (ADR-014). Today that is the time budget: no
+ * document gives per-instruction clock costs, so compile reports `unknown: ['insclks']` and/or NaN.
+ */
+export function isUnknown(report: ResourceReport, kind: ResourceKind): boolean {
+  if (report.unknown?.includes(kind)) return true;
+  const v = report.used[kind];
+  return typeof v !== 'number' || !Number.isFinite(v);
+}
+
+const errorsIn = (ds: readonly Diagnostic[]) => ds.some((d) => d.severity === 'error');
+
+function emptyReport(sampleRate: number): ResourceReport {
+  const zero = {
+    instructions: 0,
+    insclks: 0,
+    coreRegs: 0,
+    mregs: 0,
+    delayWords: 0,
+    sineLfos: 0,
+    rampLfos: 0,
+  };
+  return { used: zero, available: availableResources(sampleRate), byNode: {} };
+}
+
+function bugDiagnostic(step: string, e: unknown): Diagnostic {
+  return {
+    severity: 'error',
+    code: 'APP_PIPELINE_CRASH',
+    message: `Something went wrong while ${step}. This is a bug in the app, not your patch. Your work is safe.`,
+    detail: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+  };
+}
+
+/** Fold hidden control nodes into their visible owner, for highlighting and "biggest users". */
+function toVisible(asm: AsmProgram, report: ResourceReport): { asm: AsmProgram; report: ResourceReport } {
+  const lines = asm.lines.map((l) =>
+    l.origin && ownerOf(l.origin.nodeId) !== l.origin.nodeId
+      ? { ...l, origin: { ...l.origin, nodeId: ownerOf(l.origin.nodeId) } }
+      : l,
+  );
+  const byNode: ResourceReport['byNode'] = {};
+  for (const id of Object.keys(report.byNode).sort()) {
+    const into = (byNode[ownerOf(id)] ??= {});
+    for (const [k, n] of Object.entries(report.byNode[id] ?? {}) as Array<[ResourceKind, number]>)
+      into[k] = (into[k] ?? 0) + n;
+  }
+  return { asm: { ...asm, lines }, report: { ...report, byNode } };
+}
+
+/** One emulator on the main thread, only to ask "will the simulator accept this program?". */
+let probe: ReturnType<typeof createEmulator> | null = null;
+export function simStatusFor(image: ProgramImage | null, diagnostics: readonly Diagnostic[]): SimStatus {
+  if (!image) {
+    const first = diagnostics.find((d) => d.severity === 'error');
+    return {
+      ok: false,
+      reason: 'no-program',
+      message: "The simulator is silent because this patch can't be turned into a chip program yet.",
+      ...(first ? { detail: first.message } : {}),
+    };
+  }
+  try {
+    probe ??= createEmulator(48000);
+    probe.load(image);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof EmulatorUnsupportedError)
+      return {
+        ok: false,
+        reason: 'unsupported',
+        message:
+          "The simulator can't play this patch yet: it uses a chip instruction the simulator doesn't know. It plays silence instead. The program itself is fine for the real chip.",
+        detail: e.message,
+      };
+    throw e;
+  }
+}
+
+/** graph -> lower() -> compile() -> assemble(). Never throws; failures come back as diagnostics. */
+export function compilePatch(g: PatchGraph): CompileResult {
+  const diagnostics: Diagnostic[] = [];
+  const fail = (asm: AsmProgram, report: ResourceReport): CompileResult => ({
+    asm,
+    report,
+    diagnostics,
+    image: null,
+    sim: simStatusFor(null, diagnostics),
+  });
+  const rate = g.globals.sampleRate;
+  const empty: AsmProgram = { name: g.globals.programName, lines: [] };
+
+  let ir;
+  try {
+    const lowered = lower(g, blocks);
+    ir = lowered.ir;
+    diagnostics.push(...lowered.diagnostics);
+  } catch (e) {
+    diagnostics.push(bugDiagnostic('reading your blocks', e));
+    return fail(empty, emptyReport(rate));
+  }
+  if (errorsIn(diagnostics)) return fail(empty, emptyReport(rate));
+
+  let compiled;
+  try {
+    compiled = compile(ir);
+  } catch (e) {
+    diagnostics.push(bugDiagnostic('turning your blocks into chip code', e));
+    return fail(empty, emptyReport(rate));
+  }
+  diagnostics.push(...compiled.diagnostics);
+  const { asm, report } = toVisible(compiled.asm, compiled.report);
+  if (errorsIn(compiled.diagnostics)) return fail(asm, report);
+
+  let image: ProgramImage | null = null;
+  try {
+    const a = toolchain.assemble(asmText(asm), { name: g.globals.programName });
+    diagnostics.push(...a.diagnostics);
+    if (!errorsIn(a.diagnostics) && a.image) image = a.image;
+  } catch (e) {
+    diagnostics.push(bugDiagnostic('assembling the chip program', e));
+  }
+  if (!image) return fail(asm, report);
+  return { asm, report, diagnostics, image, sim: simStatusFor(image, diagnostics) };
+}
+
+export function asmText(asm: AsmProgram): string {
+  return asm.lines.map((l) => l.text).join('\n') + '\n';
+}
+
+/** A program with no instructions: every output stays at zero. What the simulator plays when it can't run. */
+let silent: ProgramImage | null = null;
+export function silentImage(): ProgramImage {
+  if (!silent) {
+    const a = toolchain.assemble('; silence\n', { name: 'silence' });
+    if (!a.image) throw new Error(`could not assemble the silent program: ${a.diagnostics[0]?.detail ?? ''}`);
+    silent = a.image;
+  }
+  return silent;
+}
+
+/** What the simulator should load for a compile result: the program, or silence. */
+export function simImage(r: CompileResult): ProgramImage {
+  return r.sim.ok && r.image ? r.image : silentImage();
 }
 
 export const APP_VERSION = '0.0.0';
@@ -85,7 +245,19 @@ export function loadProject(json: string): LoadResult {
 }
 
 let engine: AudioEngine | null = null;
-export function getAudioEngine(): AudioEngine {
-  engine ??= createFakeAudioEngine();
+/**
+ * The simulator's audio engine: A4's AudioWorklet host running A1's emulator (ADR-010). Created on first use,
+ * so importing this module never touches Web Audio (Node tests import it).
+ */
+export async function getAudioEngine(sampleRate = 48000): Promise<AudioEngine> {
+  if (!engine) {
+    const { createSimEngine } = await import('./audio/engine.ts');
+    engine ??= createSimEngine(sampleRate);
+  }
+  return engine;
+}
+
+/** The engine if Play has been pressed at least once, else null (nothing is created). */
+export function currentAudioEngine(): AudioEngine | null {
   return engine;
 }

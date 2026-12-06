@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { linesForNodes } from '../lib/code.ts';
+import { DiagnosticList } from './DiagnosticList.tsx';
 
 export function CodePane() {
   const { asm, diagnostics } = useCompiled();
@@ -10,8 +11,10 @@ export function CodePane() {
 
   // Bring the first highlighted line into view when the selection changes.
   useEffect(() => {
-    const first = listRef.current?.querySelector('.code-line.is-hl');
-    first?.scrollIntoView?.({ block: 'nearest' });
+    // Scroll only the code list (not the page) so the block's lines start at the top of the pane.
+    const list = listRef.current;
+    const first = list?.querySelector<HTMLElement>('.code-line.is-hl');
+    if (list && first) list.scrollTop = first.offsetTop - list.offsetTop;
   }, [hl]);
 
   return (
@@ -20,15 +23,7 @@ export function CodePane() {
         This is the program the chip will run, generated from your blocks. Click a line to find the block that
         made it.
       </p>
-      {diagnostics.length > 0 && (
-        <ul className="diagnostics">
-          {diagnostics.map((d, i) => (
-            <li key={i} className={`diag diag-${d.severity}`}>
-              {d.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DiagnosticList diagnostics={diagnostics} testId="diagnostics" />
       <ol className="code" ref={listRef} aria-label="Generated assembly" data-testid="code">
         {asm.lines.map((l, i) => {
           const origin = l.origin;

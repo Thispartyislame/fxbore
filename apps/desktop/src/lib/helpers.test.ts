@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ParamDef } from '@fxstudio/contracts';
 import { BLOCKS, utilGain } from '@fxstudio/blocks';
 import { validateEdge } from '@fxstudio/graph';
-import { FXCORE_LIMITS } from '@fxstudio/fxcore-core';
-import { PLACEHOLDER_BANNER } from '../fakes/compile.ts';
 import { compilePatch } from '../services.ts';
 import { createPatchStore } from '../store/patchStore.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from './format.ts';
@@ -87,6 +85,10 @@ describe('resources', () => {
     expect(percentText(0, 3500)).toBe('0%');
     expect(percentText(350, 3500)).toBe('10%');
   });
+  it('lists no top consumers for a resource the pipeline cannot measure', () => {
+    const { report } = compilePatch(wiredGraph());
+    expect(topConsumers({ ...report, unknown: ['instructions'] }, 'instructions')).toEqual([]);
+  });
   it('puts the execution-time budget first with the agreed beginner wording', () => {
     expect(RESOURCE_ORDER[0]).toBe('insclks');
     expect(RESOURCE_INFO.insclks.label).toBe('Time per sample');
@@ -100,25 +102,21 @@ describe('resources', () => {
   });
 });
 
-describe('real lowering + fake compile', () => {
-  it('labels the listing as placeholder and tags origins', () => {
-    const g = wiredGraph();
-    const { asm, report } = compilePatch(g);
-    expect(asm.lines[1]?.text).toBe(PLACEHOLDER_BANNER);
-    const order = asm.lines.filter((l) => l.text.startsWith('; ---')).map((l) => l.origin?.nodeId);
-    expect(order).toEqual(['input-1', 'gain-1', 'output-1']);
+describe('code pane origins', () => {
+  it('tags lines with the block that made them', () => {
+    const { asm } = compilePatch(wiredGraph());
+    expect(asm.lines.some((l) => /placeholder/i.test(l.text))).toBe(false);
     const gainLines = linesForNodes(asm, ['gain-1']);
     expect(gainLines.length).toBeGreaterThan(0);
     expect(nodeForLine(asm, gainLines[0]!)).toBe('gain-1');
     expect(nodeForLine(asm, 0)).toBeUndefined();
-    expect(report.used.insclks).toBe(report.used.instructions);
-    expect(report.available.insclks).toBe(FXCORE_LIMITS.insclksPerSample(48000).value);
     expect(linesForNodes(asm, [])).toEqual([]);
   });
   it('is deterministic', () => {
     const a = compilePatch(wiredGraph());
     const b = compilePatch(wiredGraph());
     expect(a.asm).toEqual(b.asm);
+    expect(a.image?.digest).toBe(b.image?.digest);
   });
 });
 

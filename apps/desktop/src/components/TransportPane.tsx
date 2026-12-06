@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
-import type { ControlState, Meter, TestSignal } from '@fxstudio/contracts';
-import { assemble, getAudioEngine } from '../services.ts';
-import { useCompiled } from '../store/index.ts';
+import { useEffect, useRef, useState } from 'react';
+import type { AudioEngine, ControlState, Meter, TestSignal } from '@fxstudio/contracts';
+import { getAudioEngine, simImage, type CompileResult } from '../services.ts';
+import { useCompiled, usePatch } from '../store/index.ts';
 import { Knob } from './Knob.tsx';
 import { lessonStore } from '../lessons/index.ts';
+
+/** Wait this long after the last edit before reloading the program, so dragging a slider doesn't flood it. */
+export const RELOAD_DEBOUNCE_MS = 150;
 
 const SOURCES: Array<{ value: TestSignal; label: string; hint: string }> = [
   {
@@ -28,40 +31,88 @@ export const initialControls = (): ControlState => ({
   enabled: true,
 });
 
+function statusText(running: boolean, compiled: CompileResult, error: string | null): string {
+  if (error) return error;
+  if (!compiled.sim.ok) return compiled.sim.message;
+  return running
+    ? 'Playing: your patch is running on a simulated FXCore chip.'
+    : 'Press Play to hear your patch run on a simulated FXCore chip.';
+}
+
 export function TransportPane() {
-  const engine = getAudioEngine();
-  const { asm } = useCompiled();
-  const [running, setRunning] = useState(engine.running);
+  const compiled = useCompiled();
+  const sampleRate = usePatch((s) => s.graph.globals.sampleRate);
+  const [engine, setEngine] = useState<AudioEngine | null>(null);
+  const [running, setRunning] = useState(false);
   const [source, setSource] = useState<TestSignal>('sine');
   const [controls, setControls] = useState<ControlState>(initialControls);
   const [leds, setLeds] = useState<[boolean, boolean]>([false, false]);
   const [meter, setMeter] = useState<Meter | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadedDigest, setLoadedDigest] = useState<string | null>(null);
+  const latest = useRef(compiled);
+  latest.current = compiled;
 
-  useEffect(() => engine.onUserOutputs(setLeds), [engine]);
-  useEffect(() => engine.onMeter(setMeter), [engine]);
-  useEffect(() => engine.setControls(controls), [engine, controls]);
-  // Hot-reload the program while playing, so every change is heard straight away.
+  useEffect(() => engine?.onUserOutputs(setLeds), [engine]);
+  useEffect(() => engine?.onMeter(setMeter), [engine]);
+  useEffect(() => engine?.setControls(controls), [engine, controls]);
+
+  const loaded = useRef<string | null>(null);
+  /**
+   * Load the program (or silence, if the simulator can't run it) and remember what is playing. Edits that
+   * don't change the program (moving a block, renaming) don't reload, so echoes and reverb tails keep going.
+   */
+  const loadInto = async (e: AudioEngine, r: CompileResult, force = false) => {
+    const image = simImage(r);
+    if (!force && image.digest === loaded.current) return;
+    try {
+      await e.load(image);
+      loaded.current = image.digest;
+      setLoadedDigest(image.digest);
+      setError(null);
+    } catch (err) {
+      setError(
+        `The simulator couldn't load this program, so it plays nothing. (${err instanceof Error ? err.message : String(err)})`,
+      );
+    }
+  };
+
+  // Reload the program while playing, so every change is heard straight away. Audio keeps running.
   useEffect(() => {
-    if (running) void engine.load(assemble(asm));
-  }, [engine, asm, running]);
+    if (!engine || !running) return;
+    const t = setTimeout(() => void loadInto(engine, latest.current), RELOAD_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [engine, running, compiled]);
 
   const play = async () => {
-    await engine.load(assemble(asm));
-    await engine.setSource({ kind: 'test', signal: source });
-    await engine.start();
-    setRunning(true);
-    lessonStore.getState().markAuditioned();
+    try {
+      const e = engine ?? (await getAudioEngine(sampleRate));
+      setEngine(e);
+      e.setControls(controls);
+      await loadInto(e, latest.current, true);
+      await e.setSource({ kind: 'test', signal: source });
+      await e.start();
+      setRunning(true);
+      lessonStore.getState().markAuditioned();
+    } catch (err) {
+      setError(
+        `The simulator couldn't start sound on this computer. (${err instanceof Error ? err.message : String(err)})`,
+      );
+    }
   };
   const stop = async () => {
-    await engine.stop();
+    await engine?.stop();
     setRunning(false);
+    setMeter(null);
   };
   const pickSource = (s: TestSignal) => {
     setSource(s);
-    void engine.setSource({ kind: 'test', signal: s });
+    void engine?.setSource({ kind: 'test', signal: s });
   };
   const patch = (p: Partial<ControlState>) => setControls((c) => ({ ...c, ...p }));
-  const level = meter ? Math.max(0, Math.min(1, (meter.peakDb[0] + 60) / 60)) : 0;
+  const peak = meter ? Math.max(meter.peakDb[0], meter.peakDb[1]) : -Infinity;
+  const level = Number.isFinite(peak) ? Math.max(0, Math.min(1, (peak + 60) / 60)) : 0;
+  const problem = !!error || !compiled.sim.ok;
 
   return (
     <div className="transport" data-tour="transport">
@@ -86,7 +137,12 @@ export function TransportPane() {
             ))}
           </select>
         </label>
-        <div className="out-meter" title="How loud the output is. Red means clipping (too loud).">
+        <div
+          className="out-meter"
+          title="How loud the output is. Red means clipping (too loud)."
+          data-testid="out-meter"
+          data-peak-db={Number.isFinite(peak) ? peak.toFixed(1) : '-inf'}
+        >
           <span>Level</span>
           <div
             className={`meter-bar${meter?.clipped ? ' is-clip' : ''}`}
@@ -99,8 +155,15 @@ export function TransportPane() {
             <div className="meter-fill" style={{ width: `${level * 100}%` }} />
           </div>
         </div>
-        <p className="pane-hint transport-hint">
-          Simulator preview: the sound engine is not connected yet, so nothing plays out loud.
+        <p
+          className={`pane-hint transport-hint${problem ? ' is-problem' : ''}`}
+          role="status"
+          data-testid="sim-status"
+          data-sim={error ? 'error' : compiled.sim.ok ? 'ok' : compiled.sim.reason}
+          data-loaded={running ? (loadedDigest ?? '') : ''}
+          title={!error && !compiled.sim.ok ? compiled.sim.detail : undefined}
+        >
+          {statusText(running, compiled, error)}
         </p>
       </div>
 
