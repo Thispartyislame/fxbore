@@ -11,8 +11,10 @@ export function CodePane() {
 
   // Bring the first highlighted line into view when the selection changes.
   useEffect(() => {
-    const first = listRef.current?.querySelector('.code-line.is-hl');
-    first?.scrollIntoView?.({ block: 'nearest' });
+    // Scroll only the code list (not the page) so the block's lines start at the top of the pane.
+    const list = listRef.current;
+    const first = list?.querySelector<HTMLElement>('.code-line.is-hl');
+    if (list && first) list.scrollTop = first.offsetTop - list.offsetTop;
   }, [hl]);
 
   return (
