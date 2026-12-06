@@ -381,3 +381,39 @@ export function multiCases(): Case[] {
     },
   ];
 }
+
+/** A realistic pedal for throughput and regression tests: drive -> tone -> chorus -> delay -> mixer. */
+const potB = (index: number, min: number, max: number): ParamBinding => ({
+  kind: 'pot',
+  index: index as 0,
+  min,
+  max,
+  curve: 'linear',
+  smoothingMs: 0,
+  invert: false,
+});
+
+export function realisticPedal(): PatchGraph {
+  return graph(
+    'perf pedal',
+    [
+      ['in', 'io.input'],
+      ['drive', 'dyn.drive', { drive: c(18), level: potB(0, -24, 0) }],
+      ['tone', 'filter.onepole', { freq: potB(1, 500, 8000) }],
+      ['cho', 'mod.chorus', { rate: c(0.8), mix: c(50) }],
+      ['dly', 'time.delay', { time: potB(2, 50, 500), feedback: potB(3, 0, 70) }],
+      ['mix', 'util.mixer', { mix: c(35) }],
+      ['out', 'io.output'],
+    ],
+    [
+      ['in.l', 'drive.in'],
+      ['drive.out', 'tone.in'],
+      ['tone.out', 'cho.in'],
+      ['cho.out', 'dly.in'],
+      ['cho.out', 'mix.dry'],
+      ['dly.out', 'mix.wet'],
+      ['mix.out', 'out.l'],
+      ['mix.out', 'out.r'],
+    ],
+  );
+}
