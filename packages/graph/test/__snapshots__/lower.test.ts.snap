@@ -7,51 +7,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
       "blockType": "control.pot",
       "code": [
         {
-          "comment": "Pot 0: log taper, 0.01 to 1.9952623149688795",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "phys": "POT0_SMTH",
-            },
-          ],
-          "op": "cpy_cs",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "phys": "ACC32",
-            },
-          ],
-          "op": "multrr",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "imm": 1.9852623149688795,
-            },
-          ],
-          "op": "multri",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "imm": 0.01,
-            },
-          ],
-          "op": "addsi",
+          "comment": "Pot 0: linear taper, 0 to 1",
         },
         {
           "args": [
@@ -59,10 +15,10 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
               "sym": "gain#amount::out.out",
             },
             {
-              "phys": "ACC32",
+              "phys": "POT0_SMTH",
             },
           ],
-          "op": "cpy_cc",
+          "op": "cpy_cs",
         },
       ],
       "nodeId": "gain#amount",
@@ -121,6 +77,53 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
       "blockType": "util.gain",
       "code": [
         {
+          "comment": "Amount: shape the control signal",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain#amount::out.out",
+            },
+            {
+              "sym": "gain#amount::out.out",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.989969482421875,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain::param.amount",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
           "comment": "Gain: out = in * amount",
         },
         {
@@ -129,7 +132,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
               "sym": "in::out.l",
             },
             {
-              "sym": "gain#amount::out.out",
+              "sym": "gain::param.amount",
             },
           ],
           "op": "multrr",
@@ -152,6 +155,11 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           "cls": "coreReg",
           "lifetime": "wire",
           "sym": "gain::out.out",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "gain::param.amount",
         },
       ],
     },
@@ -191,6 +199,1065 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
   "irVersion": 1,
   "name": "First sound",
   "presets": [],
+  "sampleRate": 48000,
+}
+`;
+
+exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
+{
+  "instances": [
+    {
+      "blockType": "io.input",
+      "code": [
+        {
+          "comment": "Input: read left and right audio in",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.l",
+            },
+            {
+              "phys": "IN0",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.r",
+            },
+            {
+              "phys": "IN1",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+      ],
+      "nodeId": "in",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "in::out.l",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "in::out.r",
+        },
+      ],
+    },
+    {
+      "blockType": "dyn.drive",
+      "code": [
+        {
+          "comment": "Drive: +12 dB into a soft clipper",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.l",
+            },
+            {
+              "imm": 0.9952679263837431,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 2,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "sym": "drive::x",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "sym": "drive::x",
+            },
+            {
+              "sym": "drive::x",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": -0.25,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.75,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "drive::x",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 1,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5011872336272722,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "sym": "drive::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "drive",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "drive::out.out",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "drive::x",
+        },
+      ],
+    },
+    {
+      "blockType": "control.lfo",
+      "code": [
+        {
+          "comment": "LFO (sine) scaled to 0..1",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "lfo::lfo.S",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "lfo::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "lfo",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "lfo::out.out",
+        },
+        {
+          "cls": "sineLfo",
+          "lifetime": "persistent",
+          "sym": "lfo::lfo",
+        },
+      ],
+    },
+    {
+      "blockType": "control.pot",
+      "code": [
+        {
+          "comment": "Pot 0: linear taper, 0 to 1",
+        },
+        {
+          "args": [
+            {
+              "sym": "pot::out.out",
+            },
+            {
+              "phys": "POT0_SMTH",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+      ],
+      "nodeId": "pot",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "pot::out.out",
+        },
+      ],
+    },
+    {
+      "blockType": "control.switch",
+      "code": [
+        {
+          "comment": "Switch 0: toggle",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "SWITCH",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 1024,
+            },
+          ],
+          "op": "andi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 21,
+            },
+          ],
+          "op": "sl",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 31,
+            },
+          ],
+          "op": "sra",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::state",
+            },
+          ],
+          "op": "xor",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::state",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 1,
+            },
+          ],
+          "op": "sr",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "sw",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "sw::out.out",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "sw::state",
+        },
+      ],
+    },
+    {
+      "blockType": "control.tap",
+      "code": [
+        {
+          "comment": "Tap tempo: period / 28800 samples",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "TAPTEMPO",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 16,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5688888888888889,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 1,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "sym": "tap::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "tap",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "tap::out.out",
+        },
+      ],
+    },
+    {
+      "blockType": "filter.onepole",
+      "code": [
+        {
+          "comment": "Cutoff: shape the control signal",
+        },
+        {
+          "args": [
+            {
+              "sym": "pot::out.out",
+            },
+            {
+              "imm": 0.999,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.001,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::param.freq",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "One-pole: cutoff knob -> coefficient (straight line between the exact end points)",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::param.freq",
+            },
+            {
+              "imm": 0.9253617309609847,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.0016892081896761483,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::k",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "One-pole lowpass: y += k * (x - y)",
+        },
+        {
+          "args": [
+            {
+              "sym": "drive::out.out",
+            },
+            {
+              "sym": "tone::state",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "tone::k",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "tone::state",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::state",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "tone",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "tone::out.out",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "tone::param.freq",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "tone::state",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "tone::k",
+        },
+      ],
+    },
+    {
+      "blockType": "mod.tremolo",
+      "code": [
+        {
+          "comment": "Tremolo: out = in * (1 - depth * (1 - sin) / 2)",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "trem::lfo.S",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": -0.5,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "lfo::out.out",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "tone::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "sym": "trem::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "trem",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "trem::out.out",
+        },
+        {
+          "cls": "sineLfo",
+          "lifetime": "persistent",
+          "sym": "trem::lfo",
+        },
+      ],
+    },
+    {
+      "blockType": "mod.chorus",
+      "code": [
+        {
+          "comment": "Chorus: depth 240 samples",
+        },
+        {
+          "args": [
+            {
+              "sym": "chorus::line",
+            },
+            {
+              "sym": "trem::out.out",
+            },
+          ],
+          "op": "wrdel",
+        },
+        {
+          "args": [
+            {
+              "phys": "R15",
+            },
+            {
+              "imm": 240,
+            },
+          ],
+          "op": "wrdld",
+        },
+        {
+          "args": [
+            {
+              "sym": "chorus::lfo",
+            },
+            {
+              "sym": "chorus::line",
+            },
+          ],
+          "op": "chr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "trem::out.out",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "trem::out.out",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "chorus::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "chorus",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "chorus::out.out",
+        },
+        {
+          "cls": "sineLfo",
+          "lifetime": "persistent",
+          "sym": "chorus::lfo",
+        },
+        {
+          "cls": "delay",
+          "lifetime": "persistent",
+          "size": 242,
+          "sym": "chorus::line",
+        },
+      ],
+    },
+    {
+      "blockType": "time.delay",
+      "code": [
+        {
+          "comment": "Time: shape the control signal",
+        },
+        {
+          "args": [
+            {
+              "sym": "tap::out.out",
+            },
+            {
+              "imm": 0.9983333333333333,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.0016666666666666668,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "delay::param.time",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "Delay: controlled time, up to 28800 samples",
+        },
+        {
+          "args": [
+            {
+              "sym": "delay::param.time",
+            },
+            {
+              "imm": 0.87890625,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "delay::line",
+            },
+          ],
+          "op": "interp",
+        },
+        {
+          "args": [
+            {
+              "sym": "delay::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.35,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "chorus::out.out",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "delay::line",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "wrdel",
+        },
+      ],
+      "nodeId": "delay",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "delay::out.out",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "delay::param.time",
+        },
+        {
+          "cls": "delay",
+          "lifetime": "persistent",
+          "size": 28802,
+          "sym": "delay::line",
+        },
+      ],
+    },
+    {
+      "blockType": "util.mixer",
+      "code": [
+        {
+          "comment": "Mixer: out = dry + mix * (wet - dry)",
+        },
+        {
+          "args": [
+            {
+              "sym": "delay::out.out",
+            },
+            {
+              "sym": "chorus::out.out",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.out",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "chorus::out.out",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "mix::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "mix",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "wire",
+          "sym": "mix::out.out",
+        },
+      ],
+    },
+    {
+      "blockType": "io.output",
+      "code": [
+        {
+          "comment": "Output: write left and right audio out",
+        },
+        {
+          "args": [
+            {
+              "phys": "OUT0",
+            },
+            {
+              "sym": "mix::out.out",
+            },
+          ],
+          "op": "cpy_sc",
+        },
+        {
+          "args": [
+            {
+              "phys": "OUT1",
+            },
+            {
+              "sym": "mix::out.out",
+            },
+          ],
+          "op": "cpy_sc",
+        },
+      ],
+      "nodeId": "out",
+      "resources": [],
+    },
+  ],
+  "irVersion": 1,
+  "name": "Echo pedal",
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "lfo::lfo.F",
+      "value": 0.0001308996938995747,
+    },
+    {
+      "format": "S.31",
+      "sym": "sw::state",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "trem::lfo.F",
+      "value": 0.0006544984694978735,
+    },
+    {
+      "format": "S.31",
+      "sym": "chorus::lfo.F",
+      "value": 0.00010471975511965977,
+    },
+  ],
   "sampleRate": 48000,
 }
 `;

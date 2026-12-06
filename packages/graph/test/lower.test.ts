@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IRLine, PatchGraph } from '@fxstudio/contracts';
+import { S15_MAX } from '@fxstudio/blocks';
 import {
   addNode,
   connect,
@@ -13,8 +14,8 @@ import {
 import { DEFS, m1Patch, node } from './helpers.ts';
 
 const P = (n: string, port: string) => ({ node: n, port });
+const ACC = { phys: 'ACC32' };
 
-/** Deterministic shuffle (no Math.random in tests either). */
 function permutations<T>(xs: T[]): T[][] {
   if (xs.length <= 1) return [xs];
   return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]));
@@ -24,6 +25,16 @@ function ops(lines: IRLine[]): string[] {
   return lines.flatMap((l) => ('op' in l ? [l.op] : []));
 }
 
+const wire = (from: { node: string; port: string }, min: number, max: number) => ({
+  kind: 'wire' as const,
+  from,
+  min,
+  max,
+  curve: 'linear' as const,
+  smoothingMs: 0,
+  invert: false,
+});
+
 describe('lower', () => {
   it('M1 patch: IR snapshot', () => {
     const { ir, diagnostics } = lower(m1Patch(), DEFS);
@@ -31,7 +42,7 @@ describe('lower', () => {
     expect(ir).toMatchSnapshot();
   });
 
-  it('orders instances topologically with hidden pot before its owner', () => {
+  it('orders instances topologically with the hidden pot before its owner', () => {
     const { ir } = lower(m1Patch(), DEFS);
     expect(ir.instances.map((i) => i.nodeId)).toEqual(['gain#amount', 'in', 'gain', 'out']);
     expect(hiddenOwner('gain#amount')).toEqual({ node: 'gain', port: 'amount' });
@@ -53,17 +64,48 @@ describe('lower', () => {
     expect(JSON.parse(JSON.stringify(ir))).toEqual(ir);
   });
 
-  it('expands the pot binding into a hidden control.pot with dB range as ratios', () => {
+  it('pot sugar: hidden control.pot reads the raw pot, the owner applies the shape', () => {
     const { ir } = lower(m1Patch(), DEFS);
     const pot = ir.instances[0]!;
     expect(pot.blockType).toBe('control.pot');
     expect(pot.resources).toEqual([{ sym: 'gain#amount::out.out', cls: 'coreReg', lifetime: 'wire' }]);
-    expect(pot.code).toContainEqual({ op: 'cpy_cs', args: [{ phys: 'ACC32' }, { phys: 'POT0_SMTH' }] });
-    expect(pot.code).toContainEqual({ op: 'addsi', args: [{ phys: 'ACC32' }, { imm: dbToRatio(-40) }] });
+    expect(ops(pot.code)).toEqual(['cpy_cs']);
+    expect(pot.code).toContainEqual({
+      op: 'cpy_cs',
+      args: [{ sym: 'gain#amount::out.out' }, { phys: 'POT0_SMTH' }],
+    });
     const gain = ir.instances[2]!;
+    // log curve, -40 dB .. just under 0 dB, as ratios
+    expect(ops(gain.code)).toEqual(['multrr', 'multri', 'addsi', 'cpy_cc', 'multrr', 'cpy_cc']);
+    expect(gain.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: dbToRatio(-40) }] });
     expect(gain.code).toContainEqual({
       op: 'multrr',
-      args: [{ sym: 'in::out.l' }, { sym: 'gain#amount::out.out' }],
+      args: [{ sym: 'in::out.l' }, { sym: 'gain::param.amount' }],
+    });
+    expect(gain.resources).toContainEqual({ sym: 'gain::param.amount', cls: 'coreReg', lifetime: 'sample' });
+  });
+
+  it('a bound gain above 0 dB is capped with a beginner warning', () => {
+    const g = setParam(m1Patch(), 'gain', 'amount', {
+      kind: 'pot',
+      index: 0,
+      min: -40,
+      max: 6,
+      curve: 'linear',
+      smoothingMs: 0,
+      invert: false,
+    });
+    const { ir, diagnostics } = lower(g, DEFS);
+    expect(diagnostics.map((d) => d.code)).toEqual(['BOUND_GAIN_CAPPED']);
+    expect(diagnostics[0]!.message).toMatch(/only turn the sound down/);
+    const gain = ir.instances.find((i) => i.nodeId === 'gain')!;
+    expect(gain.code).toContainEqual({
+      op: 'multri',
+      args: [{ sym: 'gain#amount::out.out' }, { imm: S15_MAX - dbToRatio(-40) }],
+    });
+    expect(ir.instances[0]!.code).toContainEqual({
+      op: 'cpy_cs',
+      args: [{ sym: 'gain#amount::out.out' }, { phys: 'POT0' }],
     });
   });
 
@@ -75,60 +117,94 @@ describe('lower', () => {
 
     g = setParam(m1Patch(), 'gain', 'amount', { kind: 'const', value: 100 });
     gain = lower(g, DEFS).ir.instances.find((i) => i.nodeId === 'gain')!;
-    expect(gain.code).toContainEqual({ op: 'multri', args: [{ sym: 'in::out.l' }, { imm: dbToRatio(12) }] });
+    expect(ops(gain.code)).toEqual(['multri', 'sls', 'cpy_cc']);
   });
 
-  it('wire bindings from a visible Pot read its output symbol and order it first', () => {
+  it('an identity wire passes the source register straight through', () => {
     let g = createGraph('w');
     g = addNode(g, node('z-pot', 'control.pot', { taper: { kind: 'const', value: 'log' } }));
-    g = addNode(g, node('a-gain', 'util.gain'));
-    g = setParam(g, 'a-gain', 'amount', {
-      kind: 'wire',
-      from: P('z-pot', 'out'),
-      min: 0,
-      max: 1,
-      curve: 'linear',
-      smoothingMs: 0,
-      invert: false,
-    });
+    g = addNode(g, node('a-mix', 'util.mixer'));
+    g = setParam(g, 'a-mix', 'mix', wire(P('z-pot', 'out'), 0, 100));
     const { ir } = lower(g, DEFS);
-    expect(ir.instances.map((i) => i.nodeId)).toEqual(['z-pot', 'a-gain']);
-    expect(ir.instances[1]!.code).toContainEqual({
-      op: 'multrr',
-      args: [{ sym: 'a-gain::in.in.zero' }, { sym: 'z-pot::out.out' }],
-    });
+    expect(ir.instances.map((i) => i.nodeId)).toEqual(['z-pot', 'a-mix']);
+    const mix = ir.instances[1]!;
+    expect(mix.code).toContainEqual({ op: 'multrr', args: [ACC, { sym: 'z-pot::out.out' }] });
+    expect(mix.resources.map((r) => r.sym)).not.toContain('a-mix::param.mix');
   });
 
-  it('unconnected inputs read a zero-preset register', () => {
+  it('a non-identity wire is normalized by the param scale', () => {
+    let g = createGraph('w');
+    g = addNode(g, node('p', 'control.pot'));
+    g = addNode(g, node('d', 'time.delay'));
+    g = setParam(g, 'd', 'time', wire(P('p', 'out'), 120, 480));
+    const d = lower(g, DEFS).ir.instances.find((i) => i.nodeId === 'd')!;
+    expect(d.code).toContainEqual({
+      op: 'multri',
+      args: [{ sym: 'p::out.out' }, { imm: 480 / 600 - 120 / 600 }],
+    });
+    expect(d.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: 120 / 600 }] });
+  });
+
+  it('unconnected inputs read an S.31 zero-preset register', () => {
     const g = addNode(createGraph('u'), node('out', 'io.output'));
     const { ir } = lower(g, DEFS);
     expect(ir.presets).toEqual([
-      { sym: 'out::in.l.zero', value: 0, format: 'auto' },
-      { sym: 'out::in.r.zero', value: 0, format: 'auto' },
+      { sym: 'out::in.l.zero', value: 0, format: 'S.31' },
+      { sym: 'out::in.r.zero', value: 0, format: 'S.31' },
     ]);
-    expect(ir.instances[0]!.resources.map((r) => r.sym)).toEqual(['out::in.l.zero', 'out::in.r.zero']);
   });
 
-  it('switch/tap/lfo bindings give a clear "not yet supported" warning and use the default', () => {
-    const g = setParam(m1Patch(), 'gain', 'amount', { kind: 'switch', index: 0, off: -20, on: 0 });
-    const { ir, diagnostics } = lower(g, DEFS);
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({
-      code: 'BINDING_NOT_SUPPORTED',
-      severity: 'warning',
-      nodeId: 'gain',
+  it('switch / tap / lfo sugar expand into hidden control blocks', () => {
+    const sw = lower(
+      setParam(m1Patch(), 'gain', 'amount', { kind: 'switch', index: 1, off: -20, on: 0 }),
+      DEFS,
+    );
+    expect(sw.diagnostics).toEqual([]); // on = 0 dB is quietly held at 0.99997
+    expect(sw.ir.instances[0]).toMatchObject({ nodeId: 'gain#amount', blockType: 'control.switch' });
+
+    let g = createGraph('t');
+    g = addNode(
+      g,
+      node('d', 'time.delay', {
+        time: { kind: 'tap', min: 1, max: 500, curve: 'linear', smoothingMs: 0, invert: false },
+      }),
+    );
+    const tap = lower(g, DEFS);
+    expect(tap.diagnostics.map((d) => d.code)).toEqual(['GRAPH_NO_OUTPUT']);
+    expect(tap.ir.instances[0]!.blockType).toBe('control.tap');
+    // range = 500 ms, so the tapped period maps onto Time 1:1 (Time can't go below its 1 ms minimum)
+    expect(tap.ir.instances[0]!.code).toContainEqual({ comment: 'Tap tempo: period / 24000 samples' });
+    expect(tap.ir.instances[1]!.code).toContainEqual({
+      op: 'multri',
+      args: [{ sym: 'd#time::out.out' }, { imm: 500 / 600 - 1 / 600 }],
     });
-    expect(diagnostics[0]!.message).toMatch(/isn't supported yet/);
-    const gain = ir.instances.find((i) => i.nodeId === 'gain')!;
-    expect(gain.code).toContainEqual({ op: 'multri', args: [{ sym: 'in::out.l' }, { imm: 1 }] });
+
+    const lfo = lower(
+      setParam(m1Patch(), 'gain', 'amount', {
+        kind: 'lfo',
+        shape: 'square',
+        rateHz: 3,
+        min: -20,
+        max: -3,
+        curve: 'linear',
+        smoothingMs: 0,
+        invert: false,
+      }),
+      DEFS,
+    );
+    expect(lfo.diagnostics.map((d) => d.code)).toEqual(['BINDING_NOT_SUPPORTED']);
+    expect(lfo.ir.instances[0]!.blockType).toBe('control.lfo');
+    expect(lfo.ir.presets).toEqual([
+      { sym: 'gain#amount::lfo.F', value: (2 * Math.PI * 3) / 48000, format: 'S.31' },
+    ]);
   });
 
-  it('custom pot curves fall back to linear with a warning', () => {
+  it('custom curves fall back to linear with a warning', () => {
     const g = setParam(m1Patch(), 'gain', 'amount', {
       kind: 'pot',
       index: 3,
       min: -20,
-      max: 0,
+      max: -1,
       curve: {
         points: [
           [0, 0],
@@ -138,29 +214,25 @@ describe('lower', () => {
       smoothingMs: 0,
       invert: false,
     });
-    const { ir, diagnostics } = lower(g, DEFS);
+    const { diagnostics } = lower(g, DEFS);
     expect(diagnostics.map((d) => d.code)).toEqual(['BINDING_NOT_SUPPORTED']);
-    expect(ops(ir.instances[0]!.code)).toEqual(['cpy_cs', 'multri', 'addsi', 'cpy_cc']);
-    expect(ir.instances[0]!.code).toContainEqual({
-      op: 'cpy_cs',
-      args: [{ phys: 'ACC32' }, { phys: 'POT3' }],
-    });
   });
 
-  it('feedback through a delay element is cut at the delay', () => {
+  it('feedback through a delay: cut at the delay, and the loop wire persists to the next sample', () => {
     let g = createGraph('fb');
     g = addNode(g, node('a', 'util.gain'));
-    g = addNode(g, node('b', 'test.delay'));
+    g = addNode(g, node('b', 'time.delay'));
     g = connect(g, P('a', 'out'), P('b', 'in'));
     g = connect(g, P('b', 'out'), P('a', 'in'));
     const { ir, diagnostics } = lower(g, DEFS);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expect(ir.instances.map((i) => i.nodeId)).toEqual(['b', 'a']);
+    const a = ir.instances[1]!;
+    expect(a.resources).toContainEqual({ sym: 'a::out.out', cls: 'coreReg', lifetime: 'persistent' });
     expect(ir.instances[0]!.resources).toContainEqual({
-      sym: 'b::line',
-      cls: 'delay',
-      size: 100,
-      lifetime: 'persistent',
+      sym: 'b::out.out',
+      cls: 'coreReg',
+      lifetime: 'wire',
     });
   });
 
@@ -181,6 +253,38 @@ describe('lower', () => {
     defs.set('util.gain', { ...gain, codegen: (ctx) => void ctx.input('nope') });
     const { diagnostics } = lower(m1Patch(), defs);
     expect(diagnostics.map((d) => d.code)).toEqual(['CODEGEN_FAILED']);
+  });
+
+  it('a whole M2 pedal lowers without errors (snapshot)', () => {
+    let g = createGraph('m2', 'Echo pedal');
+    g = addNode(g, node('in', 'io.input'));
+    g = addNode(g, node('drive', 'dyn.drive'));
+    g = addNode(g, node('tone', 'filter.onepole'));
+    g = addNode(g, node('trem', 'mod.tremolo'));
+    g = addNode(g, node('chorus', 'mod.chorus'));
+    g = addNode(g, node('delay', 'time.delay'));
+    g = addNode(g, node('mix', 'util.mixer'));
+    g = addNode(g, node('out', 'io.output'));
+    g = addNode(g, node('tap', 'control.tap'));
+    g = addNode(g, node('pot', 'control.pot'));
+    g = addNode(g, node('lfo', 'control.lfo'));
+    g = addNode(g, node('sw', 'control.switch', { mode: { kind: 'const', value: 'toggle' } }));
+    g = connect(g, P('in', 'l'), P('drive', 'in'), DEFS);
+    g = connect(g, P('drive', 'out'), P('tone', 'in'), DEFS);
+    g = connect(g, P('tone', 'out'), P('trem', 'in'), DEFS);
+    g = connect(g, P('trem', 'out'), P('chorus', 'in'), DEFS);
+    g = connect(g, P('chorus', 'out'), P('delay', 'in'), DEFS);
+    g = connect(g, P('chorus', 'out'), P('mix', 'dry'), DEFS);
+    g = connect(g, P('delay', 'out'), P('mix', 'wet'), DEFS);
+    g = connect(g, P('mix', 'out'), P('out', 'l'), DEFS);
+    g = connect(g, P('mix', 'out'), P('out', 'r'), DEFS);
+    g = connect(g, P('tap', 'out'), P('delay', 'time'), DEFS);
+    g = connect(g, P('pot', 'out'), P('tone', 'freq'), DEFS);
+    g = connect(g, P('lfo', 'out'), P('trem', 'depth'), DEFS);
+    g = connect(g, P('sw', 'out'), P('mix', 'mix'), DEFS);
+    const { ir, diagnostics } = lower(g, DEFS);
+    expect(diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    expect(ir).toMatchSnapshot();
   });
 
   it('topoOrder breaks ties by NodeId', () => {

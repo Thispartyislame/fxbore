@@ -92,16 +92,15 @@ importers:
 
   packages/graph:
     dependencies:
+      '@fxstudio/blocks':
+        specifier: workspace:*
+        version: link:../blocks
       '@fxstudio/contracts':
         specifier: workspace:*
         version: link:../contracts
       immer:
         specifier: ^11.2.14
         version: 11.2.14
-    devDependencies:
-      '@fxstudio/blocks':
-        specifier: workspace:*
-        version: link:../blocks
 
   packages/programmers:
     dependencies:

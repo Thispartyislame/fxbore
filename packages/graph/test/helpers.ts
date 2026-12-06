@@ -61,7 +61,7 @@ export function m1Patch(): PatchGraph {
   g = addNode(
     g,
     node('gain', 'util.gain', {
-      amount: { kind: 'pot', index: 0, min: -40, max: 6, curve: 'log', smoothingMs: 10, invert: false },
+      amount: { kind: 'pot', index: 0, min: -40, max: 0, curve: 'log', smoothingMs: 10, invert: false },
     }),
   );
   g = addNode(g, node('out', 'io.output'));
