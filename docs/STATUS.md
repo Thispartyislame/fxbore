@@ -1,9 +1,10 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.3.0 · **Updated:** 2026-12-06
+**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.4.0 · **Updated:** 2026-12-06
 
 ## Done
 
+- **A4 merged**: Sandbox mass-storage backend (`writeRawHex` to `output.hex` or a slot, Intel HEX validation, bank file map), AudioWorklet audio host with passthrough emulator, test signals and meters (clip at -0.5 dBFS per DS_V1), Tauri 2 shell + `fsops` crate. 63 TS + 11 Rust tests. Contracts 0.4.0 (ADR-010). CI runs `cargo test`.
 - **A2 merged** (`2286f74`): graph model + Immer mutators, edge/graph validation with beginner messages, deterministic lowering, project save/load + v0→v1 migration, blocks io.input/io.output/util.gain/control.pot with docs gate. 82 tests. Contracts 0.3.0 (ADR-009) adopts A2's proposals.
 
 - Datasheet DS_V1 received; verified facts in `docs/FXCORE_FACTS.md`; contracts 0.2.0 adds the INSCLK budget (ADR-008).
@@ -16,12 +17,12 @@
 
 ## Agents
 
-| Agent               | Branch           | Doing now                                                                                                       | Blocked by                                                        |
-| ------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| A1 DSP & Toolchain  | `agent/a1-dsp`   | Assembler front end (lexer, directives, expressions), Intel HEX I/O, golden-test harness, ISA table skeleton    | Datasheet + manuals (Q1–Q3) for the opcode table                  |
-| A2 Graph & Blocks   | `agent/a2-graph` | M0 done. Next: adopt contracts 0.3.0 (`wire` lifetime, `breaksCycles`, `migrate`), header presets for constants | A1 answers on gain-as-ratio, `multri` > 1.0, `auto` preset format |
-| A3 Editor UI        | `agent/a3-ui`    | App shell, React Flow canvas, palette, inspector, code pane, against fakes                                      | —                                                                 |
-| A4 Hardware & Audio | `agent/a4-hw`    | Sandbox mass-storage backend, AudioWorklet host with a pass-through fake emulator, Tauri shell                  | Q9–Q11 for audition semantics                                     |
+| Agent               | Branch           | Doing now                                                                                                                | Blocked by                                                                                                |
+| ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| A1 DSP & Toolchain  | `agent/a1-dsp`   | Assembler front end (lexer, directives, expressions), Intel HEX I/O, golden-test harness, ISA table skeleton             | Datasheet + manuals (Q1–Q3) for the opcode table                                                          |
+| A2 Graph & Blocks   | `agent/a2-graph` | M0 done. Next: adopt contracts 0.3.0 (`wire` lifetime, `breaksCycles`, `migrate`), header presets for constants          | A1 answers on gain-as-ratio, `multri` > 1.0, `auto` preset format                                         |
+| A3 Editor UI        | `agent/a3-ui`    | App shell, React Flow canvas, palette, inspector, code pane, against fakes                                               | —                                                                                                         |
+| A4 Hardware & Audio | `agent/a4-hw`    | M0 code done, untested on hardware. Next: zip export, worklet URL in Vite, real emulator hookup, symlink-safe path check | Q9, Q14–Q16 (firmware behaviour); `cargo check` of the Tauri app needs webkit2gtk (not in this container) |
 
 ## Questions for Steve (batched)
 
@@ -62,6 +63,14 @@
 12. **FV-1 Studio looper code** (brief §4.4): where is it, and what is its license?
 13. **Product decisions:** app name/trademark check for "FXCore Studio", whether we want telemetry-free
     builds only (assumed yes), and minimum OS versions.
+
+14. **Sandbox firmware version** on your pedals? A4 read `firmware/disk-hid/src/code.py` v4.6: it matches
+    `output.hex` only in lower case, so we write lower-case names (ADR-010).
+15. **Flash wear:** does the firmware delete or rename a slot file (`0.hex`…) after flashing it? If not, the
+    slot is re-flashed on every boot, against a ~10,000-cycle flash endurance (DS_V1 p.5). If so, we'll need a
+    "remove slot files after flashing" step.
+16. Is a host-written `output.hex` ignored until the pedal is power-cycled, and if so is that acceptable for
+    Audition, or should Audition use the HID bridge?
 
 ## Open items for A1 (from A2)
 
