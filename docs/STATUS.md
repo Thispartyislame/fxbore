@@ -13,6 +13,8 @@
 
 ## Done
 
+- **A1 merged** (encoder, `.hex`, disassembler): 20/20 golden byte-identical; differential fuzz vs the official assembler 0 mismatches (A1: 4 seeds × 1000; Orchestrator's independent generator: seeds 7 and 99 × 400). 69 probe programs back every rule. Main: 413 tests.
+- **A3 merged**: real graph/blocks/lowering in the editor, Save/Open, lesson engine (all GoalCheck kinds, hint ladder, reset/skip, progress), first-launch branches, ADR-011 UI. 5 Playwright tests incl. completing u1-l1 by its own steps. Lesson u1-l1 wording fixed; authoring conventions in CURRICULUM.md.
 - **A1 encoder verified independently** (not yet merged): 20/20 golden `.hex` byte-identical (Orchestrator's own script). Differential fuzz vs official assembler, 400 random programs: 222/222 identical when both accept, but **59 false accepts** (preset width, SFR read/write direction, duplicate presets) and **2 false rejects** (ADDI ±40000). A1 is fixing them and adding a permanent fuzz test; merge after 0 mismatches.
 - Official tools 2026.1 + Communicating with the FXCore received. Official assembler runs on Linux (.NET 8); golden files for all 20 examples generated (ADR-012). Protocol facts in `docs/FXCORE_FACTS.md`.
 - Instruction Set v1.2 received (local: `docs/reference/FXCore-Instruction-Set-2025.pdf`). A1 resumed on encoder + disassembler.
@@ -31,12 +33,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                | Blocked by                                                   |
-| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| A1 DSP & Toolchain  | `92a732f`   | **Running:** encoder, real `.hex` output, 20/20 byte parity vs golden files, probe-verified rules, disassembler                         | Q2 Instruction Set doc, Q3 assembler guide, Q5 golden `.hex` |
-| A2 Graph & Blocks   | `2286f74`   | **Running:** ADR-011 `portsOf`/connect (first), contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets       | —                                                            |
-| A3 Editor UI        | `414861c`   | **Running:** real graph/blocks in services.ts, Save/Open, lesson engine + first-launch flow, u1-l1 Playwright test; ADR-011 UI after A2 | —                                                            |
-| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                      | Q9, Q14–Q16; real emulator from A1                           |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                      | Blocked by                         |
+| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| A1 DSP & Toolchain  | `92a732f`   | Idle. Next: emulator (functional; clock costs unknown), allocator + `compile(ir)` so the editor shows real assembly                           | clock cost per instruction (Q1)    |
+| A2 Graph & Blocks   | `2286f74`   | **Running:** contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets (ADR-011 part merged)                          | —                                  |
+| A3 Editor UI        | `414861c`   | Idle. Next: "Time per sample" must show **unknown**, not "<1%" (fake estimate breaks the no-guesses rule); then real compile once A1 ships it | —                                  |
+| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                            | Q9, Q14–Q16; real emulator from A1 |
 
 ## Questions for Steve (batched)
 

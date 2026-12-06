@@ -17,7 +17,10 @@
       "goal": {
         "kind": "auditioned"
       },
-      "hints": ["Look at the bottom of the window.", "The Play button is the triangle in the bottom bar."]
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
     },
     {
       "id": "meet-input",
