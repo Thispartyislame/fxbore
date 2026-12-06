@@ -101,6 +101,13 @@ importers:
       '@fxstudio/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@fxstudio/blocks':
+        specifier: workspace:*
+        version: link:../blocks
+      '@fxstudio/graph':
+        specifier: workspace:*
+        version: link:../graph
 
   packages/graph:
     dependencies:

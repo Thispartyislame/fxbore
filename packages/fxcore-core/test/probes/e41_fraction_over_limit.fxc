@@ -1,0 +1,2 @@
+; probe (official: error): 1 - 2^-31 written out is above the limit
+multri r0, 0.9999999995343387

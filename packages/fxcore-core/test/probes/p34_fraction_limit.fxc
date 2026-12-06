@@ -1,0 +1,4 @@
+; probe: the largest fraction FXCoreCmdAsm accepts, in an instruction and a preset
+.creg r1 0.999999999534338
+multri r0, 0.999999999534338
+macid 0.999999999534338, 3

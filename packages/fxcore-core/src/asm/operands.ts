@@ -36,11 +36,14 @@ export interface NumericFormat {
 }
 
 /**
- * Largest accepted fraction, for instruction fields and presets alike: 1 - 2^-31 (FXCoreCmdAsm message
- * "allowed range for an S.31 of -1.0 to 0.999999999534338"; probes p15_s15_max, e13_preset_max,
- * e14_s15_max, e04_s15_one, e06_s7_one).
+ * Largest accepted fraction, for instruction fields and presets alike: the decimal 0.999999999534338 that
+ * FXCoreCmdAsm prints in "allowed range for an S.31 of -1.0 to 0.999999999534338" (probes p15_s15_max,
+ * p34_fraction_limit, e13_preset_max, e14_s15_max, e41_fraction_over_limit, e04_s15_one, e06_s7_one).
+ * It is slightly below 1 - 2^-31: `0.9999999995343387` (= 1 - 2^-31 as a double) is rejected.
+ * Residual difference: FXCoreCmdAsm compares the literal's decimal text, so `0.9999999995343381` is rejected
+ * there but parses to the same double as the limit here and is accepted. compile() never writes such text.
  */
-export const FRACTION_MAX = 1 - 2 ** -31;
+export const FRACTION_MAX = 0.999999999534338;
 
 export const NUMERIC_FORMATS: Readonly<Partial<Record<OperandKind, NumericFormat>>> = {
   s15: {

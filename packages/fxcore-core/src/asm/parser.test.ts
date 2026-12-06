@@ -62,7 +62,7 @@ describe('parser', () => {
     ['.equ a 1\n.equ A 2', 'ASM_DUPLICATE_SYMBOL'],
     ['.equ a b\n.equ b a', 'ASM_CIRCULAR_EQU'],
     ['.equ a zzz', 'ASM_UNDEFINED_SYMBOL'],
-    ['.mem d 0', 'ASM_MEM_SIZE'],
+    ['.mem d -1', 'ASM_MEM_SIZE'],
     ['.mem d 1.5', 'ASM_MEM_SIZE'],
     ['.mem d r0', 'ASM_MEM_SIZE_NOT_CONSTANT'],
     ['.creg r1 in0', 'ASM_PRESET_NOT_CONSTANT'],

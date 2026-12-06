@@ -58,17 +58,17 @@ describe('@fxstudio/fxcore-core public surface', () => {
     expect(bad.diagnostics.map((d) => d.code)).toEqual(['ASM_UNKNOWN_MNEMONIC']);
   });
 
-  it('compile stub reports availability from the chip limits', () => {
+  it('compile reports availability from the chip limits', () => {
     const ir: IR = { irVersion: 1, name: 'x', sampleRate: 48000, instances: [], presets: [] };
     const r = compile(ir);
-    expect(r.asm).toEqual({ name: 'x', lines: [] });
+    expect(r.asm.name).toBe('x');
     expect(r.report.available).toMatchObject({
       instructions: 1024,
       insclks: 3500,
       delayWords: 32768,
       mregs: 128,
     });
-    expect(r.diagnostics[0]?.code).toBe('COMPILE_UNAVAILABLE');
+    expect(r.diagnostics).toEqual([]);
   });
 
   it('emulator factory validates the sample rate', () => {
