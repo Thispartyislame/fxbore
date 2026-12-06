@@ -31,9 +31,16 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          JSC=$(ls /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Helpers/jsc \
-                   /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Resources/jsc 2>/dev/null | head -1)
-          if [ -z "$JSC" ]; then echo "jsc shell not found"; exit 1; fi
+          JSC=""
+          for c in /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Helpers/jsc \
+                   /System/Library/Frameworks/JavaScriptCore.framework/Versions/*/Resources/jsc; do
+            if [ -x "$c" ]; then JSC="$c"; break; fi
+          done
+          if [ -z "$JSC" ]; then
+            echo "jsc shell not found; JavaScriptCore.framework contains:"
+            find /System/Library/Frameworks/JavaScriptCore.framework -maxdepth 4 | head -50
+            exit 1
+          fi
           echo "Using $JSC"
           node packages/audio/scripts/clips-engine-check.mjs "$JSC"
   rust:
@@ -45,7 +52,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml
+      # A real FAT volume labelled like the Sandbox's (firmware boot.py sets "SANDBOX-FX"), so volume detection
+      # and atomic writes are tested against the OS, not only mocked mount tables.
+      - name: Mount a FAT test volume (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -size 40m -fs "MS-DOS FAT32" -volname SANDBOX-FX -o "$RUNNER_TEMP/sandbox.dmg"
+          hdiutil attach "$RUNNER_TEMP/sandbox.dmg"
+          mount
+          echo "FSOPS_EXPECT_VOLUME=/Volumes/SANDBOX-FX" >> "$GITHUB_ENV"
+          echo "FSOPS_EXPECT_LABEL=SANDBOX-FX" >> "$GITHUB_ENV"
+      - name: Mount a FAT test volume (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vhd = Join-Path $env:RUNNER_TEMP 'sandbox.vhdx'
+          $script = Join-Path $env:RUNNER_TEMP 'diskpart.txt'
+          @(
+            "create vdisk file=`"$vhd`" maximum=64 type=expandable",
+            "select vdisk file=`"$vhd`"",
+            'attach vdisk',
+            'convert mbr',
+            'create partition primary',
+            'format fs=fat32 label="SANDBOX-FX" quick',
+            'assign letter=S'
+          ) | Set-Content -Encoding ascii $script
+          diskpart /s $script
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Volume -DriveLetter S | Format-List
+          "FSOPS_EXPECT_VOLUME=S:\" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "FSOPS_EXPECT_LABEL=SANDBOX-FX" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - run: cargo test --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml -- --nocapture
   e2e:
     # Linux only: the e2e suite drives Chromium, which is the same engine on every OS. The OS-specific webviews
     # (WKWebView, WebView2) are only reachable through a Tauri build (M5 installers).
