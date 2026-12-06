@@ -6,6 +6,7 @@ import type {
   ToWorklet,
   WorkletSource,
 } from './protocol.ts';
+import { renderClip } from './clips.ts';
 import { DEFAULT_LEVEL_DB, DEFAULT_SINE_HZ, type SignalParams } from './signals.ts';
 
 /** The node running `EmulatorHost` in the audio thread, as seen from the main thread. */
@@ -131,6 +132,9 @@ export function createAudioEngineWithPlatform(
           source = { kind: 'input' };
           break;
         case 'clip':
+          // Synthesized on the main thread at the context's rate (clips.ts); throws for an unknown id.
+          source = { kind: 'buffer', channels: renderClip(src.id, platform.sampleRate) };
+          break;
         case 'looper':
           throw new Error(`Audio source "${src.kind}" is not available yet.`);
       }
