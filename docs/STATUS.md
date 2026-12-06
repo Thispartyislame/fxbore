@@ -13,6 +13,7 @@
 
 ## Done
 
+- Instruction Set v1.2 received (local: `docs/reference/FXCore-Instruction-Set-2025.pdf`). A1 resumed on encoder + disassembler.
 - **A3 merged**: editor shell (palette, React Flow canvas, inspector, bottom dock), Immer-patch undo/redo store, port-type-checked wiring with plain-language refusals, two-way code↔block highlighting, chip-usage meters with "Time per sample" first, virtual pedal transport, welcome dialog, Tauri CLI. Runs on fakes behind `apps/desktop/src/services.ts`. 21 tests + Playwright smoke. Screenshot: `apps/desktop/docs/screenshot-m0.png`. Contracts 0.5.0 (ADR-011).
 - **A1 merged**: `.fxc` lexer/parser/expression evaluator (all 20 `Complete_FXC` programs parse with zero diagnostics), ISA table of 54 mnemonics (names and arity only, `encoding: null`), datasheet facts with page citations, Intel HEX reader/writer, golden-parity harness (20 cases skipped until golden `.hex` exist), toolchain/compile/emulator stubs. 110 tests. Main total: 257 passed, 20 skipped.
 - **A4 merged**: Sandbox mass-storage backend (`writeRawHex` to `output.hex` or a slot, Intel HEX validation, bank file map), AudioWorklet audio host with passthrough emulator, test signals and meters (clip at -0.5 dBFS per DS_V1), Tauri 2 shell + `fsops` crate. 63 TS + 11 Rust tests. Contracts 0.4.0 (ADR-010). CI runs `cargo test`.
@@ -40,9 +41,10 @@
 **Documents needed in `docs/reference/`** (rule zero; nothing below gets guessed):
 
 1. ~~FXCore datasheet~~ **Received (DS_V1).** Facts extracted to `docs/FXCORE_FACTS.md`.
-2. **"FXCore Instruction Set"** document (the datasheet refers to it by name): every mnemonic, operand
-   types and ranges, encoding fields, **INSCLK cost per instruction**, saturation/rounding rules. This is now
-   the single biggest blocker: A1 can't encode anything without it.
+2. ~~"FXCore Instruction Set"~~ **Received (v1.2, Sept 2025)**: 72 encodings, semantics, full SFR table,
+   reserved words, directives. **Still missing from it:** clock cost (INSCLKs) per instruction, the `.hex`
+   file/header layout and how presets are packed. The official assembler's listing reports clock usage and
+   checksums, so a few **listing files + `.hex` outputs from FXCore Asm** (Q5) would cover both.
 3. **FXCore assembler user guide:** directive syntax (`.rn`, `.equ`, `.mem`, `.sreg`, `.creg`, `.mreg`…),
    expression grammar and operator precedence, number formats, how presets are packed into the header, and the
    SFR numbers the datasheet leaves out (NOISE, SAMPLECNT, BOOTSTAT, PRGDBRLD, OFLORLD, TAPSTKRLD, TAPDBRLD,
