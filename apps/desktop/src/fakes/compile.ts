@@ -1,22 +1,19 @@
 /**
- * FAKE lower()+compile() pipeline for UI development. Produces a plausible `AsmProgram` with `origin`s
- * and a `ResourceReport`. The instructions are PLACEHOLDER pseudo-ops (`fake.*`), never real FXCore
- * mnemonics, and the limits are placeholders until A1 publishes `FXCORE_LIMITS`.
+ * FAKE compile(ir) for UI development. Lowering is real (@fxstudio/graph); this step stands in for A1's
+ * allocator/codegen backend. It prints the IR as text with `origin`s, but symbols are NOT allocated to
+ * registers and the resource numbers are estimates (1 INSCLK per instruction is a placeholder).
+ * The listing is labelled as placeholder output and is not assemblable.
  */
 import type {
   AsmLine,
   AsmProgram,
-  BlockDef,
-  BlockType,
-  CodegenContext,
+  ChipLimits,
   Diagnostic,
-  NodeId,
+  IR,
   Operand,
-  PatchGraph,
   ResourceKind,
   ResourceReport,
 } from '@fxstudio/contracts';
-import { FAKE_LIMITS } from './chip.ts';
 
 export interface CompileResult {
   asm: AsmProgram;
@@ -24,21 +21,23 @@ export interface CompileResult {
   diagnostics: Diagnostic[];
 }
 
-/** Placeholder budget derived from the fake ChipLimits. The real values come from A1. */
-export function fakeAvailable(sampleRate: number): Record<ResourceKind, number> {
+/** Placeholder: real per-instruction clock costs come from the instruction-set document via A1. */
+const FAKE_INSCLKS_PER_OP = 1;
+
+export const PLACEHOLDER_BANNER =
+  '; PLACEHOLDER listing: block code from the real lowering, but registers are not allocated yet. Not assemblable.';
+
+export function availableFrom(limits: ChipLimits, sampleRate: number): Record<ResourceKind, number> {
   return {
-    instructions: FAKE_LIMITS.instructions.value,
-    insclks: FAKE_LIMITS.insclksPerSample(sampleRate).value,
-    coreRegs: FAKE_LIMITS.coreRegisters.value,
-    mregs: FAKE_LIMITS.mregs.value,
-    delayWords: FAKE_LIMITS.delayMemoryWords.value,
-    sineLfos: FAKE_LIMITS.sineLfos.value,
-    rampLfos: FAKE_LIMITS.rampLfos.value,
+    instructions: limits.instructions.value,
+    insclks: limits.insclksPerSample(sampleRate).value,
+    coreRegs: limits.coreRegisters.value,
+    mregs: limits.mregs.value,
+    delayWords: limits.delayMemoryWords.value,
+    sineLfos: limits.sineLfos.value,
+    rampLfos: limits.rampLfos.value,
   };
 }
-
-/** Fake per-instruction clock cost (real costs come from the instruction-set document). */
-const FAKE_INSCLKS_PER_OP = 1;
 
 const emptyUsage = (): Record<ResourceKind, number> => ({
   instructions: 0,
@@ -50,118 +49,68 @@ const emptyUsage = (): Record<ResourceKind, number> => ({
   rampLfos: 0,
 });
 
-/** Kahn's algorithm, ties broken by NodeId string compare (ADR-005). */
-export function topoOrder(g: PatchGraph): NodeId[] {
-  const indeg = new Map<NodeId, number>(g.nodes.map((n) => [n.id, 0]));
-  for (const e of g.edges) indeg.set(e.to.node, (indeg.get(e.to.node) ?? 0) + 1);
-  const ready = [...indeg].filter(([, d]) => d === 0).map(([id]) => id);
-  const out: NodeId[] = [];
-  while (ready.length) {
-    ready.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    const id = ready.shift()!;
-    out.push(id);
-    for (const e of g.edges) {
-      if (e.from.node !== id) continue;
-      const d = (indeg.get(e.to.node) ?? 0) - 1;
-      indeg.set(e.to.node, d);
-      if (d === 0) ready.push(e.to.node);
-    }
-  }
-  return out;
-}
-
 function fmt(op: Operand): string {
-  if ('sym' in op) return op.sym.replace('::', '.');
+  if ('sym' in op) return `{${op.sym}}`;
   if ('phys' in op) return op.phys;
-  if ('imm' in op) return String(Math.round(op.imm * 1000) / 1000);
+  if ('imm' in op) return String(Math.round(op.imm * 1e6) / 1e6);
   return op.label;
 }
 
-export function fakeCompile(g: PatchGraph, defs: ReadonlyMap<BlockType, BlockDef>): CompileResult {
-  const lines: AsmLine[] = [
-    { text: `; ${g.globals.programName || 'Untitled'}` },
-    { text: '; PLACEHOLDER pseudo-code from the UI fake compiler, not real FXCore instructions.' },
-  ];
+/**
+ * @param ownerOf maps a (possibly hidden) instance id to the user-visible node it belongs to, so the
+ *   code pane can highlight a hidden pot's lines under the block that owns it.
+ */
+export function fakeCompile(
+  ir: IR,
+  limits: ChipLimits,
+  ownerOf: (nodeId: string) => string = (id) => id,
+): CompileResult {
+  const lines: AsmLine[] = [{ text: `; ${ir.name || 'Untitled'}` }, { text: PLACEHOLDER_BANNER }];
   const used = emptyUsage();
   const byNode: ResourceReport['byNode'] = {};
-  const diagnostics: Diagnostic[] = [];
 
-  for (const id of topoOrder(g)) {
-    const node = g.nodes.find((n) => n.id === id)!;
-    const def = defs.get(node.type);
-    if (!def) {
-      diagnostics.push({
-        severity: 'error',
-        code: 'BLOCK_UNKNOWN',
-        message: `The block "${node.type}" is missing from this version of the app.`,
-        nodeId: id,
-      });
-      continue;
-    }
-    const origin = { nodeId: id, blockType: node.type };
-    const nodeUse: Partial<Record<ResourceKind, number>> = {};
-    const bump = (k: ResourceKind, n = 1) => {
-      nodeUse[k] = (nodeUse[k] ?? 0) + n;
+  for (const inst of ir.instances) {
+    const nodeId = ownerOf(inst.nodeId);
+    const origin = { nodeId, blockType: inst.blockType };
+    const use = (byNode[nodeId] ??= {});
+    const bump = (k: ResourceKind, n: number) => {
+      use[k] = (use[k] ?? 0) + n;
       used[k] += n;
     };
-    const edgeInto = (port: string) => g.edges.find((e) => e.to.node === id && e.to.port === port);
-    const ctx: CodegenContext = {
-      input(port) {
-        const e = edgeInto(port);
-        return e ? { sym: `${e.from.node}::${e.from.port}` } : { imm: 0 };
-      },
-      output(port) {
-        if (node.type === 'io.output') return { phys: `out_${port}` };
-        return { sym: `${id}::${port}` };
-      },
-      param(pid) {
-        const b = node.params[pid];
-        if (b && b.kind !== 'const') return { sym: `${id}::${pid}` };
-        const v = b?.kind === 'const' ? b.value : def.params.find((p) => p.id === pid)?.default;
-        return { imm: typeof v === 'number' ? v : 0 };
-      },
-      paramValue(pid) {
-        const b = node.params[pid];
-        return b?.kind === 'const' ? b.value : def.params.find((p) => p.id === pid)?.default;
-      },
-      alloc(local, req) {
-        if (req.cls === 'coreReg') bump('coreRegs');
-        if (req.cls === 'mreg') bump('mregs');
-        if (req.cls === 'delay') bump('delayWords', req.size ?? 0);
-        return { sym: `${id}::${local}` };
-      },
-      emit(op, ...args) {
-        bump('instructions');
+    lines.push({ text: `; --- ${inst.blockType} (${inst.nodeId})`, origin });
+    for (const l of inst.code) {
+      if ('op' in l) {
+        bump('instructions', 1);
         bump('insclks', FAKE_INSCLKS_PER_OP);
-        lines.push({ text: `    ${op.padEnd(12)}${args.map(fmt).join(', ')}`, origin });
-      },
-      comment(text) {
-        lines.push({ text: `    ; ${text}`, origin });
-      },
-      raw(text) {
-        lines.push({ text, origin });
-      },
-      sampleRate: g.globals.sampleRate,
-    };
-    lines.push({ text: `; --- ${node.label ?? def.title} (${id})`, origin });
-    def.codegen(ctx);
-    byNode[id] = nodeUse;
+        const c = l.comment ? `  ; ${l.comment}` : '';
+        lines.push({ text: `    ${l.op.padEnd(10)}${l.args.map(fmt).join(', ')}${c}`, origin });
+      } else if ('raw' in l) {
+        lines.push({ text: l.raw, origin });
+      } else {
+        lines.push({ text: `    ; ${l.comment}`, origin });
+      }
+    }
+    for (const r of inst.resources) {
+      if (r.cls === 'coreReg') bump('coreRegs', 1);
+      else if (r.cls === 'mreg') bump('mregs', 1);
+      else if (r.cls === 'delay') bump('delayWords', r.size ?? 0);
+      else if (r.cls === 'sineLfo') bump('sineLfos', 1);
+      else bump('rampLfos', 1);
+    }
   }
 
-  const available = fakeAvailable(g.globals.sampleRate);
+  const available = availableFrom(limits, ir.sampleRate);
+  const diagnostics: Diagnostic[] = [];
   for (const k of Object.keys(used) as ResourceKind[]) {
     if (used[k] > available[k]) {
       diagnostics.push({
-        severity: 'error',
-        code: 'RES_OVERFLOW',
-        message: `Your patch needs more ${k} than the chip has.`,
+        severity: 'warning',
+        code: 'RES_ESTIMATE_OVER',
+        message: `By a rough estimate, this patch may need more of the chip than it has (${k}). The real check comes with the real compiler.`,
+        detail: `Placeholder estimate: ${k} ${used[k]} > ${available[k]} (registers not shared yet).`,
       });
     }
   }
 
-  return {
-    asm: { name: g.globals.programName, lines },
-    report: { used, available, byNode },
-    diagnostics,
-  };
+  return { asm: { name: ir.name, lines }, report: { used, available, byNode }, diagnostics };
 }

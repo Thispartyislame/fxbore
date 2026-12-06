@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ParamDef } from '@fxstudio/contracts';
-import { FAKE_BLOCKS, gainBlock, lowpassBlock } from '../fakes/blocks.ts';
-import { fakeCompile, topoOrder } from '../fakes/compile.ts';
-import { FAKE_LIMITS } from '../fakes/chip.ts';
+import { BLOCKS, utilGain } from '@fxstudio/blocks';
+import { validateEdge } from '@fxstudio/graph';
+import { FXCORE_LIMITS } from '@fxstudio/fxcore-core';
+import { PLACEHOLDER_BANNER } from '../fakes/compile.ts';
+import { compilePatch } from '../services.ts';
 import { createPatchStore } from '../store/patchStore.ts';
-import { fakeValidateEdge } from '../fakes/validate.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from './format.ts';
 import { filterPalette } from './palette.ts';
 import {
@@ -22,12 +23,12 @@ import { inHandle, outHandle, portFromHandle, toFlowEdges, toFlowNodes } from '.
 
 function wiredGraph() {
   const store = createPatchStore({
-    defs: FAKE_BLOCKS,
-    validate: (g, f, t) => fakeValidateEdge(g, f, t, FAKE_BLOCKS),
+    defs: BLOCKS,
+    validate: (g, f, t) => validateEdge(g, f, t, BLOCKS),
   });
   const s = store.getState;
   const i = s().addNode('io.input', { x: 0, y: 0 });
-  const g = s().addNode('io.gain', { x: 200, y: 0 });
+  const g = s().addNode('util.gain', { x: 200, y: 0 });
   const o = s().addNode('io.output', { x: 400, y: 0 });
   s().connect({ node: i, port: 'l' }, { node: g, port: 'in' });
   s().connect({ node: g, port: 'out' }, { node: o, port: 'l' });
@@ -44,24 +45,31 @@ describe('format', () => {
     expect(unitLabel('none')).toBe('');
   });
   it('log taper round-trips through the slider', () => {
-    const p = lowpassBlock.params[0] as ParamDef;
+    const p: ParamDef = {
+      ...(utilGain.params[0] as ParamDef),
+      unit: 'Hz',
+      min: 100,
+      max: 12000,
+      step: 10,
+      taper: 'log',
+    };
     expect(toSlider(p, 100)).toBe(0);
     expect(toSlider(p, 12000)).toBeCloseTo(1);
     expect(fromSlider(p, toSlider(p, 2000))).toBe(2000);
   });
   it('linear slider snaps to step', () => {
-    const p = gainBlock.params[0] as ParamDef;
-    expect(fromSlider(p, 0.5)).toBe(-18);
-    expect(fromSlider(p, 2)).toBe(24);
+    const p = utilGain.params[0] as ParamDef; // -60..12 dB, step 0.1
+    expect(fromSlider(p, 0.5)).toBe(-24);
+    expect(fromSlider(p, 2)).toBe(12);
   });
 });
 
 describe('palette', () => {
   it('groups by category in order and searches docs', () => {
-    expect(filterPalette(FAKE_BLOCKS, '').map((g) => g.category)).toEqual(['io', 'filter', 'control']);
-    const darker = filterPalette(FAKE_BLOCKS, 'darker');
-    expect(darker.flatMap((g) => g.blocks.map((b) => b.type))).toEqual(['filter.lowpass']);
-    expect(filterPalette(FAKE_BLOCKS, 'zzz')).toEqual([]);
+    expect(filterPalette(BLOCKS, '').map((g) => g.category)).toEqual(['io', 'control']);
+    const vol = filterPalette(BLOCKS, 'volume knob');
+    expect(vol.flatMap((g) => g.blocks.map((b) => b.type))).toContain('util.gain');
+    expect(filterPalette(BLOCKS, 'zzz')).toEqual([]);
   });
 });
 
@@ -81,27 +89,29 @@ describe('resources', () => {
     expect(RESOURCE_INFO.insclks.label).toBe('Time per sample');
   });
   it('lists the top consumers', () => {
-    const { report } = fakeCompile(wiredGraph(), FAKE_BLOCKS);
-    expect(topConsumers(report, 'instructions')[0]).toEqual({ nodeId: 'gain-1', amount: 3 });
+    const { report } = compilePatch(wiredGraph());
+    expect(topConsumers(report, 'instructions')[0]?.nodeId).toBe('gain-1');
   });
 });
 
-describe('fake compile', () => {
-  it('orders topologically and tags origins', () => {
+describe('real lowering + fake compile', () => {
+  it('labels the listing as placeholder and tags origins', () => {
     const g = wiredGraph();
-    expect(topoOrder(g)).toEqual(['input-1', 'gain-1', 'output-1']);
-    const { asm, report } = fakeCompile(g, FAKE_BLOCKS);
+    const { asm, report } = compilePatch(g);
+    expect(asm.lines[1]?.text).toBe(PLACEHOLDER_BANNER);
+    const order = asm.lines.filter((l) => l.text.startsWith('; ---')).map((l) => l.origin?.nodeId);
+    expect(order).toEqual(['input-1', 'gain-1', 'output-1']);
     const gainLines = linesForNodes(asm, ['gain-1']);
     expect(gainLines.length).toBeGreaterThan(0);
     expect(nodeForLine(asm, gainLines[0]!)).toBe('gain-1');
     expect(nodeForLine(asm, 0)).toBeUndefined();
     expect(report.used.insclks).toBe(report.used.instructions);
-    expect(report.available.insclks).toBe(FAKE_LIMITS.insclksPerSample(48000).value);
+    expect(report.available.insclks).toBe(FXCORE_LIMITS.insclksPerSample(48000).value);
     expect(linesForNodes(asm, [])).toEqual([]);
   });
   it('is deterministic', () => {
-    const a = fakeCompile(wiredGraph(), FAKE_BLOCKS);
-    const b = fakeCompile(wiredGraph(), FAKE_BLOCKS);
+    const a = compilePatch(wiredGraph());
+    const b = compilePatch(wiredGraph());
     expect(a.asm).toEqual(b.asm);
   });
 });
@@ -112,9 +122,9 @@ describe('flow mapping', () => {
     expect(portFromHandle(outHandle('out'))).toBe('out');
     expect(portFromHandle(null)).toBeNull();
     const g = wiredGraph();
-    const nodes = toFlowNodes(g, FAKE_BLOCKS, { nodes: ['gain-1'], edges: [] });
+    const nodes = toFlowNodes(g, BLOCKS, { nodes: ['gain-1'], edges: [] });
     expect(nodes.find((n) => n.id === 'gain-1')?.selected).toBe(true);
-    const edges = toFlowEdges(g, FAKE_BLOCKS, { nodes: [], edges: [] });
+    const edges = toFlowEdges(g, BLOCKS, { nodes: [], edges: [] });
     expect(edges[0]).toMatchObject({ source: 'input-1', sourceHandle: 'out:l', targetHandle: 'in:in' });
     expect(edges[0]!.className).toContain('wire-audio');
   });
@@ -139,5 +149,6 @@ describe('learn mode + shortcuts', () => {
     expect(k('Z', { metaKey: true, shiftKey: true })).toBe('redo');
     expect(k('y', { ctrlKey: true })).toBe('redo');
     expect(k('z')).toBeNull();
+    expect(k('a', { metaKey: true })).toBe('selectAll');
   });
 });

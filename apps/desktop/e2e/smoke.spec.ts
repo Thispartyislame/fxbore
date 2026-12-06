@@ -30,7 +30,7 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   expect(await page.evaluate(() => localStorage.getItem('fxstudio.learnMode'))).toBe('experienced');
 
   await dropBlock(page, 'io.input', 120, 120);
-  await dropBlock(page, 'io.gain', 420, 120);
+  await dropBlock(page, 'util.gain', 420, 120);
   await dropBlock(page, 'io.output', 720, 120);
   await dropBlock(page, 'control.pot', 120, 320);
   for (const id of ['input-1', 'gain-1', 'output-1', 'pot-1'])
@@ -38,7 +38,7 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
 
   // A mismatched wire (knob -> audio input) is refused with a plain-language reason.
   await wire(page, port(page, 'pot-1', 'out', 'out'), port(page, 'gain-1', 'in', 'in'));
-  await expect(page.getByTestId('notice')).toContainText('Match the colours');
+  await expect(page.getByTestId('notice')).toContainText("A knob signal can't plug into a sound input");
   await expect(page.locator('.react-flow__edge')).toHaveCount(0);
 
   await wire(page, port(page, 'input-1', 'out', 'l'), port(page, 'gain-1', 'in', 'in'));
@@ -48,10 +48,10 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   // Code pane: selecting Gain highlights its lines; the output now reads from the gain.
   await page.getByTestId('tab-code').click();
   const code = page.getByTestId('code');
-  await expect(code).toContainText('fake.write  out_l, gain-1.out');
+  await expect(code).toContainText('cpy_sc    OUT0, {gain-1::out.out}');
   await page.getByTestId('node-gain-1').click();
-  await expect(code.locator('.code-line.is-hl').first()).toContainText('Gain (gain-1)');
-  await expect(page.getByTestId('one-liner')).toHaveText('Turns the volume up or down.');
+  await expect(code.locator('.code-line.is-hl').first()).toContainText('util.gain (gain-1)');
+  await expect(page.getByTestId('one-liner')).toHaveText('Turns the sound up or down, like a volume knob.');
 
   // Clicking a line selects the block that made it.
   await code.locator('.code-line[data-node="output-1"]').first().click();
@@ -60,4 +60,37 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   // Undo removes the last wire.
   await page.locator('body').press('Control+z');
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
+});
+
+test('save a project and open it again', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.goto('/');
+  await dropBlock(page, 'io.input', 120, 120);
+  await dropBlock(page, 'io.output', 520, 120);
+  await wire(page, port(page, 'input-1', 'out', 'l'), port(page, 'output-1', 'in', 'l'));
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save').click()]);
+  expect(download.suggestedFilename()).toBe('Untitled-pedal.fxstudio');
+  const chunks: Buffer[] = [];
+  for await (const c of await download.createReadStream()) chunks.push(c as Buffer);
+  const text = Buffer.concat(chunks).toString();
+  expect(JSON.parse(text)).toMatchObject({ format: 'fxstudio', schemaVersion: 1 });
+
+  // Delete everything, then open the saved file.
+  await page.locator('.react-flow__pane').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.react-flow__node')).toHaveCount(0);
+  const file = (name: string, body: string) => ({
+    name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(body),
+  });
+  await page.getByTestId('open-file').setInputFiles(file('p.fxstudio', text));
+  await expect(page.locator('.react-flow__node')).toHaveCount(2);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1);
+
+  // A broken file is refused in plain words.
+  await page.getByTestId('open-file').setInputFiles(file('bad.fxstudio', '{oops'));
+  await expect(page.getByTestId('notice')).toContainText("isn't a FXCore Studio project");
 });

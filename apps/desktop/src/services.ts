@@ -1,11 +1,10 @@
 /**
- * The ONLY place the UI touches other agents' packages. Everything here is currently a fake from
- * `src/fakes/`; to go live, swap each line for the real package root import, e.g.
- *   import { BLOCKS } from '@fxstudio/blocks';
- *   import { lower, validateEdge } from '@fxstudio/graph';
- *   import { compile, toolchain, FXCORE_LIMITS } from '@fxstudio/fxcore-core';
+ * The ONLY place the UI touches other agents' packages.
+ * Real: block library (@fxstudio/blocks), validation, lowering and project files (@fxstudio/graph),
+ *       chip limits (@fxstudio/fxcore-core).
+ * Fake (src/fakes/): compile(ir) and the audio engine, until A1's backend/emulator are ready. To go live:
+ *   import { compile, toolchain } from '@fxstudio/fxcore-core';
  *   import { createAudioEngine } from '@fxstudio/audio';
- * The rest of the app imports from here and from '@fxstudio/contracts' only.
  */
 import type {
   AsmProgram,
@@ -17,34 +16,72 @@ import type {
   PatchGraph,
   PortRef,
   ProgramImage,
+  ProjectFile,
 } from '@fxstudio/contracts';
-import { FAKE_BLOCKS } from './fakes/blocks.ts';
-import { FAKE_LIMITS } from './fakes/chip.ts';
-import { fakeValidateEdge } from './fakes/validate.ts';
+import { BLOCKS } from '@fxstudio/blocks';
+import {
+  CURRENT_SCHEMA_VERSION,
+  hiddenOwner,
+  loadProjectWithInfo,
+  lower,
+  saveProject as graphSaveProject,
+  validateEdge as graphValidateEdge,
+  validateGraph as graphValidateGraph,
+  type LoadResult,
+} from '@fxstudio/graph';
+import { FXCORE_LIMITS } from '@fxstudio/fxcore-core';
 import { fakeCompile, type CompileResult } from './fakes/compile.ts';
 import { createFakeAudioEngine, fakeAssemble } from './fakes/audioEngine.ts';
 
-export type { CompileResult };
+export type { CompileResult, LoadResult };
+export { ProjectLoadError } from '@fxstudio/graph';
 
-/** Whether the services below are fakes (shown as a badge in the UI). */
-export const USING_FAKES = true;
+/** What is still a stand-in. The UI shows a badge and labels placeholder output. */
+export const FAKES = { compiler: true, audio: true } as const;
 
-/** Chip facts (real: `FXCORE_LIMITS`). */
-export const chipLimits: ChipLimits = FAKE_LIMITS;
+export const chipLimits: ChipLimits = FXCORE_LIMITS;
 
-export const blocks: ReadonlyMap<BlockType, BlockDef> = FAKE_BLOCKS;
+export const blocks: ReadonlyMap<BlockType, BlockDef> = BLOCKS;
 
 export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef): Diagnostic | null {
-  return fakeValidateEdge(g, from, to, blocks);
+  return graphValidateEdge(g, from, to, blocks);
 }
 
-/** graph -> lower() -> compile(). Real version: `compile(lower(g, BLOCKS).ir)` plus merged diagnostics. */
+export function validateGraph(g: PatchGraph): Diagnostic[] {
+  return graphValidateGraph(g, blocks);
+}
+
+/** graph -> lower() (real) -> compile() (fake). Lowering diagnostics come first. */
 export function compilePatch(g: PatchGraph): CompileResult {
-  return fakeCompile(g, blocks);
+  const { ir, diagnostics } = lower(g, blocks);
+  const r = fakeCompile(ir, chipLimits, (id) => hiddenOwner(id)?.node ?? id);
+  return { ...r, diagnostics: [...diagnostics, ...r.diagnostics] };
 }
 
 export function assemble(asm: AsmProgram): ProgramImage {
   return fakeAssemble(asm);
+}
+
+export const APP_VERSION = '0.0.0';
+
+export function projectFromGraph(patch: PatchGraph, viewport = { x: 0, y: 0, zoom: 1 }): ProjectFile {
+  return {
+    format: 'fxstudio',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    appVersion: APP_VERSION,
+    patch,
+    snapshots: [],
+    ui: { viewport },
+  };
+}
+
+export function saveProject(p: ProjectFile): string {
+  return graphSaveProject(p);
+}
+
+/** Throws ProjectLoadError with a beginner-first diagnostic if the file can't be used. */
+export function loadProject(json: string): LoadResult {
+  return loadProjectWithInfo(json);
 }
 
 let engine: AudioEngine | null = null;

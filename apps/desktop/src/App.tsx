@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { USING_FAKES } from './services.ts';
+import { FAKES } from './services.ts';
 import { patchStore, useCompiled, usePatch } from './store/index.ts';
 import { getLearnMode, setLearnMode, type LearnMode } from './lib/learnMode.ts';
 import { meterLevel, percentText } from './lib/resources.ts';
@@ -10,6 +10,7 @@ import { Inspector } from './components/Inspector.tsx';
 import { BottomDock } from './components/BottomDock.tsx';
 import { WelcomeDialog } from './components/WelcomeDialog.tsx';
 import { NoticeToast } from './components/NoticeToast.tsx';
+import { ProjectButtons } from './components/ProjectButtons.tsx';
 import { useUndoShortcuts } from './lib/useUndoShortcuts.ts';
 
 type Theme = 'dark' | 'light';
@@ -54,6 +55,7 @@ export function App() {
           <span className="program-name" title="Program name">
             {programName}
           </span>
+          <ProjectButtons />
           <div className="topbar-group">
             <button
               type="button"
@@ -76,7 +78,7 @@ export function App() {
           </div>
           <span className="spacer" />
           <TimeBudgetChip />
-          {USING_FAKES && (
+          {(FAKES.compiler || FAKES.audio) && (
             <span
               className="badge"
               title="The compiler and sound engine are stand-ins until the real ones are ready."
