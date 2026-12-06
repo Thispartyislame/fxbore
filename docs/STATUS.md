@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A3 merged (M2 editor):** "Hear it" before/after demos on the real emulator (guitar riff by default), Export `.fxc`/`.hex` (Playwright: the official assembler turns the exported `.fxc` into a byte-identical `.hex`), "Learn why" links, zoom strip, AudioContext rebuilt on sample-rate change, playing audio counts as auditioned, lesson `play` actions switch the clip, and **a Playwright test completing every Unit 1–2 lesson through the real UI** (gate 8). Orchestrator: full check 743 tests; clean Playwright run 28 passed / 1 skipped (screenshot spec); screenshot-m2 reviewed.
 - **A1 merged:** ADR-014 (`report.unknown = ['insclks']`, block titles in generated code), emulator now covers the 64-bit MAC group, LOG2/EXP2 and the all-pass pairs (BigInt reference tests; PITCH still refused), `runProgram` helper, cache-safe official-assembler tests, and the load-sensitive timeout is fixed. Orchestrator re-measured throughput: 29.7× real time (54-instruction pedal), 2.3× (1012 instructions) → ADR-015. Main: 721 tests, 9 Playwright.
 - **A4 merged:** side-effect-free `registerHostProcessor`; 5 synthesized built-in clips (`guitar-riff`, `guitar-chords`, `guitar-note`, `bass-note`, `drum-beat`; peak −6.02 dBFS, bit-identical in V8 and JavaScriptCore); CI now runs check + `cargo test` on **Ubuntu, Windows and macOS** (Orchestrator confirmed on GitHub: run 47660625642, 7/7 jobs green); Sandbox drive detection on Windows and macOS (label `SANDBOX-FX`, cited from the firmware), tested on real FAT32 volumes in CI. Not tried on a pedal. Orchestrator added `.gitattributes` (LF everywhere) and a lesson test that plays the real `guitar-riff` through u1-l3: 0 samples at the ceiling at 0 dB, >100 at +9 dB.
 - **Orchestrator: lessons u1-l2…u1-l4 and unit 2 written** and checked by `content/test/lessons.test.ts` (37 checks: steps, targets, goals, "show me" patches, and every promise measured on the emulator).
@@ -41,7 +42,7 @@
 | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                                         | Q1, PITCH note    |
 | A2 Graph & Blocks   | `abc26fb`   | **Running:** clean-ups (presetOf, titles, integer params); emulated audio test for every block; DC blocker, SVF, vibrato, flanger, phaser, envelope follower | —                 |
-| A3 Editor UI        | `0467f6c`   | **Running:** zoom overlap, sample-rate rebuild, LED test; "Hear it" demos; .fxc/.hex export; "Learn why" links                                               | —                 |
+| A3 Editor UI        | `416136d`   | Idle. Next: label sugar-binding knobs index+1; slider snap/reset at 0 dB (u1-l2 target is ~5 px wide); native save dialog once A4 adds it                    | —                 |
 | A4 Hardware & Audio | `9131df0`   | Idle. Next (proposed): official-tools shim backend; bump CI actions off Node 20                                                                              | Q2, Q3 (hardware) |
 
 ## Questions for Steve (batched)
