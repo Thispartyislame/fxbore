@@ -1,0 +1,7 @@
+; probe: CHR/PITCH/SET packing
+chr lfo3|cos|neg, 100
+chr lfo1|sin|pos, 0
+pitch rmp1|l4096|xf3, 50
+pitch rmp0|l512|xf1, 0
+set user1|31, r0
+set user0|0, r1

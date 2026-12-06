@@ -1,0 +1,10 @@
+; probe: integer immediates and S.7
+addi r0, -1
+addi r0, -32768
+addi r0, 32767
+andi r0, 0xFFFF
+xori r0, 65535
+sls r0, 31
+macid -1.0, 1
+macid 0.3, 2
+apa -0.01, 3

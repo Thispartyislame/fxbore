@@ -1,0 +1,2 @@
+; probe (official: error): S.15 above 1 - 2^-31
+multri r0, 0.9999999999

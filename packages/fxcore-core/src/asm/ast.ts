@@ -16,13 +16,17 @@ export type UnaryOp = '-' | '+';
  */
 export type MemSuffix = '#' | '!';
 
-export type Expr =
+export type Expr = (
   | { kind: 'number'; value: number; text: string; span: Span }
   | { kind: 'ident'; name: string; span: Span }
   | { kind: 'memref'; name: string; suffix: MemSuffix; span: Span }
   | { kind: 'unary'; op: UnaryOp; operand: Expr; span: Span }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr; span: Span }
-  | { kind: 'call'; fn: string; args: Expr[]; span: Span };
+  | { kind: 'call'; fn: string; args: Expr[]; span: Span }
+) & {
+  /** Set when the source wrapped this expression in parentheses (matters for preset conversion). */
+  paren?: true;
+};
 
 export type DirectiveName = 'rn' | 'equ' | 'mem' | 'sreg' | 'creg' | 'mreg';
 

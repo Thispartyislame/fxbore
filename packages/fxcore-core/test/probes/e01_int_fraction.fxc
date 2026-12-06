@@ -1,0 +1,2 @@
+; probe (official: error): integer operands reject fractional values
+andi r0, 1.7

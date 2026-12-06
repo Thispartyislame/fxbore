@@ -1,0 +1,3 @@
+; probe (official: error): a jump to the label after the last instruction
+jzc r0, end
+end:

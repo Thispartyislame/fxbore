@@ -1,0 +1,2 @@
+; probe (official: error): S.7 operand of exactly 1.0
+apa 1.0, 0

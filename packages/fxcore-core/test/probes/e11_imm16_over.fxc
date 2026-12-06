@@ -1,0 +1,2 @@
+; probe (official: error): imm16 above 65535
+ori r0, 65536

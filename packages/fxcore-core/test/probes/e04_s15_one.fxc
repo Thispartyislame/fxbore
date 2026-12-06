@@ -1,0 +1,2 @@
+; probe (official: error): S.15 operand of exactly 1.0
+multri r0, 1.0

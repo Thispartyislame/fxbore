@@ -138,7 +138,7 @@ function parsePrimary(cur: TokenCursor): Expr {
     const inner = parseExpr(cur);
     const close = take(cur);
     if (close.kind !== 'rparen') throw new ExprSyntaxError('expected ")"', close);
-    return inner;
+    return { ...inner, paren: true };
   }
   throw new ExprSyntaxError(
     t.kind === 'newline' || t.kind === 'eof'

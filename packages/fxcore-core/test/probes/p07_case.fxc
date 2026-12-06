@@ -1,0 +1,8 @@
+; probe: case insensitivity
+.EQU Gain 0.5
+.mem Buf 10
+CPY_CS R0, IN0
+MultRI r0, GAIN
+WrDel buf#, ACC32
+wrdel BUF!, acc32
+Cpy_SC OUT0, acc32

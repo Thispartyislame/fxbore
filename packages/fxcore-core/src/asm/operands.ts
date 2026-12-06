@@ -36,15 +36,19 @@ export interface NumericFormat {
   source: string;
 }
 
-const S15_MAX = 1 - 2 ** -15;
-const S7_MAX = 1 - 2 ** -7;
+/**
+ * Largest accepted fraction, for instruction fields and presets alike: 1 - 2^-31 (FXCoreCmdAsm message
+ * "allowed range for an S.31 of -1.0 to 0.999999999534338"; probes p15_s15_max, e13_preset_max,
+ * e14_s15_max, e04_s15_one, e06_s7_one).
+ */
+export const FRACTION_MAX = 1 - 2 ** -31;
 
 export const NUMERIC_FORMATS: Readonly<Partial<Record<OperandKind, NumericFormat>>> = {
   s15: {
     kind: 's15',
     width: 16,
     min: -1,
-    max: S15_MAX,
+    max: FRACTION_MAX,
     describe: 'a fraction from -1.0 up to just under +1.0 (S.15)',
     source: 'IS v1.2 p.11, p.15',
   },
@@ -52,7 +56,7 @@ export const NUMERIC_FORMATS: Readonly<Partial<Record<OperandKind, NumericFormat
     kind: 's7',
     width: 8,
     min: -1,
-    max: S7_MAX,
+    max: FRACTION_MAX,
     describe: 'a fraction from -1.0 up to just under +1.0 (S.7, steps of 1/128)',
     source: 'IS v1.2 p.11, p.19',
   },
@@ -129,6 +133,8 @@ export function convertNumeric(kind: OperandKind, value: number, mnemonic: strin
   const fmt = NUMERIC_FORMATS[kind];
   if (!fmt) throw new Error(`convertNumeric: ${kind} is not a numeric operand`);
   const isFraction = kind === 's15' || kind === 's7';
+  // Computed integer operands are truncated toward zero (golden prg00_small_reverb line 51:
+  // `0.1*32767` -> 0x0CCC). A bare decimal literal is rejected earlier (see encoder, probe e01).
   const v = isFraction ? value : Math.trunc(value);
   if (!(v >= fmt.min && v <= fmt.max)) {
     const hint =
@@ -138,7 +144,7 @@ export function convertNumeric(kind: OperandKind, value: number, mnemonic: strin
     return {
       ok: false,
       message: `${String(value)} is out of range for ${mnemonic.toUpperCase()}: it needs ${fmt.describe}.${hint}`,
-      detail: `Operand kind ${kind} (${fmt.width} bits) accepts ${fmt.min}..${fmt.max}; got ${String(value)} (${fmt.source}).`,
+      detail: `Operand kind ${kind} (${fmt.width} bits) accepts ${fmt.min}..${String(fmt.max)}; got ${String(value)} (${fmt.source}).`,
     };
   }
   switch (kind) {
@@ -165,11 +171,11 @@ export function convertNumeric(kind: OperandKind, value: number, mnemonic: strin
 
 /** Raw 32-bit value for a .creg/.mreg/.sreg preset (see presetRaw in encoder). */
 export function s31Bits(v: number): ConvertResult {
-  if (!(v >= -1 && v < 1)) {
+  if (!(v >= -1 && v <= FRACTION_MAX)) {
     return {
       ok: false,
       message: `${String(v)} is too big for a register starting value: fractions must be from -1.0 up to just under +1.0.`,
-      detail: `S.31 accepts -1.0 <= v < 1.0 (IS v1.2 p.45: ".creg r1 1.0 will error").`,
+      detail: `S.31 accepts -1.0 <= v <= 1 - 2^-31 (IS v1.2 p.45: ".creg r1 1.0 will error"; probe e13_preset_max).`,
     };
   }
   // Official assembler: truncate(value * (2^31 - 1)) (golden listings, e.g. .mreg 0.5 -> 0x3FFFFFFF).

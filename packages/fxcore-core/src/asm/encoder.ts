@@ -118,12 +118,42 @@ function hasDecimalLiteral(ast: AsmAst, e: Expr, seen = new Set<string>()): bool
  * point is stored as a plain integer (e.g. `.creg r0 0x7FFFFFFF`, `.sreg pot0_k 12`); anything else
  * is an S.31 fraction, which must be in -1.0 <= v < 1.0 (IS v1.2 p.45 example `.creg r1 1.0` errors).
  */
+/**
+ * How the official assembler reads a .creg/.mreg/.sreg value (probes p03, p12, p16, e12, e13, e15, e16):
+ * - a bare whole-number literal (`5`, `-1`, `0x10`) or a symbol holding a whole number from such
+ *   literals is stored as raw bits;
+ * - anything else (a decimal literal such as `0.5`, or any expression: `1/2`, `(7)`, `2*3`) is a
+ *   fraction converted to S.31 as truncate(v * (2^31 - 1)), allowed from -1.0 to 1 - 2^-31;
+ * - a negated hex literal (`-0x10`) is not accepted.
+ */
+type PresetForm = 'raw' | 'fraction' | 'unsupported';
+
+function presetForm(ast: AsmAst, e: Expr): PresetForm {
+  if (e.paren) return 'fraction';
+  if (e.kind === 'number') return e.text.includes('.') ? 'fraction' : 'raw';
+  if (e.kind === 'unary' && e.op === '-' && e.operand.kind === 'number' && !e.operand.paren) {
+    if (/^0[xb]/i.test(e.operand.text)) return 'unsupported';
+    return e.operand.text.includes('.') ? 'fraction' : 'raw';
+  }
+  // UNVERIFIED beyond `.equ k 5`: symbols follow the literals they are defined from.
+  if (e.kind === 'ident') return hasDecimalLiteral(ast, e) ? 'fraction' : 'raw';
+  return 'fraction';
+}
+
 export function presetRaw(
   ast: AsmAst,
   p: PresetDirective,
 ): { raw: number } | { message: string; detail: string } {
   const v = p.value as number;
-  if (Number.isInteger(v) && !hasDecimalLiteral(ast, p.expr)) {
+  const form = presetForm(ast, p.expr);
+  if (form === 'unsupported') {
+    return {
+      message:
+        'A negative hex number cannot be used as a starting value. Write it as a positive hex number or a decimal number.',
+      detail: 'FXCoreCmdAsm: "Unable to resolve preset value" for -0x... (probe e15_preset_neg_hex).',
+    };
+  }
+  if (form === 'raw' && Number.isInteger(v)) {
     if (v < -(2 ** 31) || v > 2 ** 32 - 1) {
       return {
         message: `${v} does not fit in a 32-bit register.`,
@@ -325,19 +355,34 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
           return undefined;
         }
         if (target >= instructions.length) {
-          diagnostics.push({
-            severity: 'warning',
-            code: 'ASM_JUMP_PAST_END',
-            message: `"${e.name}" is after the last instruction, so ${M} jumps past the end of the program.`,
-            detail: 'PC + OFFSET must not exceed the address of the last instruction (IS v1.2 p.31).',
-            line,
-          });
+          // Official FXCoreCmdAsm rejects this (probe e02_jump_past_end).
+          diagnostics.push(
+            err(
+              'ASM_JUMP_PAST_END',
+              `"${e.name}" is after the last instruction, so ${M} would jump past the end of the program. Put at least one instruction after the label.`,
+              'PC + OFFSET must not exceed the address of the last instruction (IS v1.2 p.31; probe e02_jump_past_end).',
+              line,
+            ),
+          );
+          return undefined;
         }
         return offset;
       }
       default: {
         const v = numeric(e, line, M);
         if (v === undefined) return undefined;
+        if (e.kind === 'number' && !Number.isInteger(v) && kind !== 's15' && kind !== 's7') {
+          // Official FXCoreCmdAsm: "Invalid range for a decimal value" (probe e01_int_fraction).
+          diagnostics.push(
+            err(
+              'ASM_OPERAND_RANGE',
+              `${String(v)} is not allowed for ${M}: this operand must be a whole number.`,
+              `A decimal literal is rejected for a ${kind} operand; computed expressions are truncated (probe e01_int_fraction).`,
+              line,
+            ),
+          );
+          return undefined;
+        }
         const r = convertNumeric(kind, v, ins.mnemonic);
         if (!r.ok) {
           diagnostics.push(err('ASM_OPERAND_RANGE', r.message, r.detail, line));
@@ -353,14 +398,16 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
     if (p.directive === 'sreg') {
       const canonical = SFR_ALIASES.get(p.resolvedTarget)?.toLowerCase() ?? p.resolvedTarget;
       if (SFR_ALIASES.has(p.resolvedTarget)) {
-        diagnostics.push({
-          severity: 'warning',
-          code: 'ASM_SFR_SPELLING',
-          message: `"${p.target}" is spelled OFLRLD in the assembler's list of names.`,
-          detail:
-            'The datasheet (DS_V1 p.16) says OFLORLD; the instruction set reserved words (IS v1.2 p.41) say OFLRLD.',
-          line: p.line,
-        });
+        // Official FXCoreCmdAsm rejects OFLORLD ("preset non-existant register", probe e00_oflorld).
+        diagnostics.push(
+          err(
+            'ASM_SFR_SPELLING',
+            `"${p.target}" is not a register name the assembler knows: write OFLRLD instead.`,
+            'The datasheet (DS_V1 p.16) says OFLORLD; the assembler only accepts OFLRLD (IS v1.2 p.41; probe e00_oflorld).',
+            p.line,
+          ),
+        );
+        continue;
       }
       if (!isSregSettable(canonical)) {
         diagnostics.push(

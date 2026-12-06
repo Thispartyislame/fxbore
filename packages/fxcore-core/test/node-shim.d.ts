@@ -5,3 +5,9 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function existsSync(path: string): boolean;
 }
+declare module 'node:url' {
+  export function fileURLToPath(url: string): string;
+}
+interface ImportMeta {
+  readonly url: string;
+}
