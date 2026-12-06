@@ -1,12 +1,13 @@
 /**
  * Runs a patch the way the app does: the real `lower` -> `compile` -> our assembler -> the emulator
- * (`@fxstudio/fxcore-core`, package root only). Used by the per-block audio assertions (brief §5 gate 5).
+ * (`runProgram` from `@fxstudio/fxcore-core`, package root only). Used by the per-block audio assertions (brief §5 gate 5).
  * The emulator is functional and follows IS v1.2; hardware parity is UNVERIFIED (no captures yet).
  */
 import { expect } from 'vitest';
 import type { ControlState, GraphNode, ParamBinding, PatchGraph, ProgramImage } from '@fxstudio/contracts';
+import type { ControlChange } from '@fxstudio/fxcore-core';
 import { BLOCKS } from '@fxstudio/blocks';
-import { compile, createEmulator, toolchain } from '@fxstudio/fxcore-core';
+import { compile, runProgram, toolchain } from '@fxstudio/fxcore-core';
 import { addNode, connect, createGraph, lower } from '../../src/index.ts';
 
 export const FS = 48000;
@@ -84,35 +85,17 @@ export interface RunOpts {
 /** Run `n` samples; returns the two output channels as plain numbers. */
 export function run(g: PatchGraph, o: RunOpts): { l: number[]; r: number[] } {
   const { image } = build(g);
-  const e = createEmulator(FS);
-  e.load(image);
-  let state: ControlState = { ...IDLE };
-  e.setControls(state);
   const inL = Float32Array.from({ length: o.n }, (_, i) => (o.left ? o.left(i) : 0));
   const inR = Float32Array.from({ length: o.n }, (_, i) => (o.right ? o.right(i) : 0));
-  const outL = new Float32Array(o.n);
-  const outR = new Float32Array(o.n);
-  const events = [...(o.controls ?? [])].sort((a, b) => a.at - b.at);
-  let pos = 0;
-  const advance = (to: number) => {
-    const k = to - pos;
-    if (k <= 0) return;
-    e.process(
-      inL.subarray(pos, to),
-      inR.subarray(pos, to),
-      outL.subarray(pos, to),
-      outR.subarray(pos, to),
-      k,
-    );
-    pos = to;
-  };
-  for (const ev of events) {
-    advance(Math.min(o.n, ev.at));
+  // runProgram (A1) takes whole control states; accumulate the partial changes into them.
+  let state: ControlState = { ...IDLE };
+  const changes: ControlChange[] = [{ at: 0, controls: state }];
+  for (const ev of [...(o.controls ?? [])].sort((a, b) => a.at - b.at)) {
     state = { ...state, ...ev.set };
-    e.setControls(state);
+    changes.push({ at: ev.at, controls: state });
   }
-  advance(o.n);
-  return { l: [...outL], r: [...outR] };
+  const [l, r] = runProgram(image, [inL, inR], changes, o.n, { sampleRate: FS });
+  return { l: [...l], r: [...r] };
 }
 
 export const sine =

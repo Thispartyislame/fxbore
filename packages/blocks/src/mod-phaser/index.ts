@@ -104,7 +104,7 @@ export const modPhaser: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 47, coreRegs: 11, sineLfos: 1 },
+  cost: { instructions: 29, coreRegs: 4, mregs: 6, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

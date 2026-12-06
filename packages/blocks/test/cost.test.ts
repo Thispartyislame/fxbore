@@ -12,7 +12,7 @@ import { ops, run, type FakeRun } from './fakeCtx.ts';
 function variants(def: BlockDef): FakeRun[] {
   const out: FakeRun[] = [run(def)];
   const bindable = def.params.filter((p) => p.bindable).map((p) => p.id);
-  const enums = def.params.flatMap((p) =>
+  const enums = def.params.flatMap((p): Array<Record<string, string | boolean>> =>
     p.kind === 'enum'
       ? (p.options ?? []).map((o) => ({ [p.id]: o.value }))
       : p.kind === 'bool'
@@ -37,6 +37,7 @@ function usage(r: FakeRun, outputs: number) {
     instructions: ops(r.lines).length,
     coreRegs: r.resources.filter((x) => x.cls === 'coreReg').length + outputs,
     delayWords: r.resources.filter((x) => x.cls === 'delay').reduce((s, x) => s + (x.size ?? 0), 0),
+    mregs: r.resources.filter((x) => x.cls === 'mreg').length,
     sineLfos: r.resources.filter((x) => x.cls === 'sineLfo').length,
     rampLfos: r.resources.filter((x) => x.cls === 'rampLfo').length,
   };
@@ -51,6 +52,7 @@ describe('block cost is an honest worst case', () => {
           instructions: Math.max(a.instructions, b.instructions),
           coreRegs: Math.max(a.coreRegs, b.coreRegs),
           delayWords: Math.max(a.delayWords, b.delayWords),
+          mregs: Math.max(a.mregs, b.mregs),
           sineLfos: Math.max(a.sineLfos, b.sineLfos),
           rampLfos: Math.max(a.rampLfos, b.rampLfos),
         }));
@@ -59,6 +61,7 @@ describe('block cost is an honest worst case', () => {
         instructions: cost.instructions ?? 0,
         coreRegs: cost.coreRegs ?? 0,
         delayWords: cost.delayWords ?? 0,
+        mregs: cost.mregs ?? 0,
         sineLfos: cost.sineLfos ?? 0,
         rampLfos: cost.rampLfos ?? 0,
       }).toEqual(worst);
