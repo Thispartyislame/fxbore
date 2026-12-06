@@ -8,7 +8,8 @@ export type GoalCheck =
   | { kind: 'binding'; node: string; param: string; bindingKind: string }
   | { kind: 'auditioned' }
   | { kind: 'all'; checks: GoalCheck[] }
-  | { kind: 'any'; checks: GoalCheck[] };
+  | { kind: 'any'; checks: GoalCheck[] }
+  | { kind: 'not'; check: GoalCheck };
 /* `node` in checks is either a NodeId or an alias bound by an earlier `hasNode.as`. */
 
 export type StepAction =

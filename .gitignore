@@ -8,3 +8,4 @@ coverage/
 # Unlicensed / proprietary reference material: local only, never committed (brief §2, §6)
 docs/reference/*
 !docs/reference/README.md
+.claude/worktrees/

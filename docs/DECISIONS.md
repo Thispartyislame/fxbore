@@ -59,3 +59,8 @@ The brief's interface has no device argument, which breaks with two pedals plugg
 `DeviceInfo` returned by `detect()`. We also add an optional `stopRam(device)`, because the Sandbox firmware
 README says deleting `output.hex` does **not** stop a RAM-run program; it uses a `RETURN_0` command over its
 FT260-compatible HID bridge instead.
+
+## ADR-007 — `GoalCheck` gains `not` (Accepted, contracts 0.1.1)
+
+Lesson steps such as "delete this wire and listen to the silence" need a negative goal. We add
+`{ kind: 'not'; check: GoalCheck }`. Additive; no consumer breaks.
