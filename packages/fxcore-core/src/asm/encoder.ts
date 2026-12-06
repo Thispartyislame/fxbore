@@ -140,10 +140,22 @@ function presetForm(ast: AsmAst, e: Expr): PresetForm {
   return 'fraction';
 }
 
+/** Width of a .sreg target in the program header: POTn_K 5 bits, reload registers 16, others 32 (IS v1.2 pp.40-41). */
+export function sregPresetBits(name: string): number {
+  const n = name.toLowerCase();
+  if (/^pot[0-5]_k$/.test(n)) return 5;
+  if (SFR_BY_NAME.get(n)?.sregOnly) return 16;
+  return 32;
+}
+
+function formatPreset(p: PresetDirective): string {
+  return String(p.value);
+}
+
 export function presetRaw(
   ast: AsmAst,
   p: PresetDirective,
-): { raw: number } | { message: string; detail: string } {
+): { raw: number; signed: number } | { message: string; detail: string } {
   const v = p.value as number;
   const form = presetForm(ast, p.expr);
   if (form === 'unsupported') {
@@ -160,10 +172,10 @@ export function presetRaw(
         detail: 'Integer presets must be in -2^31 .. 2^32-1.',
       };
     }
-    return { raw: v >>> 0 };
+    return { raw: v >>> 0, signed: v };
   }
   const r = s31Bits(v);
-  return r.ok ? { raw: r.bits } : r;
+  return r.ok ? { raw: r.bits, signed: r.bits | 0 } : r;
 }
 
 export function encodeProgram(ast: AsmAst): EncodeResult {
@@ -323,6 +335,31 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
           );
           return undefined;
         }
+        // Read/Write column of IS v1.2 pp.40-41, enforced by FXCoreCmdAsm ("wrong type of register";
+        // probes p23_sfr_access, e23_write_ro, e24_read_wo).
+        const writing = ins.mnemonic.toLowerCase() === 'cpy_sc';
+        if (writing && info.access === 'R') {
+          diagnostics.push(
+            err(
+              'ASM_SFR_READ_ONLY',
+              `${info.name} can only be read, so ${M} cannot write to it. Use CPY_CS to copy it into a core register instead.`,
+              `${info.name} is read-only (R in the IS v1.2 SFR table, pp.40-41).`,
+              line,
+            ),
+          );
+          return undefined;
+        }
+        if (!writing && info.access === 'W') {
+          diagnostics.push(
+            err(
+              'ASM_SFR_WRITE_ONLY',
+              `${info.name} can only be written, so ${M} cannot read from it. Keep your own copy of the value in a register if you need it again.`,
+              `${info.name} is write-only (W in the IS v1.2 SFR table, pp.40-41).`,
+              line,
+            ),
+          );
+          return undefined;
+        }
         return info.number;
       }
       case 'offset': {
@@ -394,7 +431,23 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
   }
 
   const presets: PresetValue[] = [];
+  const presetLines = new Map<string, number>();
   for (const p of ast.presets) {
+    // FXCoreCmdAsm: "Attempting to assign multiple preset values to the same register" (probes e20-e22).
+    const key = (SFR_ALIASES.get(p.resolvedTarget) ?? p.resolvedTarget).toLowerCase();
+    const first = presetLines.get(key);
+    if (first !== undefined) {
+      diagnostics.push(
+        err(
+          'ASM_PRESET_DUPLICATE',
+          `${p.target.toUpperCase()} already gets a starting value on line ${first}. Give each register only one starting value.`,
+          'A register may be preset only once (probes e20_dup_creg, e21_dup_mreg, e22_dup_sreg).',
+          p.line,
+        ),
+      );
+      continue;
+    }
+    presetLines.set(key, p.line);
     if (p.directive === 'sreg') {
       const canonical = SFR_ALIASES.get(p.resolvedTarget)?.toLowerCase() ?? p.resolvedTarget;
       if (SFR_ALIASES.has(p.resolvedTarget)) {
@@ -434,8 +487,23 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
     }
     if (p.value === undefined) continue; // parser already reported
     const raw = presetRaw(ast, p);
-    if ('raw' in raw) presets.push({ target: p.resolvedTarget, raw: raw.raw });
-    else diagnostics.push(err('ASM_PRESET_RANGE', raw.message, raw.detail, p.line));
+    if (!('raw' in raw)) {
+      diagnostics.push(err('ASM_PRESET_RANGE', raw.message, raw.detail, p.line));
+      continue;
+    }
+    const bits = p.directive === 'sreg' ? sregPresetBits(p.resolvedTarget) : 32;
+    if (bits < 32 && (raw.signed < -(2 ** bits) || raw.signed > 2 ** bits - 1)) {
+      diagnostics.push(
+        err(
+          'ASM_PRESET_WIDTH',
+          `${p.target.toUpperCase()} only holds ${bits} bits, so ${formatPreset(p)} does not fit. Use a whole number from 0 to ${2 ** bits - 1}.`,
+          `FXCoreCmdAsm accepts -2^${bits} .. 2^${bits}-1 for a ${bits}-bit register and stores the low ${bits} bits; fractions count as their S.31 value (probes p24-p30, e17-e19, e25, e26).`,
+          p.line,
+        ),
+      );
+      continue;
+    }
+    presets.push({ target: p.resolvedTarget, raw: raw.raw });
   }
 
   diagnostics.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));

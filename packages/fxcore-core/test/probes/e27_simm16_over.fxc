@@ -1,0 +1,2 @@
+; probe (official: error): ADDI above 65535
+addi r0, 65536

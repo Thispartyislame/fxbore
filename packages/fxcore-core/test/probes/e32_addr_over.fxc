@@ -1,0 +1,2 @@
+; probe (official: error): delay address 32768
+rddel r0, 32768

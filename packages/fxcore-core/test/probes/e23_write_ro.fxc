@@ -1,0 +1,2 @@
+; probe (official: error): writing a read-only SFR
+cpy_sc taptempo, r0

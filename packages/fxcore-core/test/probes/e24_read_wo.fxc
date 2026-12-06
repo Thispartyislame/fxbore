@@ -1,0 +1,2 @@
+; probe (official: error): reading a write-only SFR
+cpy_cs r0, out0

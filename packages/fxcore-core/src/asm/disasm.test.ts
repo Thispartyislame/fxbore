@@ -20,7 +20,12 @@ function prng(seed: number): (n: number) => number {
   };
 }
 
-const SFR_NUMBERS = SFRS.filter((s) => s.number !== null).map((s) => s.number as number);
+const sfrNumbers = (ok: (a: string | null) => boolean): number[] =>
+  SFRS.filter((s) => s.number !== null && ok(s.access)).map((s) => s.number as number);
+/** The assembler enforces the SFR read/write direction, so pick legal ones per instruction. */
+const SFR_WRITABLE = sfrNumbers((a) => a === 'W' || a === 'RW');
+const SFR_READABLE = sfrNumbers((a) => a === 'R' || a === 'RW');
+let sfrPool = SFR_READABLE;
 
 function randomField(kind: OperandKind, rnd: (n: number) => number, maxOffset: number): number {
   switch (kind) {
@@ -30,7 +35,7 @@ function randomField(kind: OperandKind, rnd: (n: number) => number, maxOffset: n
     case 'mreg':
       return rnd(128);
     case 'sfr':
-      return SFR_NUMBERS[rnd(SFR_NUMBERS.length)] as number;
+      return sfrPool[rnd(sfrPool.length)] as number;
     case 'simm16':
     case 'imm16':
     case 's15':
@@ -79,6 +84,7 @@ describe('disassembler', () => {
         if (!entry?.encoding) throw new Error('missing encoding');
         let r = 0;
         let m = 0;
+        sfrPool = entry.mnemonic === 'cpy_sc' ? SFR_WRITABLE : SFR_READABLE;
         for (const op of entry.encoding.operands) {
           const v = randomField(op.kind, rnd, n - pc - 2);
           if (op.field === 'R') r = v;

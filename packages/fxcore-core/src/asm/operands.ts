@@ -2,12 +2,11 @@
  * Operand conversion: engineering values -> instruction field bits, with range checks.
  *
  * Ranges and widths come from IS v1.2 pp.10-11 and each instruction's Encoding line.
- * UNVERIFIED (the IS does not say; golden outputs will settle it):
- * - fractions (S.15, S.7, S.31 presets) are converted by truncation toward zero
- *   (p.53 says the old assembler "only" truncated; the current rule is not stated);
- * - integer operands drop any fractional part (stated for ANDI on p.11, assumed for the rest);
- * - Imm16 also accepts -32768..-1 and stores the low 16 bits (needed by `wrdld r, x>>16` with
- *   negative x in the official examples).
+ * Confirmed against the official assembler (golden files and test/probes):
+ * - fractions: see fractionBits / s31Bits;
+ * - computed integer operands drop any fractional part, a bare decimal literal is an error;
+ * - SImm16 and Imm16 both accept -65536..65535 and store the low 16 bits (probes p21_addi_wide,
+ *   p29_imm16_neg, e27-e29; `addi acc32, 40000` -> 0x9C40, `-40000` -> 0x63C0).
  */
 import type { OperandKind } from '../isa/schema.ts';
 
@@ -63,17 +62,18 @@ export const NUMERIC_FORMATS: Readonly<Partial<Record<OperandKind, NumericFormat
   simm16: {
     kind: 'simm16',
     width: 16,
-    min: -32768,
-    max: 32767,
-    describe: 'a whole number from -32768 to 32767',
+    min: -65536,
+    max: 65535,
+    describe:
+      'a whole number from -32768 to 32767 (the assembler also takes -65536 to 65535 and keeps the low 16 bits)',
     source: 'IS v1.2 p.11, p.14',
   },
   imm16: {
     kind: 'imm16',
     width: 16,
-    min: -32768,
+    min: -65536,
     max: 65535,
-    describe: 'a whole number from 0 to 65535 (0x0000-0xFFFF)',
+    describe: 'a whole number from 0 to 65535 (0x0000-0xFFFF); -65536 to -1 keep their low 16 bits',
     source: 'IS v1.2 p.11, p.28',
   },
   imm5: {
