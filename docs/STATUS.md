@@ -1,6 +1,6 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
+**Milestone:** M0 exit pending hardware; M1/M2 in progress · agents run in parallel (Steve) · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
 
 ## M0 exit check
 
@@ -13,6 +13,9 @@
 
 ## Done
 
+- **A1 merged:** ADR-014 (`report.unknown = ['insclks']`, block titles in generated code), emulator now covers the 64-bit MAC group, LOG2/EXP2 and the all-pass pairs (BigInt reference tests; PITCH still refused), `runProgram` helper, cache-safe official-assembler tests, and the load-sensitive timeout is fixed. Orchestrator re-measured throughput: 29.7× real time (54-instruction pedal), 2.3× (1012 instructions) → ADR-015. Main: 721 tests, 9 Playwright.
+- **A4 merged:** side-effect-free `registerHostProcessor`; 5 synthesized built-in clips (`guitar-riff`, `guitar-chords`, `guitar-note`, `bass-note`, `drum-beat`; peak −6.02 dBFS, bit-identical in V8 and JavaScriptCore); CI now runs check + `cargo test` on **Ubuntu, Windows and macOS** (Orchestrator confirmed on GitHub: run 47660625642, 7/7 jobs green); Sandbox drive detection on Windows and macOS (label `SANDBOX-FX`, cited from the firmware), tested on real FAT32 volumes in CI. Not tried on a pedal. Orchestrator added `.gitattributes` (LF everywhere) and a lesson test that plays the real `guitar-riff` through u1-l3: 0 samples at the ceiling at 0 dB, >100 at +9 dB.
+- **Orchestrator: lessons u1-l2…u1-l4 and unit 2 written** and checked by `content/test/lessons.test.ts` (37 checks: steps, targets, goals, "show me" patches, and every promise measured on the emulator).
 - **A3 merged: the editor runs on the real pipeline** (lower → compile → assemble → emulator in the AudioWorklet). Real code pane with block highlighting, real meters ("Time per sample: unknown"), plain-language compile errors, silence (not dry sound) when a patch can't run. 9 Playwright tests measure real audio levels (−12 dBFS sine through Gain; −12 dB setting → −24 dBFS; LFOs-full → silence). **Orchestrator re-ran all checks and measured the pot→gain patch in the emulator: settled −12.0 dBFS at knob max, −72.2 dBFS at min, matching the generated code** (A3's −40 dBFS was a reading taken mid-fade). Screenshot `apps/desktop/docs/screenshot-m1.png`. Main: 621 tests.
 - **A1 merged `compile(ir)` + functional emulator.** Allocator (register reuse by live range, R15 kept free for CHR, spill to MREGs), presets, ADR-013 sub-symbols, beginner overflow messages, `ResourceReport.byNode`. A1's own check: 88/88 programs accepted by the official assembler, byte-identical. **Orchestrator's independent check:** 400 random graphs (seed 4242) from the real block library → 332 compiled (68 correctly refused: delay memory or LFOs full), **332/332 accepted by FXCoreCmdAsm and byte-identical**; 3 spill graphs (20–30 filters, with chorus) identical and R15 untouched; emulator vs an independent float model of 20 cascaded filters: max error 1.7e-5. Contracts 0.7.0 (ADR-014). Main: 612 tests.
 - **A2 merged** (contracts 0.3–0.5 adoption, IS v1.2 codegen audit with page citations, 9 M2 blocks with docs, sugar bindings → hidden control nodes, header presets). **Verified by the Orchestrator:** every codegen case (24: each block with defaults and with all params bound, plus 3 pot tapers) was given concrete registers/LFO0/`.mem` and run through the official assembler: **24/24 accepted**, and our assembler's output is **byte-identical on all 24**. Instruction semantics hand-checked against IS v1.2 (WRDLD/INTERP delay addressing, CHR depth in R15[30:16], SLS saturation, one-pole k = 0.2303 at 2 kHz). Two A3 tests that hard-coded the old block set were rewritten to test behaviour. Main: 521 tests, 5 Playwright.
@@ -34,12 +37,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                                              | Blocked by                                            |
-| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                              | Q1 clock costs; hardware captures for emulator parity |
-| A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks        | —                                                     |
-| A3 Editor UI        | `0467f6c`   | Idle. Next: canvas zoom buttons overlap a block's settings (screenshot-m1); rebuild AudioContext on sample-rate change; LED outputs test                             | —                                                     |
-| A4 Hardware & Audio | `a5db6d8`   | Next: side-effect-free `registerHostProcessor` export; built-in guitar/test clips (`setSource clip`); Windows + macOS CI runners. Official-tools shim waits for Steve | Q2, Q3 (hardware)                                     |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                     | Blocked by        |
+| ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                                         | Q1, PITCH note    |
+| A2 Graph & Blocks   | `abc26fb`   | **Running:** clean-ups (presetOf, titles, integer params); emulated audio test for every block; DC blocker, SVF, vibrato, flanger, phaser, envelope follower | —                 |
+| A3 Editor UI        | `0467f6c`   | **Running:** zoom overlap, sample-rate rebuild, LED test; "Hear it" demos; .fxc/.hex export; "Learn why" links                                               | —                 |
+| A4 Hardware & Audio | `9131df0`   | Idle. Next (proposed): official-tools shim backend; bump CI actions off Node 20                                                                              | Q2, Q3 (hardware) |
 
 ## Questions for Steve (batched)
 
@@ -53,14 +56,18 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 1. **Clock cost per instruction (INSCLKs).** It's in no document, and the 2026.1 assembler prints "Estimated
    core usage: NOT IMPLEMENTED YET". Does Experimental Noize publish a table, or can you ask them? Until then
    the "Time per sample" meter shows "unknown".
-2. **Sandbox firmware:** version on your pedals; does it delete or rename slot files after flashing (flash
-   wear, ~10k cycles); is power-cycling acceptable for Audition, or should Audition use the HID bridge?
-3. **Hardware on hand:** Sandbox / dev board / FXCORE-ICP / MCP2221? _(Target OS answered: **Windows and macOS** —
-   Steve, 2026-12-06.)_
-4. **FV-1 Studio looper code:** where is it and what is its license?
-5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
+2. **Sandbox firmware version** on your pedal: open `code.py` on the pedal's drive; line 2 says e.g. `# Version 4.6`.
+3. **Sandbox test result** (`test/fixtures/hardware/sandbox-tremolo/README.md`): did the volume pulse, did the
+   light turn blue then blink red without replugging, and how many pulses in 10 seconds (40 = 48 kHz)?
+4. **PITCH:** the application note "Pitch Shifting in FXCore" (IS v1.2 p.37 defers to it). The emulator refuses
+   PITCH until we have it, so pitch-shift blocks wait.
+5. **Emulator details only the chip can answer** (a capture from your pedal will settle them later): LOG2/EXP2
+   rounding and their results for 0; whether the MAC saturates −1×−1 before adding; whether SAT64 shifts in
+   low-word bits; whether the all-pass adds saturate or wrap.
+6. **FV-1 Studio looper code:** where is it and what is its license?
+7. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
-6. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
+8. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
 
 ## Open UNVERIFIED items from A2 (need hardware or Steve)
 
@@ -72,6 +79,23 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 ## Contract requests from A2
 
 All adopted in contracts 0.6.0 (ADR-013).
+
+## Hardware (Steve, 2026-12-06)
+
+- **Steve has a Sandbox pedal** (shows up as a USB drive; drag-and-drop programming). Backend priority 1 (mass
+  storage) is therefore the first real target. The HID/ICP backends wait until someone has that hardware.
+- Facts from Sandbox firmware 4.6 `code.py` (MIT, read locally):
+  - `output.hex` must be lower-case and is read when the program starts; an empty one means "don't run".
+  - `0.hex`–`F.hex` may be any case. They are flashed at **every** start and never deleted, so the app must
+    delete a slot file once it reports success (flash wear).
+  - Status light: blue = uploading to RAM, red blinking = running from RAM, purple = flashing a slot,
+    green = slot flashed.
+  - The firmware also emulates an FT260 USB-to-I2C bridge over HID. The official tools may therefore be able to
+    talk to it directly (Audition without replugging); UNVERIFIED.
+- Restart on file write is CircuitPython's default behaviour and is not disabled in `boot.py`/`code.py`.
+  **UNVERIFIED** on Steve's pedal, so the instructions say to replug if nothing happens.
+- Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
+  official assembler; 4.00 pulses/s in the emulator).
 
 ## Platform decisions
 

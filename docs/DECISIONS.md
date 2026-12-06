@@ -144,3 +144,14 @@ optional `opts.delayStyle: 'mem' | 'address'`; both give identical bytes (checke
 Verification before merge: the Orchestrator compiled 332 random graphs from the real block library (seed 4242)
 plus three register-spill graphs; all were accepted by FXCoreCmdAsm 2026.1 and byte-identical with our assembler,
 and the emulator matched an independent float model of a 20-filter chain within 1.7e-5.
+
+## ADR-015 — No `unsafe-eval`; the emulator's speed-up path is WebAssembly (Accepted)
+
+A1 measured the functional emulator (Node 22, single thread): a realistic 54-instruction pedal runs at 29.7×
+real time at 48 kHz, but a full 1012-instruction program reaches only 2.3×. On a slow laptop inside a webview's
+AudioWorklet that leaves little headroom. The fastest JS option, compiling each program to a JS function, needs
+`unsafe-eval` in the Tauri and AudioWorklet content security policy. We decline it: it would weaken the
+app's protection against injected code for every page, and patches can come from files other people send. If
+full-size programs prove too slow on target machines, the hot loop moves to Rust→WASM behind the same `Emulator`
+interface, as ADR-001 already allows. That needs only the narrower `wasm-unsafe-eval`. Until then the meters
+warn when a program is long; the warning text gets written once we measure the webviews on Windows and macOS.

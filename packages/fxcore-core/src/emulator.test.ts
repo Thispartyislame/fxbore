@@ -218,7 +218,8 @@ describe('emulator: instructions (IS v1.2)', () => {
 
   it('refuses programs it cannot run yet, with a clear error', () => {
     const e = createEmulator(48000);
-    expect(() => e.load(image('macrr r0, r1\n'))).toThrow(EmulatorUnsupportedError);
-    expect(() => e.load(image('macrr r0, r1\n'))).toThrow(/MACRR/);
+    const pitch = image('.mem pd 1024\npitch rmp0|l1024|xf0, pd\n');
+    expect(() => e.load(pitch)).toThrow(EmulatorUnsupportedError);
+    expect(() => e.load(pitch)).toThrow(/PITCH.*application note/);
   });
 });

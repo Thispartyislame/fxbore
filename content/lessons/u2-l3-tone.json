@@ -1,0 +1,89 @@
+{
+  "id": "u2-l3-tone",
+  "unit": 2,
+  "title": "Darker and brighter",
+  "markdown": "u2-l3-tone.md",
+  "startPatch": "patches/u2-tone.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "darker",
+      "textRef": "darker",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:tone"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "tone",
+        "param": "freq",
+        "max": 500
+      },
+      "hints": [
+        "Click the Tone Filter block and find Cutoff.",
+        "Drag Cutoff to the left until it reads 500 Hz or less."
+      ],
+      "solution": {
+        "patch": "patches/u2-tone-dark.fxstudio"
+      }
+    },
+    {
+      "id": "thinner",
+      "textRef": "thinner",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:tone"
+        }
+      ],
+      "goal": {
+        "kind": "all",
+        "checks": [
+          {
+            "kind": "param",
+            "node": "tone",
+            "param": "mode",
+            "equals": "highpass"
+          },
+          {
+            "kind": "param",
+            "node": "tone",
+            "param": "freq",
+            "min": 800
+          }
+        ]
+      },
+      "hints": [
+        "Change Type first, then Cutoff.",
+        "Set Type to High-pass (thinner), then drag Cutoff to 800 Hz or more."
+      ],
+      "solution": {
+        "patch": "patches/u2-tone-thin.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

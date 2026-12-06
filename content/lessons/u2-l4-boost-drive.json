@@ -1,0 +1,95 @@
+{
+  "id": "u2-l4-boost-drive",
+  "unit": 2,
+  "title": "Boost and overdrive",
+  "markdown": "u2-l4-boost-drive.md",
+  "startPatch": "patches/u2-drive.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "clean",
+      "textRef": "clean",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:drive"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "drive",
+        "param": "drive",
+        "max": 0
+      },
+      "hints": [
+        "Click the Drive block and find its Drive slider.",
+        "Drag Drive all the way to the left: 0 dB."
+      ],
+      "solution": {
+        "patch": "patches/u2-drive-clean.fxstudio"
+      }
+    },
+    {
+      "id": "crunch",
+      "textRef": "crunch",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:drive"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "drive",
+        "param": "drive",
+        "min": 24
+      },
+      "hints": ["Use the same Drive slider.", "Drag Drive to the right until it reads 24 dB or more."],
+      "solution": {
+        "patch": "patches/u2-drive-hot.fxstudio"
+      }
+    },
+    {
+      "id": "level",
+      "textRef": "level",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:drive"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "drive",
+        "param": "level",
+        "max": -12
+      },
+      "hints": ["Find the Level slider on Drive.", "Drag Level to the left until it reads -12 dB or less."],
+      "solution": {
+        "patch": "patches/u2-drive-level.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

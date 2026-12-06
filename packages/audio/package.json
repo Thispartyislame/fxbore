@@ -6,6 +6,8 @@
   "description": "A4: AudioWorklet host, sources, looper, meters.",
   "exports": {
     ".": "./src/index.ts",
+    "./register": "./src/register.ts",
+    "./clips": "./src/clips.ts",
     "./worklet": "./src/worklet-processor.ts"
   },
   "scripts": {

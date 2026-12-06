@@ -43,11 +43,13 @@ function assembles(r: ReturnType<typeof compile>) {
 }
 
 describe('compile()', () => {
-  it('compiles an empty IR to a valid program and reports INSCLKs as unknown (NaN)', () => {
+  it('compiles an empty IR to a valid program and lists INSCLKs as unknown (ADR-014)', () => {
     const r = compile(ir([]));
     expect(errors(r)).toEqual([]);
     expect(r.report.used.instructions).toBe(0);
-    expect(Number.isNaN(r.report.used.insclks)).toBe(true);
+    expect(r.report.unknown).toEqual(['insclks']);
+    expect(r.report.used.insclks).toBe(0);
+    expect(Object.values(r.report.used).every(Number.isFinite)).toBe(true);
     expect(r.report.available).toMatchObject({
       instructions: 1024,
       coreRegs: 16,
@@ -443,6 +445,27 @@ describe('compile()', () => {
     expect(instr.map((l) => l.origin!.nodeId)).toEqual(['a', 'b', 'b']);
     expect(r.report.byNode).toEqual({ a: { instructions: 1, coreRegs: 1 }, b: { instructions: 2 } });
     expect(r.asm.lines.some((l) => l.text === '; ---- io.input (a) ----')).toBe(true);
+    expect(r.report.unknown).toEqual(['insclks']);
+    for (const rec of Object.values(r.report.byNode))
+      expect(Object.values(rec).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('heads each block with its title and keeps the node id visible (ADR-014)', () => {
+    const gain = () => inst('gain-1', [reg('g::t')], [op('cpy_cs', S('g::t'), P('IN0'))], 'util.gain');
+    const titled = { ...gain(), title: 'Gain' };
+    const evil = {
+      ...inst('x', [], [op('cpy_sc', P('OUT0'), P('ACC32'))], 'io.output'),
+      title: 'Out\ncpy_sc out1, acc32',
+    };
+    const r = compile(ir([titled, evil]));
+    expect(errors(r)).toEqual([]);
+    const text = r.asm.lines.map((l) => l.text);
+    expect(text).toContain('; ---- Gain (gain-1) ----');
+    // A title is user text: it must stay inside one comment line.
+    expect(text).toContain('; ---- Out cpy_sc out1, acc32 (x) ----');
+    expect(text.filter((t) => /^cpy_sc/i.test(t))).toHaveLength(1);
+    const noTitle = compile(ir([gain()]));
+    expect(noTitle.asm.lines.map((l) => l.text)).toContain('; ---- util.gain (gain-1) ----');
   });
 
   it('substitutes {{local}} placeholders in Raw ASM lines', () => {

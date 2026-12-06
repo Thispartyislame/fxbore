@@ -1,0 +1,87 @@
+{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in-tone",
+        "to": {
+          "node": "tone",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "tone",
+          "port": "out"
+        },
+        "id": "tone-out",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Tone",
+      "sampleRate": 48000
+    },
+    "id": "u2-tone",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "tone",
+        "params": {
+          "freq": {
+            "kind": "const",
+            "value": 2000
+          },
+          "mode": {
+            "kind": "const",
+            "value": "lowpass"
+          }
+        },
+        "position": {
+          "x": 384,
+          "y": 0
+        },
+        "type": "filter.onepole",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 768,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

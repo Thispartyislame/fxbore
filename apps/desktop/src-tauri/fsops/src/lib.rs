@@ -3,7 +3,7 @@
 //! Kept free of Tauri (and of any dependency) so it compiles and is tested with plain `cargo test`, including
 //! in CI containers without webkit2gtk. The TypeScript side is `FileSystemPort` in `packages/programmers`.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -76,7 +76,7 @@ fn temp_name(target: &str) -> String {
 #[cfg(unix)]
 fn sync_dir(dir: &Path) {
     // Persist the rename itself. Best effort: some file systems refuse fsync on a directory.
-    if let Ok(d) = File::open(dir) {
+    if let Ok(d) = fs::File::open(dir) {
         let _ = d.sync_all();
     }
 }
@@ -127,35 +127,176 @@ fn platform_volumes() -> Vec<Volume> {
 
 #[cfg(target_os = "macos")]
 fn platform_volumes() -> Vec<Volume> {
-    let mut out = Vec::new();
-    if let Ok(entries) = fs::read_dir("/Volumes") {
-        for e in entries.flatten() {
-            let p = e.path();
-            // "/Volumes/Macintosh HD" is a symlink to "/": skip the boot volume.
-            if fs::symlink_metadata(&p)
-                .map(|m| m.file_type().is_symlink())
-                .unwrap_or(true)
-            {
-                continue;
-            }
-            out.push(Volume {
-                path: p.to_string_lossy().into_owned(),
-                label: Some(e.file_name().to_string_lossy().into_owned()),
-            });
-        }
+    // `mount` with no arguments prints the mount table (getmntinfo). Parsing its text keeps this crate free of
+    // FFI struct layouts; the parser is unit-tested with captured output.
+    match std::process::Command::new("/sbin/mount").output() {
+        Ok(out) if out.status.success() => parse_macos_mount(&String::from_utf8_lossy(&out.stdout)),
+        _ => Vec::new(),
     }
-    out
 }
 
 #[cfg(windows)]
 fn platform_volumes() -> Vec<Volume> {
-    // Drive letters only; the volume label needs a Win32 call, so it is left to the TS side's marker check.
-    // A and B (floppies) and C (system) are skipped.
-    (b'D'..=b'Z')
-        .map(|c| format!("{}:\\", c as char))
-        .filter(|root| Path::new(root).is_dir())
-        .map(|path| Volume { path, label: None })
+    select_windows_volumes(&win::drives())
+}
+
+/// File-system types (as macOS `mount` prints them) a FAT-formatted USB drive such as the Sandbox's uses.
+const MACOS_REMOVABLE_FS: &[&str] = &["msdos", "exfat"];
+
+/// Parse macOS `mount` output, keeping FAT/exFAT volumes mounted directly under `/Volumes`. Each line reads
+/// `<device> on <mount point> (<fstype>, <flags>...)`; the mount point may contain spaces.
+///
+/// The label is the mount folder's name: macOS names the folder after the volume label. When two mounted
+/// volumes share a label, macOS gives the second folder a different name (UNVERIFIED exact form, e.g.
+/// "SANDBOX-FX 1"), so the TS side also checks the marker file rather than trusting the label alone.
+pub fn parse_macos_mount(text: &str) -> Vec<Volume> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some((head, opts)) = line.rsplit_once(" (") else {
+            continue;
+        };
+        let fstype = opts
+            .trim_end_matches(')')
+            .split(',')
+            .next()
+            .unwrap_or("")
+            .trim();
+        if !MACOS_REMOVABLE_FS.contains(&fstype) {
+            continue;
+        }
+        let Some((_, mount)) = head.split_once(" on ") else {
+            continue;
+        };
+        let Some(name) = mount.strip_prefix("/Volumes/") else {
+            continue;
+        };
+        if name.is_empty() || name.contains('/') {
+            continue;
+        }
+        out.push(Volume {
+            path: mount.to_string(),
+            label: Some(name.to_string()),
+        });
+    }
+    out
+}
+
+/// Win32 `GetDriveTypeW` results (fileapi.h).
+pub const DRIVE_REMOVABLE: u32 = 2;
+pub const DRIVE_FIXED: u32 = 3;
+
+/// One drive letter as Windows reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WinDrive {
+    /// Root path, e.g. `E:\`.
+    pub root: String,
+    /// `GetDriveTypeW` result.
+    pub drive_type: u32,
+    /// `GetVolumeInformationW` results; `None` when it failed (e.g. a card reader with no card).
+    pub info: Option<WinVolumeInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WinVolumeInfo {
+    pub label: String,
+    /// File-system name, e.g. "FAT", "FAT32", "exFAT", "NTFS".
+    pub fs_name: String,
+}
+
+/// Keep drives that could be a USB mass-storage pedal: removable drives with media in them, plus fixed drives
+/// formatted FAT/FAT32/exFAT (some USB devices report themselves as fixed disks; Windows system and data
+/// drives are NTFS or ReFS). CD-ROM, network and RAM drives are dropped.
+pub fn select_windows_volumes(drives: &[WinDrive]) -> Vec<Volume> {
+    drives
+        .iter()
+        .filter_map(|d| {
+            let info = d.info.as_ref()?;
+            let fs = info.fs_name.to_ascii_uppercase();
+            let fat = ["FAT", "FAT32", "EXFAT"].contains(&fs.as_str());
+            let keep = d.drive_type == DRIVE_REMOVABLE || (d.drive_type == DRIVE_FIXED && fat);
+            keep.then(|| Volume {
+                path: d.root.clone(),
+                label: (!info.label.is_empty()).then(|| info.label.clone()),
+            })
+        })
         .collect()
+}
+
+#[cfg(windows)]
+mod win {
+    //! Minimal kernel32 bindings (signatures from the Win32 API docs), so the crate stays dependency-free.
+    use super::{WinDrive, WinVolumeInfo};
+
+    const SEM_FAILCRITICALERRORS: u32 = 0x0001;
+    const BUF: usize = 261; // MAX_PATH + 1
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLogicalDrives() -> u32;
+        fn GetDriveTypeW(root: *const u16) -> u32;
+        fn GetVolumeInformationW(
+            root: *const u16,
+            volume_name: *mut u16,
+            volume_name_size: u32,
+            serial: *mut u32,
+            max_component_len: *mut u32,
+            fs_flags: *mut u32,
+            fs_name: *mut u16,
+            fs_name_size: u32,
+        ) -> i32;
+        fn SetThreadErrorMode(new_mode: u32, old_mode: *mut u32) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn from_wide(buf: &[u16]) -> String {
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        String::from_utf16_lossy(&buf[..end])
+    }
+
+    pub fn drives() -> Vec<WinDrive> {
+        let mut out = Vec::new();
+        // Without this, probing an empty card reader can pop up a "There is no disk in the drive" dialog.
+        let mut old_mode = 0u32;
+        // SAFETY: plain Win32 calls with valid, NUL-terminated input and output buffers of the stated sizes;
+        // the optional out-pointers are documented as nullable.
+        unsafe {
+            SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mut old_mode);
+            let mask = GetLogicalDrives();
+            for i in 0..26u8 {
+                if mask & (1u32 << i) == 0 {
+                    continue;
+                }
+                let root = format!("{}:\\", (b'A' + i) as char);
+                let w = wide(&root);
+                let drive_type = GetDriveTypeW(w.as_ptr());
+                let mut name = [0u16; BUF];
+                let mut fs = [0u16; BUF];
+                let ok = GetVolumeInformationW(
+                    w.as_ptr(),
+                    name.as_mut_ptr(),
+                    BUF as u32,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    fs.as_mut_ptr(),
+                    BUF as u32,
+                ) != 0;
+                out.push(WinDrive {
+                    root,
+                    drive_type,
+                    info: ok.then(|| WinVolumeInfo {
+                        label: from_wide(&name),
+                        fs_name: from_wide(&fs),
+                    }),
+                });
+            }
+            SetThreadErrorMode(old_mode, std::ptr::null_mut());
+        }
+        out
+    }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -371,5 +512,156 @@ mod tests {
     fn list_volumes_runs_and_is_sorted() {
         let v = list_volumes();
         assert!(v.windows(2).all(|w| w[0].path < w[1].path));
+    }
+
+    #[test]
+    fn list_volumes_never_offers_the_system_drive() {
+        let v = list_volumes();
+        assert!(
+            !v.iter()
+                .any(|x| x.path == "/" || x.path.eq_ignore_ascii_case("C:\\")),
+            "{v:?}"
+        );
+    }
+
+    // Mount table in the format macOS `/sbin/mount` prints: "<device> on <mount point> (<fstype>, <flags>)".
+    const MACOS_MOUNT: &str = "\
+/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)
+devfs on /dev (devfs, local, nobrowse)
+/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)
+map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)
+/dev/disk4s1 on /Volumes/SANDBOX-FX (msdos, local, nodev, nosuid, noowners, noatime, fskit)
+/dev/disk5s1 on /Volumes/MY STICK (exfat, local, nodev, nosuid, noowners)
+/dev/disk6s1 on /Volumes/odd on (name) (msdos, local, nodev, nosuid, noowners)
+/dev/disk7s2 on /Volumes/Time Machine (apfs, local, nodev, nosuid, journaled, noowners)
+/dev/disk8s1 on /Volumes/CIRCUITPY (msdos, local, nodev, nosuid, noowners)
+//user@nas/share on /Volumes/share (smbfs, nodev, nosuid, mounted by user)
+/dev/disk9s1 on /private/tmp/fat (msdos, local, nodev, nosuid, noowners)
+";
+
+    #[test]
+    fn parses_macos_mount_table() {
+        let v = parse_macos_mount(MACOS_MOUNT);
+        let got: Vec<(&str, Option<&str>)> = v
+            .iter()
+            .map(|x| (x.path.as_str(), x.label.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("/Volumes/SANDBOX-FX", Some("SANDBOX-FX")),
+                ("/Volumes/MY STICK", Some("MY STICK")),
+                ("/Volumes/odd on (name)", Some("odd on (name)")),
+                ("/Volumes/CIRCUITPY", Some("CIRCUITPY")),
+            ]
+        );
+    }
+
+    #[test]
+    fn macos_parser_ignores_garbage() {
+        assert!(parse_macos_mount("").is_empty());
+        assert!(parse_macos_mount("no parens here\n(msdos)\n on /Volumes/x\n").is_empty());
+        assert!(parse_macos_mount("x on /Volumes/ (msdos, local)\n").is_empty());
+    }
+
+    fn drive(root: &str, drive_type: u32, info: Option<(&str, &str)>) -> WinDrive {
+        WinDrive {
+            root: root.into(),
+            drive_type,
+            info: info.map(|(label, fs_name)| WinVolumeInfo {
+                label: label.into(),
+                fs_name: fs_name.into(),
+            }),
+        }
+    }
+
+    #[test]
+    fn selects_windows_drives() {
+        const CDROM: u32 = 5;
+        const REMOTE: u32 = 4;
+        let drives = vec![
+            drive("C:\\", DRIVE_FIXED, Some(("Windows", "NTFS"))),
+            drive("D:\\", DRIVE_FIXED, Some(("Data", "NTFS"))),
+            drive("E:\\", DRIVE_REMOVABLE, Some(("SANDBOX-FX", "FAT"))),
+            drive("F:\\", DRIVE_REMOVABLE, None), // card reader, no card
+            drive("G:\\", DRIVE_FIXED, Some(("CIRCUITPY", "FAT32"))),
+            drive("H:\\", CDROM, Some(("DVD", "CDFS"))),
+            drive("I:\\", REMOTE, Some(("share", "FAT32"))),
+            drive("J:\\", DRIVE_REMOVABLE, Some(("", "exFAT"))),
+            drive("K:\\", DRIVE_REMOVABLE, Some(("USB", "NTFS"))),
+        ];
+        assert_eq!(
+            select_windows_volumes(&drives),
+            vec![
+                Volume {
+                    path: "E:\\".into(),
+                    label: Some("SANDBOX-FX".into())
+                },
+                Volume {
+                    path: "G:\\".into(),
+                    label: Some("CIRCUITPY".into())
+                },
+                Volume {
+                    path: "J:\\".into(),
+                    label: None
+                },
+                Volume {
+                    path: "K:\\".into(),
+                    label: Some("USB".into())
+                },
+            ]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_reports_the_system_drive_as_fixed_ntfs() {
+        // Checks the kernel32 bindings against the real machine: C: exists, is fixed and has a file system.
+        let c = win::drives()
+            .into_iter()
+            .find(|d| d.root.eq_ignore_ascii_case("C:\\"))
+            .expect("C:\\ listed");
+        assert_eq!(c.drive_type, DRIVE_FIXED);
+        let info = c.info.expect("volume info for C:");
+        assert!(!info.fs_name.is_empty(), "{info:?}");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_mount_output_has_the_expected_shape() {
+        // Checks the parser's format assumption against the real `mount`: the root line is "... on / (apfs, ...".
+        let out = std::process::Command::new("/sbin/mount").output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            text.lines().any(|l| l.contains(" on / (apfs")),
+            "unexpected mount output:\n{text}"
+        );
+    }
+
+    /// End-to-end on a real mounted FAT volume. CI mounts one (macOS: hdiutil image; Windows: diskpart VHD) and
+    /// sets FSOPS_EXPECT_VOLUME / FSOPS_EXPECT_LABEL; without them this test does nothing.
+    #[test]
+    fn real_fat_volume_is_listed_and_writable() {
+        let Ok(want) = std::env::var("FSOPS_EXPECT_VOLUME") else {
+            return;
+        };
+        let label = std::env::var("FSOPS_EXPECT_LABEL").ok();
+        let vols = list_volumes();
+        let v = vols
+            .iter()
+            .find(|v| v.path == want)
+            .unwrap_or_else(|| panic!("{want} not in {vols:?}"));
+        assert_eq!(v.label, label);
+        let target = Path::new(&want).join("output.hex");
+        assert!(is_within_volumes(&target, &vols));
+        write_file_atomic(&target, b":00000001FF\r\n").unwrap();
+        write_file_atomic(&target, b"").unwrap(); // replace on FAT, then the empty "exit RAM mode" file
+        assert_eq!(fs::read(&target).unwrap(), Vec::<u8>::new());
+        let leftovers: Vec<String> = entries(Path::new(&want))
+            .into_iter()
+            .filter(|n| n.contains("fxstudio-tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+        fs::remove_file(&target).unwrap();
     }
 }

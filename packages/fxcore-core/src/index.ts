@@ -3,6 +3,8 @@ export { toolchain } from './toolchain.ts';
 export { compile, availableResources } from './compile.ts';
 export type { CompileOptions, CompileResult } from './compile.ts';
 export { createEmulator, EmulatorUnavailableError, EmulatorUnsupportedError, mulFrac } from './emulator.ts';
+export { runProgram, DEFAULT_CONTROLS } from './runProgram.ts';
+export type { ControlChange, RunProgramOptions, RunProgramResult } from './runProgram.ts';
 export { FXCORE_LIMITS, INSCLKS_AT_48K } from './chip/limits.ts';
 
 // Datasheet facts (DS_V1)

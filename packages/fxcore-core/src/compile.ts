@@ -11,7 +11,7 @@
  * NAME is the head (p.50); 4 sine LFOs and 2 ramps (DS_V1 p.13); LFOn_S/_C/_F, RAMPn_R/_F SFRs and the
  * LFOn|SIN|COS selector words (pp.40-42); `.creg`/`.mreg`/`.sreg` presets (pp.44-46); operand formats
  * (pp.10-11, conversion rules in asm/operands.ts, probes in test/probes). Instruction clock costs (INSCLKs)
- * are in no document (ADR-008), so the report gives `NaN` ("unknown") for them.
+ * are in no document (ADR-008), so the report lists `insclks` in `unknown` and gives 0 for it (ADR-014).
  */
 import type {
   AsmLine,
@@ -79,6 +79,9 @@ const KINDS: readonly ResourceKind[] = [
   'rampLfos',
 ];
 
+/** Kinds no document lets us compute (ADR-008, ADR-014); their `used`/`byNode` numbers are 0. */
+const UNKNOWN_KINDS: readonly ResourceKind[] = ['insclks'];
+
 const zero = (): Record<ResourceKind, number> =>
   Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<ResourceKind, number>;
 
@@ -115,7 +118,7 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
     });
     return {
       asm: { name: ir.name, lines: [] },
-      report: { used: zero(), available, byNode: {} },
+      report: { used: zero(), available, byNode: {}, unknown: [...UNKNOWN_KINDS] },
       diagnostics,
     };
   }
@@ -123,7 +126,8 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
   const nodeOf = (inst: number): NodeId | undefined => instances[inst]?.nodeId;
   const titleOf = (inst: number): string => {
     const i = instances[inst];
-    return i ? `the ${i.blockType} block (${i.nodeId})` : 'this patch';
+    if (!i) return 'this patch';
+    return i.title ? `the "${i.title}" block (${i.nodeId})` : `the ${i.blockType} block (${i.nodeId})`;
   };
   const bug = (inst: number, code: string, detail: string) => {
     const d: Diagnostic = { severity: 'error', code, message: BUG_MESSAGE(titleOf(inst)), detail };
@@ -755,7 +759,9 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
       inst = l.inst;
       const i = instances[inst];
       push('', inst);
-      push(`; ---- ${commentText(i?.blockType ?? '')} (${commentText(i?.nodeId ?? '')}) ----`, inst);
+      // The block's title for people, its node id for experts (ADR-014), e.g. `; ---- Gain (gain-1) ----`.
+      const head = i?.title?.trim() ? i.title : (i?.blockType ?? '');
+      push(`; ---- ${commentText(head)} (${commentText(i?.nodeId ?? '')}) ----`, inst);
     }
     if (l.kind === 'comment') push(`; ${commentText(l.text)}`, l.inst);
     else if (l.kind === 'raw')
@@ -810,7 +816,7 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
     const idx = o ? instances.findIndex((x) => x.nodeId === o.nodeId) : -1;
     if (idx >= 0) bump(idx, 'instructions');
   }
-  used.insclks = Number.NaN; // unknown: no per-instruction clock cost is published (ADR-008, STATUS Q1)
+  // insclks stays 0 and is listed in `unknown`: no per-instruction clock cost is published (ADR-008, STATUS Q1).
   const physRegs = new Set<number>(regOf.values());
   const r15Users = new Set<number>();
   for (const l of program.lines) {
@@ -851,7 +857,7 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
     });
   }
 
-  return { asm, report: { used, available, byNode }, diagnostics };
+  return { asm, report: { used, available, byNode, unknown: [...UNKNOWN_KINDS] }, diagnostics };
 }
 
 /** Can a resolved symbol fill an operand of `kind`? */
