@@ -1,9 +1,10 @@
 import type { BlockDef } from '@fxstudio/contracts';
 import { codegen } from './codegen.ts';
+import { migrateIndexToOneBased } from '../shared/numbering.ts';
 
 export const controlPot: BlockDef = {
   type: 'control.pot',
-  version: 1,
+  version: 2,
   category: 'control',
   title: 'Pot',
   inputs: [],
@@ -14,17 +15,17 @@ export const controlPot: BlockDef = {
       label: 'Knob number',
       kind: 'number',
       unit: 'none',
-      min: 0,
-      max: 5,
-      default: 0,
+      min: 1,
+      max: 6,
+      default: 1,
       step: 1,
       bindable: false,
       docs: {
-        what: 'Which of the six knobs on the pedal this block reads. They are numbered 0 to 5.',
-        low: 'Knob 0 is the first knob on the pedal.',
-        mid: 'Knobs 2 and 3 sit in the middle of the row.',
-        high: 'Knob 5 is the last knob on the pedal.',
-        sensibleRange: 'Any of 0 to 5. Give each important setting its own knob.',
+        what: 'Which of the six knobs on the pedal this block reads. They are numbered 1 to 6, the same as on the Simulator panel.',
+        low: 'Knob 1 is the first knob on the pedal.',
+        mid: 'Knobs 3 and 4 sit in the middle of the row.',
+        high: 'Knob 6 is the last knob on the pedal.',
+        sensibleRange: 'Any of 1 to 6. Give each important setting its own knob.',
       },
     },
     {
@@ -116,6 +117,7 @@ export const controlPot: BlockDef = {
   ],
   cost: { instructions: 6, coreRegs: 1 },
   codegen,
+  migrate: migrateIndexToOneBased,
   docs: {
     oneLiner:
       'Reads one of the knobs on the pedal and turns its position into a number other blocks can use.',

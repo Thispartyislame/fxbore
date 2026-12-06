@@ -49,7 +49,7 @@ export const controlLfo: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 4, sineLfos: 1 },
+  cost: { instructions: 6, coreRegs: 1, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner:

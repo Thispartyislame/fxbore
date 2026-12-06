@@ -47,7 +47,7 @@ export const filterOnepole: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 7, coreRegs: 2 },
+  cost: { instructions: 9, coreRegs: 3 },
   codegen,
   breaksCycles: true,
   docs: {

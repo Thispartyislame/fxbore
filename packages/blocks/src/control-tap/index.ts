@@ -28,7 +28,7 @@ export const controlTap: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 5 },
+  cost: { instructions: 5, coreRegs: 1 },
   codegen,
   docs: {
     oneLiner: 'Measures the time between two taps on the tap switch so effects can follow your tempo.',

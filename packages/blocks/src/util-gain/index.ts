@@ -29,7 +29,7 @@ export const utilGain: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 2, coreRegs: 1 },
+  cost: { instructions: 3, coreRegs: 1 },
   codegen,
   docs: {
     oneLiner: 'Turns the sound up or down, like a volume knob.',

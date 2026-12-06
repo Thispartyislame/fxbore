@@ -39,7 +39,7 @@ export function s15(x: number): number {
  */
 export function emitScale(emit: Emit, src: Operand, factor: number): void {
   if (factor === 1) {
-    emit('cpy_cc', ACC, src);
+    if (!('phys' in src && src.phys === 'ACC32')) emit('cpy_cc', ACC, src);
     return;
   }
   if (factor >= S15_MIN && factor < 1) {
@@ -89,7 +89,8 @@ export function emitShape(emit: Emit, src: Operand, dst: Operand, shape: Shape):
     offset = b;
     scale = a - b;
   }
-  if (base === src && offset === 0 && scale === 1) return false;
+  // Identity only if no taper instruction was emitted (src may itself be ACC32, so compare by taper, not operand).
+  if (shape.taper === 'linear' && offset === 0 && scale === 1) return false;
   emitScale(emit, base, scale);
   if (offset !== 0) emit('addsi', ACC, { imm: s15(offset) });
   emit('cpy_cc', dst, ACC);
@@ -113,13 +114,8 @@ export function dbToRatio(db: number): number {
   return Math.pow(10, db / 20);
 }
 
-/** Optional preset hook offered by @fxstudio/graph's CodegenContext (proposed contract addition). */
+/** The header-preset hook of `CodegenContext` (contracts 0.6.0, ADR-013). */
 export type PresetFn = CodegenContext['preset'];
-
-export function presetOf(ctx: CodegenContext): PresetFn | undefined {
-  const fn = (ctx as CodegenContext & { preset?: PresetFn }).preset;
-  return typeof fn === 'function' ? fn : undefined;
-}
 
 /** LFO frequency coefficient as an S.31 fraction: LFOn_F = (2^31 - 1) * 2*pi*F / Fs (DS_V1 p.13). */
 export function lfoCoefficient(hz: number, sampleRate: number): number {

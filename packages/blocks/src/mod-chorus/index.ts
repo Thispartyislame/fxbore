@@ -66,7 +66,7 @@ export const modChorus: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 7, sineLfos: 1, delayWords: 962 },
+  cost: { instructions: 9, coreRegs: 1, delayWords: 962, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

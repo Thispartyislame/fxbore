@@ -51,7 +51,7 @@ export const DEFS: ReadonlyMap<string, BlockDef> = new Map([
 ]);
 
 export function node(id: string, type: string, params: Record<string, ParamBinding> = {}): GraphNode {
-  return { id, type, typeVersion: 1, position: { x: 0, y: 0 }, params };
+  return { id, type, typeVersion: DEFS.get(type)?.version ?? 1, position: { x: 0, y: 0 }, params };
 }
 
 /** M1 patch: Input -> Gain -> Output (both channels through one gain on L, R direct), gain bound to pot 0. */

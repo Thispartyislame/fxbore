@@ -99,13 +99,13 @@ describe('specific codegen', () => {
     expect(ops(runCodegen(utilGain, {}, ['amount']))).toEqual(['multrr', 'cpy_cc']);
   });
 
-  it('control.pot: identity reads the pot straight into the output', () => {
+  it('control.pot: identity reads the pot straight into the output; knob 1..6 is POT0..POT5', () => {
     expect(runCodegen(controlPot)).toContainEqual({
       op: 'cpy_cs',
       args: [{ sym: 'n::out.out' }, { phys: 'POT0_SMTH' }],
     });
-    expect(ops(runCodegen(controlPot, { index: 5, smooth: false }))).toEqual(['cpy_cs']);
-    expect(runCodegen(controlPot, { index: 5, smooth: false })[1]).toEqual({
+    expect(ops(runCodegen(controlPot, { index: 6, smooth: false }))).toEqual(['cpy_cs']);
+    expect(runCodegen(controlPot, { index: 6, smooth: false })[1]).toEqual({
       op: 'cpy_cs',
       args: [{ sym: 'n::out.out' }, { phys: 'POT5' }],
     });
@@ -115,6 +115,12 @@ describe('specific codegen', () => {
     const lines = runCodegen(controlPot, { taper, min: 0.1, max: 0.9, invert: true });
     checkLines(lines);
     expect(lines).toMatchSnapshot();
+  });
+
+  it('control.pot log taper over the full range writes its output (regression: it used to write nothing)', () => {
+    const lines = runCodegen(controlPot, { taper: 'log' });
+    expect(ops(lines)).toEqual(['cpy_cs', 'multrr', 'cpy_cc']);
+    expect(lines).toContainEqual({ op: 'cpy_cc', args: [{ sym: 'n::out.out' }, { phys: 'ACC32' }] });
   });
 
   it('control.pot invert of the full range never needs +1.0', () => {
@@ -182,8 +188,8 @@ describe('specific codegen', () => {
   });
 
   it('control.switch: momentary and toggle (toggle state preset to 0)', () => {
-    expect(ops(runCodegen(controlSwitch, { index: 2 }))).toEqual(['cpy_cs', 'andi', 'sls', 'cpy_cc']);
-    const t = run(controlSwitch, { index: 1, mode: 'toggle' });
+    expect(ops(runCodegen(controlSwitch, { index: 3 }))).toEqual(['cpy_cs', 'andi', 'sls', 'cpy_cc']);
+    const t = run(controlSwitch, { index: 2, mode: 'toggle' }); // switch 2 = SW1
     expect(ops(t.lines)).toEqual(['cpy_cs', 'andi', 'sl', 'sra', 'xor', 'cpy_cc', 'sr', 'cpy_cc']);
     expect(t.lines).toContainEqual({ op: 'andi', args: [{ phys: 'ACC32' }, { imm: 0x0800 }] });
     expect(t.presets).toEqual([{ sym: 'n::state', value: 0, format: 'S.31' }]);
@@ -213,14 +219,24 @@ describe('specific codegen', () => {
 
   it('stateful blocks break cycles, the rest do not', () => {
     const breakers = [...BLOCKS.values()].filter((d) => d.breaksCycles).map((d) => d.type);
-    expect(breakers).toEqual(['filter.onepole', 'mod.chorus', 'time.delay']);
+    expect(breakers).toEqual([
+      'dyn.envelope',
+      'filter.dcblock',
+      'filter.onepole',
+      'filter.svf',
+      'mod.chorus',
+      'mod.flanger',
+      'mod.phaser',
+      'mod.vibrato',
+      'time.delay',
+    ]);
   });
 
   it('BLOCKS is keyed by type and sorted', () => {
     const keys = [...BLOCKS.keys()];
     expect(keys).toEqual([...keys].sort());
     for (const [k, d] of BLOCKS) expect(d.type).toBe(k);
-    expect(keys).toHaveLength(13);
+    expect(keys).toHaveLength(19);
   });
 
   it('every block codegen is deterministic', () => {

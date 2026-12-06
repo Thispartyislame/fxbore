@@ -1,6 +1,6 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS) and datasheet DS_V1.
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { ACC, isImm, lfoCoefficient, presetOf, s15 } from './fx.ts';
+import { ACC, isImm, lfoCoefficient, s15 } from './fx.ts';
 
 export const RATE_MIN = 0.05;
 export const RATE_MAX = 20; // LFOs are designed for 0-20 Hz (DS_V1 p.13-14)
@@ -27,9 +27,7 @@ export function setupLfo(ctx: CodegenContext, rate: Operand): LfoHandle {
   const freq = { sym: `${sym}.F` };
   if (isImm(rate)) {
     const hz = Math.min(RATE_MAX, Math.max(RATE_MIN, rate.imm));
-    const preset = presetOf(ctx);
-    if (!preset) throw new Error('this codegen context cannot set header presets (needed for the LFO rate)');
-    preset(freq, lfoCoefficient(hz, ctx.sampleRate), 'S.31');
+    ctx.preset(freq, lfoCoefficient(hz, ctx.sampleRate), 'S.31');
   } else {
     ctx.comment('LFO rate from control');
     ctx.emit('multri', rate, { imm: s15(lfoCoefficient(RATE_MAX, ctx.sampleRate)) });

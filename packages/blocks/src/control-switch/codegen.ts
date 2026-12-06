@@ -3,7 +3,8 @@
 // but not their polarity (TAPDB is "0 if pressed", IS p.10; unconnected PIN inputs read 1, DS_V1 p.19). The
 // `invert` param exists so a user can flip it; the default assumes 1 = on. Needs a hardware check.
 import type { CodegenContext } from '@fxstudio/contracts';
-import { ACC, presetOf } from '../shared/fx.ts';
+import { ACC } from '../shared/fx.ts';
+import { chipIndex } from '../shared/numbering.ts';
 
 const SFR_SWITCH = { phys: 'SWITCH' }; // SFR 9, debounced inputs, 16 LSBs (IS p.40)
 
@@ -25,18 +26,15 @@ const SFR_SWITCH = { phys: 'SWITCH' }; // SFR 9, debounced inputs, 16 LSBs (IS p
  * The toggle state starts at 0 through a header preset (.CREG, IS p.45).
  */
 export function codegen(ctx: CodegenContext): void {
-  const n = Math.max(0, Math.min(4, Number(ctx.paramValue('index') ?? 0)));
+  const n = chipIndex(ctx.paramValue('index'), 5); // user number 1..5 (v2) -> SW0..SW4 bit n (IS p.42)
   const mode = String(ctx.paramValue('mode') ?? 'momentary');
   const invert = ctx.paramValue('invert') === true;
   const out = ctx.output('out');
-  ctx.comment(`Switch ${n}: ${mode}${invert ? ', inverted' : ''}`);
+  ctx.comment(`Switch ${n + 1} (SW${n}): ${mode}${invert ? ', inverted' : ''}`);
   ctx.emit('cpy_cs', ACC, SFR_SWITCH);
   if (mode === 'toggle') {
     const state = ctx.alloc('state', { cls: 'coreReg', lifetime: 'persistent' });
-    const preset = presetOf(ctx);
-    if (!preset)
-      throw new Error('this codegen context cannot set header presets (needed for the toggle state)');
-    preset(state, 0, 'S.31');
+    ctx.preset(state, 0, 'S.31');
     ctx.emit('andi', ACC, { imm: 1 << (10 + n) });
     ctx.emit('sl', ACC, { imm: 21 - n });
     ctx.emit('sra', ACC, { imm: 31 });

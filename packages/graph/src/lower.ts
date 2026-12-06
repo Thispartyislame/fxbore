@@ -34,8 +34,8 @@ import { validateGraph } from './validate.ts';
  *   top of the owner's code into `${nodeId}::param.${id}`; the identity shape passes the source through.
  * - pot/switch/tap/lfo sugar expands into a hidden control node `${nodeId}#${paramId}` (control.pot,
  *   control.switch, control.tap, control.lfo) that runs before its owner.
- * - Blocks may call the extra `preset(target, value, format)` on the context to request a header preset
- *   (proposed contract addition); presets land in `IR.presets`.
+ * - Blocks call `ctx.preset(target, value, format)` to request a header preset (ADR-013); presets land in
+ *   `IR.presets`.
  * - Order: Kahn topological sort, ties broken by NodeId string compare. A feedback loop is cut at the
  *   lowest-id block with `breaksCycles`.
  */
@@ -47,6 +47,8 @@ interface WorkNode {
   id: string;
   type: string;
   def: BlockDef;
+  /** User-facing title for generated-code comments (ADR-014). */
+  title: string;
   /** Effective bindings for every param of `def` (defaults filled in, sugar replaced by wires). */
   params: Record<string, ParamBinding>;
   /** For hidden control nodes: the user node + param it feeds. */
@@ -95,12 +97,12 @@ function expandSugar(
   switch (b.kind) {
     case 'pot':
       return {
-        params: { index: c(b.index), smooth: c(b.smoothingMs > 0) },
+        params: { index: c(b.index + 1), smooth: c(b.smoothingMs > 0) },
         shape: { min: b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
       };
     case 'switch':
       return {
-        params: { index: c(b.index), mode: c('momentary') },
+        params: { index: c(b.index + 1), mode: c('momentary') },
         shape: { min: b.off, max: b.on, curve: 'linear', smoothingMs: 0, invert: false },
       };
     case 'tap': {
@@ -134,8 +136,18 @@ function expandSugar(
   }
 }
 
+/**
+ * Validation errors that would make codegen write broken assembly (a pot named POT3.27, an immediate of NaN):
+ * lowering then emits no instances at all, so nothing downstream can assemble or play a wrong program.
+ */
+const REFUSE_TO_LOWER = new Set(['PARAM_NOT_WHOLE_NUMBER', 'PARAM_BAD_VALUE']);
+
 export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = validateGraph(g, defs);
+  const header = { irVersion: 1, name: g.globals.programName, sampleRate: g.globals.sampleRate } as const;
+  if (diagnostics.some((d) => d.severity === 'error' && REFUSE_TO_LOWER.has(d.code))) {
+    return { ir: { ...header, instances: [], presets: [] }, diagnostics };
+  }
   const work = new Map<string, WorkNode>();
   const deps: Array<[string, string]> = [];
 
@@ -144,9 +156,15 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   for (const node of nodes) {
     const def = defs.get(node.type);
     if (!def || work.has(node.id)) continue; // reported by validateGraph
+    // A node saved by an older block version runs its migrate hook first (as loadProject does), so a graph built
+    // in memory with old params (e.g. a 0-based pot number) still lowers to what it meant.
+    const saved =
+      def.migrate && typeof node.typeVersion === 'number' && node.typeVersion < def.version
+        ? def.migrate(node.params, node.typeVersion)
+        : node.params;
     const params: Record<string, ParamBinding> = {};
     for (const p of def.params) {
-      const b: ParamBinding = node.params[p.id] ?? { kind: 'const', value: p.default };
+      const b: ParamBinding = saved[p.id] ?? { kind: 'const', value: p.default };
       const where = { nodeId: node.id, paramId: p.id };
       if (b.kind === 'const' || b.kind === 'wire' || !p.bindable) {
         // Non-bindable params with a binding are reported by validateGraph; they keep their default.
@@ -175,13 +193,14 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
         id: hid,
         type: hiddenDef.type,
         def: hiddenDef,
+        title: `${node.label ?? def.title}: ${p.label} (${hiddenDef.title})`,
         owner: { nodeId: node.id, paramId: p.id },
         params: hiddenParams,
       });
       deps.push([hid, node.id]);
       params[p.id] = { kind: 'wire', from: { node: hid, port: 'out' }, ...shape };
     }
-    work.set(node.id, { id: node.id, type: node.type, def, params });
+    work.set(node.id, { id: node.id, type: node.type, def, title: node.label ?? def.title, params });
   }
 
   // 2. Valid edges only (one per input, endpoints known). Edges into param ports act as wire bindings.
@@ -272,7 +291,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       if (!('sym' in target)) throw new Error(`${w.type} codegen: presets need a symbol operand`);
       presets.push({ sym: target.sym, value, format });
     };
-    const ctx: CodegenContext & { preset: PresetFn } = {
+    const ctx: CodegenContext = {
       sampleRate: g.globals.sampleRate,
       preset,
       input(port) {
@@ -332,11 +351,11 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
         nodeId: w.owner?.nodeId ?? id,
       });
     }
-    instances.push({ nodeId: id, blockType: w.type, resources, code });
+    instances.push({ nodeId: id, blockType: w.type, title: w.title, resources, code });
   }
 
   return {
-    ir: { irVersion: 1, name: g.globals.programName, sampleRate: g.globals.sampleRate, instances, presets },
+    ir: { ...header, instances, presets },
     diagnostics,
   };
 }
