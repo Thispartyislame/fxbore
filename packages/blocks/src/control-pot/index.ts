@@ -52,12 +52,13 @@ export const controlPot: BlockDef = {
       label: 'Minimum',
       kind: 'number',
       unit: 'none',
-      min: -1000,
-      max: 1000,
+      min: 0,
+      max: 1,
       default: 0,
+      step: 0.01,
       bindable: false,
       docs: {
-        what: 'The value you get with the knob turned all the way down (fully left).',
+        what: 'The value (0 to 1) you get with the knob turned all the way down (fully left).',
         low: 'A low minimum lets the knob reach all the way down, for example to silence.',
         mid: 'A middle minimum keeps the knob from going too far, so the effect never fully disappears.',
         high: 'If the minimum is higher than the maximum, the knob works backwards.',
@@ -69,12 +70,13 @@ export const controlPot: BlockDef = {
       label: 'Maximum',
       kind: 'number',
       unit: 'none',
-      min: -1000,
-      max: 1000,
+      min: 0,
+      max: 1,
       default: 1,
+      step: 0.01,
       bindable: false,
       docs: {
-        what: 'The value you get with the knob turned all the way up (fully right).',
+        what: 'The value (0 to 1) you get with the knob turned all the way up (fully right).',
         low: 'A low maximum makes the knob gentle: even fully up it changes things only a little.',
         mid: 'A middle maximum gives a useful range without extreme settings.',
         high: 'A high maximum lets the knob reach wild settings. Great for experiments, risky on stage.',
@@ -130,7 +132,8 @@ export const controlPot: BlockDef = {
       concept:
         'The chip reads each knob as a number from 0 (fully left) to 1 (fully right). This block optionally ' +
         'bends that number with a taper curve (log squares it), then scales it to fit between Minimum and ' +
-        'Maximum. The result travels along a knob (control) wire to whatever it is linked to.',
+        'Maximum (both between 0 and 1). The block you link it to turns that 0-to-1 number into its own units, ' +
+        'like dB or milliseconds.',
       diagram: 'knob -> pot reading 0..1 -> taper curve -> scale to min..max -> Out',
     },
     commonMistakes: [
