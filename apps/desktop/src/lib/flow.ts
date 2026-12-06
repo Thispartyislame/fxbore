@@ -1,6 +1,7 @@
 /** Pure mapping between the contract PatchGraph and React Flow's node/edge shapes. */
 import type { Edge, Node } from '@xyflow/react';
 import type { BlockDef, BlockType, GraphNode, PatchGraph, PortRef, PortType } from '@fxstudio/contracts';
+import { edgesOf, portsOf } from '@fxstudio/graph';
 import type { Selection } from '../store/patchStore.ts';
 
 export type BlockNodeData = { node: GraphNode; def: BlockDef | undefined };
@@ -42,7 +43,9 @@ export function portType(
 ): PortType | undefined {
   const n = g.nodes.find((x) => x.id === ref.node);
   const def = n && defs.get(n.type);
-  return (dir === 'in' ? def?.inputs : def?.outputs)?.find((p) => p.id === ref.port)?.type;
+  if (!def) return undefined;
+  const ports = portsOf(n, def);
+  return (dir === 'in' ? ports.inputs : ports.outputs).find((p) => p.id === ref.port)?.type;
 }
 
 export function toFlowEdges(
@@ -51,7 +54,8 @@ export function toFlowEdges(
   selection: Selection,
 ): Edge[] {
   const sel = new Set(selection.edges);
-  return g.edges.map((e) => ({
+  // Stored edges plus param wires (ADR-011), which live as `wire` bindings on the target node.
+  return edgesOf(g).map((e) => ({
     id: e.id,
     source: e.from.node,
     sourceHandle: outHandle(e.from.port),

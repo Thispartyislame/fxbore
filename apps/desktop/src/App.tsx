@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { USING_FAKES } from './services.ts';
+import { FAKES } from './services.ts';
 import { patchStore, useCompiled, usePatch } from './store/index.ts';
 import { getLearnMode, setLearnMode, type LearnMode } from './lib/learnMode.ts';
 import { meterLevel, percentText } from './lib/resources.ts';
@@ -10,7 +10,15 @@ import { Inspector } from './components/Inspector.tsx';
 import { BottomDock } from './components/BottomDock.tsx';
 import { WelcomeDialog } from './components/WelcomeDialog.tsx';
 import { NoticeToast } from './components/NoticeToast.tsx';
+import { ProjectButtons } from './components/ProjectButtons.tsx';
 import { useUndoShortcuts } from './lib/useUndoShortcuts.ts';
+import { LessonsMenu } from './components/LessonsMenu.tsx';
+import { HighlightOverlay } from './components/HighlightOverlay.tsx';
+import { lessonById } from './lessons/content.ts';
+import { startLesson, startTour } from './lessons/index.ts';
+
+/** The lesson a beginner starts with on first launch. */
+export const FIRST_LESSON = 'u1-l1-signal-path';
 
 type Theme = 'dark' | 'light';
 
@@ -46,6 +54,14 @@ export function App() {
     setMode(m);
   };
 
+  /** First launch: beginners go straight into Lesson 1; experienced users get the quick tour. */
+  const firstLaunch = (m: LearnMode) => {
+    choose(m);
+    const first = lessonById(FIRST_LESSON);
+    if (m === 'beginner' && first) startLesson(first);
+    else startTour();
+  };
+
   return (
     <ReactFlowProvider>
       <div className="app">
@@ -54,6 +70,8 @@ export function App() {
           <span className="program-name" title="Program name">
             {programName}
           </span>
+          <ProjectButtons />
+          <LessonsMenu />
           <div className="topbar-group">
             <button
               type="button"
@@ -76,7 +94,7 @@ export function App() {
           </div>
           <span className="spacer" />
           <TimeBudgetChip />
-          {USING_FAKES && (
+          {(FAKES.compiler || FAKES.audio) && (
             <span
               className="badge"
               title="The compiler and sound engine are stand-ins until the real ones are ready."
@@ -110,7 +128,8 @@ export function App() {
         <Inspector />
         <BottomDock />
         <NoticeToast />
-        <WelcomeDialog open={learnMode === null} onChoose={choose} />
+        <WelcomeDialog open={learnMode === null} onChoose={firstLaunch} />
+        <HighlightOverlay />
       </div>
     </ReactFlowProvider>
   );

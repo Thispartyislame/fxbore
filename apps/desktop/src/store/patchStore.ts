@@ -4,6 +4,7 @@
  */
 import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { createGraph, edgeIdFor, mutate } from '@fxstudio/graph';
 import type {
   BlockDef,
   BlockType,
@@ -37,8 +38,11 @@ export interface PatchState {
   selection: Selection;
   past: HistoryEntry[];
   future: HistoryEntry[];
+  /** Bumped by `load()`, so the canvas knows to zoom to fit a newly opened patch. */
+  loadSeq: number;
 
-  addNode(type: BlockType, position: { x: number; y: number }): NodeId;
+  /** `id` defaults to a readable generated id; lessons pass one so goals can name the node. */
+  addNode(type: BlockType, position: { x: number; y: number }, id?: NodeId): NodeId;
   removeElements(nodeIds: NodeId[], edgeIds?: EdgeId[]): void;
   moveNodes(positions: Record<NodeId, { x: number; y: number }>): void;
   /** Returns the refusal reason, or null when the wire was added. */
@@ -62,13 +66,7 @@ export const COALESCE_MS = 1000;
 export const HISTORY_LIMIT = 200;
 
 export function emptyGraph(name = 'Untitled pedal'): PatchGraph {
-  return {
-    id: 'patch-1',
-    nodes: [],
-    edges: [],
-    globals: { sampleRate: 48000, programName: name, lfoPins: {} },
-    annotations: [],
-  };
+  return createGraph('patch-1', name);
 }
 
 /** Readable, deterministic ids: "gain-1", "gain-2", ... */
@@ -83,7 +81,7 @@ export function nextNodeId(g: PatchGraph, type: BlockType): NodeId {
 }
 
 export function edgeId(from: PortRef, to: PortRef): EdgeId {
-  return `${from.node}.${from.port}->${to.node}.${to.port}`;
+  return edgeIdFor(from, to);
 }
 
 export function defaultParams(def: BlockDef): Record<string, ParamBinding> {
@@ -129,11 +127,12 @@ export function createPatchStore(
       selection: { nodes: [], edges: [] },
       past: [],
       future: [],
+      loadSeq: 0,
 
-      addNode(type, position) {
+      addNode(type, position, wantId) {
         const def = deps.defs.get(type);
         if (!def) throw new Error(`Unknown block type ${type}`);
-        const id = nextNodeId(get().graph, type);
+        const id = wantId ?? nextNodeId(get().graph, type);
         const node: GraphNode = {
           id,
           type,
@@ -141,9 +140,7 @@ export function createPatchStore(
           position: { x: position.x, y: position.y },
           params: defaultParams(def),
         };
-        commit(`Add ${def.title}`, (d) => {
-          d.nodes.push(node);
-        });
+        commit(`Add ${def.title}`, (d) => mutate.addNode(d, node));
         set({ selection: { nodes: [id], edges: [] } });
         return id;
       },
@@ -152,10 +149,9 @@ export function createPatchStore(
         const nodes = new Set(nodeIds);
         const edges = new Set(edgeIds);
         commit('Delete', (d) => {
-          d.nodes = d.nodes.filter((n) => !nodes.has(n.id));
-          d.edges = d.edges.filter(
-            (e) => !edges.has(e.id) && !nodes.has(e.from.node) && !nodes.has(e.to.node),
-          );
+          for (const id of edges) mutate.disconnect(d, id);
+          // removeNode also drops edges touching the node and `wire` bindings that read from it.
+          for (const id of nodes) mutate.removeNode(d, id);
         });
         set({ selection: pruneSelection(get().graph, get().selection) });
       },
@@ -173,9 +169,8 @@ export function createPatchStore(
         const g = get().graph;
         const reason = deps.validate(g, from, to);
         if (reason) return reason;
-        commit('Connect', (d) => {
-          d.edges.push({ id: edgeId(from, to), from: { ...from }, to: { ...to } });
-        });
+        // Into a param port (ADR-011) this stores a `wire` binding instead of an edge.
+        commit('Connect', (d) => mutate.connect(d, from, to, deps.defs));
         return null;
       },
 
@@ -234,7 +229,7 @@ export function createPatchStore(
       },
 
       load(graph) {
-        set({ graph, past: [], future: [], selection: { nodes: [], edges: [] } });
+        set({ graph, past: [], future: [], selection: { nodes: [], edges: [] }, loadSeq: get().loadSeq + 1 });
       },
     };
   });

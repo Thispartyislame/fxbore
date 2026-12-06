@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { patchStore } from '../store/index.ts';
 
-export type HistoryAction = 'undo' | 'redo' | null;
+export type HistoryAction = 'undo' | 'redo' | 'selectAll' | null;
 
-/** Pure key mapping: Ctrl/Cmd+Z = undo, Shift+Ctrl/Cmd+Z or Ctrl+Y = redo. */
+/** Pure key mapping: Ctrl/Cmd+Z = undo, Shift+Ctrl/Cmd+Z or Ctrl+Y = redo, Ctrl/Cmd+A = select all. */
 export function historyActionFor(
   e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey'>,
 ): HistoryAction {
@@ -11,6 +11,7 @@ export function historyActionFor(
   const k = e.key.toLowerCase();
   if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
   if (k === 'y' && e.ctrlKey && !e.shiftKey) return 'redo';
+  if (k === 'a' && !e.shiftKey) return 'selectAll';
   return null;
 }
 
@@ -29,8 +30,14 @@ export function useUndoShortcuts() {
       const a = historyActionFor(e);
       if (!a || isTextField(e.target)) return;
       e.preventDefault();
-      if (a === 'undo') patchStore.getState().undo();
-      else patchStore.getState().redo();
+      const st = patchStore.getState();
+      if (a === 'undo') st.undo();
+      else if (a === 'redo') st.redo();
+      else
+        st.setSelection(
+          st.graph.nodes.map((n) => n.id),
+          st.graph.edges.map((e) => e.id),
+        );
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

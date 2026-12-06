@@ -1,0 +1,57 @@
+{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in-out",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Straight through",
+      "sampleRate": 48000
+    },
+    "id": "thru",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 384,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

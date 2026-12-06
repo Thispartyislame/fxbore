@@ -1,0 +1,151 @@
+/* ---------- Lessons ---------- */
+.lesson-card {
+  margin: 0 0 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+}
+.lesson-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  padding-right: 24px;
+}
+.lesson-kicker {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.lesson-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+.lesson-progress {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.lesson-body p {
+  margin: 0 0 8px;
+}
+.lesson-goal {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.lesson-goal.is-met {
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+.lesson-hints {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.lesson-problems {
+  margin: 6px 0;
+  padding: 6px 8px 6px 24px;
+  border-radius: 6px;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-size: 13px;
+}
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.tour-ring {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  border: 3px solid var(--focus);
+  border-radius: 10px;
+  animation: tour-pulse 1.4s ease-in-out infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--focus) 35%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring {
+    animation: none;
+  }
+}
+.ghost-block {
+  position: absolute;
+  width: 180px;
+  padding: 18px 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  text-align: center;
+  background: var(--hl);
+  pointer-events: none;
+}
+
+/* ---------- Bound params (ADR-011) ---------- */
+.param-bound {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.btn-small {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+/* ---------- Menus ---------- */
+.menu {
+  position: relative;
+}
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 300px;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.menu-item:hover {
+  background: var(--panel-2);
+}
+.menu-sub {
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.menu-meta {
+  color: var(--text-dim);
+  font-size: 12px;
+}

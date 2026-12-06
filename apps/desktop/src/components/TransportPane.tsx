@@ -3,6 +3,7 @@ import type { ControlState, Meter, TestSignal } from '@fxstudio/contracts';
 import { assemble, getAudioEngine } from '../services.ts';
 import { useCompiled } from '../store/index.ts';
 import { Knob } from './Knob.tsx';
+import { lessonStore } from '../lessons/index.ts';
 
 const SOURCES: Array<{ value: TestSignal; label: string; hint: string }> = [
   {
@@ -49,6 +50,7 @@ export function TransportPane() {
     await engine.setSource({ kind: 'test', signal: source });
     await engine.start();
     setRunning(true);
+    lessonStore.getState().markAuditioned();
   };
   const stop = async () => {
     await engine.stop();
@@ -70,6 +72,7 @@ export function TransportPane() {
           onClick={running ? stop : play}
           aria-pressed={running}
           data-testid="play"
+          data-tour="transport.play"
         >
           {running ? '■ Stop' : '▶ Play'}
         </button>
