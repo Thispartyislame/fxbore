@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { BlockDef, GraphNode, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
-import { formatValue, fromSlider, toSlider, unitLabel } from '../lib/format.ts';
+import { formatValue, sliderValue, toSlider, unitLabel } from '../lib/format.ts';
+import { isBindable, isSugar, sugarSourceText } from '../lib/binding.ts';
+import { BindingEditor, SourcePicker } from './ParamBindingEditor.tsx';
 import { RESOURCE_INFO } from '../lib/resources.ts';
 import { LessonCard } from './LessonCard.tsx';
 import { HearIt } from './HearIt.tsx';
@@ -19,18 +21,37 @@ function NumberParam({ node, p, value }: { node: GraphNode; p: ParamDef; value: 
     if (Number.isFinite(v)) set(Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, v)));
     else setText(String(value));
   };
+  const def = typeof p.default === 'number' ? p.default : undefined;
+  const defPos = def === undefined ? undefined : toSlider(p, def);
+  const isDefault = def !== undefined && value === def;
   return (
     <div className="param-number">
-      <input
-        type="range"
-        min={0}
-        max={SLIDER_STEPS}
-        value={Math.round(toSlider(p, value) * SLIDER_STEPS)}
-        onChange={(e) => set(fromSlider(p, Number(e.target.value) / SLIDER_STEPS))}
-        aria-label={p.label}
-        aria-valuetext={formatValue(value, p.unit)}
-        id={`param-${p.id}`}
-      />
+      <span className="slider-wrap">
+        <input
+          type="range"
+          min={0}
+          max={SLIDER_STEPS}
+          value={Math.round(toSlider(p, value) * SLIDER_STEPS)}
+          onChange={(e) => set(sliderValue(p, Number(e.target.value) / SLIDER_STEPS))}
+          onDoubleClick={() => def !== undefined && set(def)}
+          aria-label={p.label}
+          aria-valuetext={formatValue(value, p.unit)}
+          title={
+            def === undefined
+              ? undefined
+              : `Double-click to go back to ${formatValue(def, p.unit)}. The slider sticks there as you drag past.`
+          }
+          id={`param-${p.id}`}
+        />
+        {defPos !== undefined && (
+          <span
+            className={`slider-default${isDefault ? ' is-at' : ''}`}
+            style={{ left: `calc(8px + ${defPos} * (100% - 16px))` }}
+            aria-hidden="true"
+            data-testid={`default-mark-${p.id}`}
+          />
+        )}
+      </span>
       <span className="param-value-box">
         <input
           className="param-text mono"
@@ -69,14 +90,14 @@ function ParamControl({ node, p }: { node: GraphNode; p: ParamDef }) {
       </span>
     );
   }
-  if (b && b.kind !== 'const') {
-    const words: Record<string, string> = {
-      pot: 'a knob',
-      switch: 'a switch',
-      tap: 'tap tempo',
-      lfo: 'an LFO',
-    };
-    return <span className="param-bound">Controlled by {words[b.kind] ?? b.kind}</span>;
+  if (isSugar(b)) {
+    if (isBindable(p)) return <BindingEditor node={node} p={p} b={b} />;
+    // Only a hand-edited file can bind a fixed-only setting; lowering ignores it and reports why.
+    return (
+      <span className="param-bound" data-testid={`bound-${p.id}`}>
+        Controlled by {sugarSourceText(b)}
+      </span>
+    );
   }
   const value = b?.kind === 'const' ? b.value : p.default;
   if (p.kind === 'number') return <NumberParam node={node} p={p} value={Number(value)} />;
@@ -219,9 +240,10 @@ export function Inspector() {
                 onFocus={() => setHover(p.id)}
                 data-testid={`param-${p.id}`}
               >
-                <label htmlFor={`param-${p.id}`} className="param-label">
-                  {p.label}
-                </label>
+                <div className="param-label">
+                  <label htmlFor={`param-${p.id}`}>{p.label}</label>
+                  {isBindable(p) && node.params[p.id]?.kind !== 'wire' && <SourcePicker node={node} p={p} />}
+                </div>
                 <ParamControl node={node} p={p} />
               </li>
             ))}

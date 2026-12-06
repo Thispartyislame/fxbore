@@ -20,6 +20,7 @@ import type {
   ProjectFile,
   ResourceKind,
   ResourceReport,
+  Snapshot,
 } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import {
@@ -246,13 +247,17 @@ export function simImage(r: CompileResult): ProgramImage {
 
 export const APP_VERSION = '0.0.0';
 
-export function projectFromGraph(patch: PatchGraph, viewport = { x: 0, y: 0, zoom: 1 }): ProjectFile {
+export function projectFromGraph(
+  patch: PatchGraph,
+  viewport = { x: 0, y: 0, zoom: 1 },
+  snapshots: Snapshot[] = [],
+): ProjectFile {
   return {
     format: 'fxstudio',
     schemaVersion: CURRENT_SCHEMA_VERSION,
     appVersion: APP_VERSION,
     patch,
-    snapshots: [],
+    snapshots,
     ui: { viewport },
   };
 }
@@ -271,6 +276,11 @@ export interface SimEngineHandle {
   engine: AudioEngine;
   /** The rate the AudioContext (and so the emulator inside it) really runs at. */
   readonly sampleRate: number;
+  /** Output trim after the emulator, in dB (0 or less), for A/B level matching. Meters read before it. */
+  readonly trimDb: number;
+  setTrimDb(db: number): void;
+  /** Peak of the last ~170 ms that went to the left speaker (after the trim), in dBFS. For tests and debugging. */
+  speakerPeakDb(): number;
   /** Stops the engine and closes its AudioContext. */
   close(): Promise<void>;
 }
@@ -305,6 +315,11 @@ export function getAudioEngine(sampleRate = 48000): Promise<SimEngineHandle> {
   const p = queue.then(run, run);
   queue = p.catch(() => undefined);
   return p;
+}
+
+/** The engine handle if Play has been pressed at least once, else null. */
+export function currentSimHandle(): SimEngineHandle | null {
+  return current;
 }
 
 /** The engine if Play has been pressed at least once, else null (nothing is created). */

@@ -7,11 +7,16 @@ export function Knob({
   value,
   onChange,
   testId,
+  title,
+  used = true,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   testId?: string;
+  title?: string;
+  /** false dims the knob: nothing in the patch reads it. */
+  used?: boolean;
 }) {
   const drag = useRef<{ y: number; v: number } | null>(null);
   const angle = -135 + value * 270;
@@ -45,7 +50,7 @@ export function Knob({
   };
 
   return (
-    <div className="knob-wrap">
+    <div className={`knob-wrap${used ? '' : ' is-unused'}`} title={title}>
       <div
         className="knob"
         role="slider"

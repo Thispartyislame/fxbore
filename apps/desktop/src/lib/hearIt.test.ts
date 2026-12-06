@@ -8,7 +8,7 @@ function graphOf(d: DemoPatch) {
   if (!d.ok) throw new Error(d.reason);
   return d.graph;
 }
-import { initialControls } from '../components/TransportPane.tsx';
+import { initialControls } from '../store/controls.ts';
 
 const def = (t: string) => blocks.get(t)!;
 
