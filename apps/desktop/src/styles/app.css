@@ -95,7 +95,7 @@ code {
   display: grid;
   height: 100vh;
   grid-template-columns: 240px minmax(0, 1fr) 300px;
-  grid-template-rows: 44px minmax(0, 1fr) 270px;
+  grid-template-rows: 44px minmax(0, 1fr) 300px;
   grid-template-areas:
     'top top top'
     'palette canvas inspector'
@@ -479,11 +479,6 @@ code {
   font-weight: 600;
   margin-bottom: 4px;
 }
-.param-unit-tag {
-  color: var(--text-dim);
-  font-weight: 400;
-  font-size: 12px;
-}
 .param-number {
   display: flex;
   gap: 8px;
@@ -834,7 +829,7 @@ p.meter-warn {
 .toast-region {
   position: fixed;
   left: 50%;
-  bottom: 290px;
+  bottom: 320px;
   transform: translateX(-50%);
   z-index: 20;
   max-width: 520px;

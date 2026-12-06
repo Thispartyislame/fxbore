@@ -191,7 +191,6 @@ export function Inspector() {
               >
                 <label htmlFor={`param-${p.id}`} className="param-label">
                   {p.label}
-                  {p.unit !== 'none' && <span className="param-unit-tag">{unitLabel(p.unit)}</span>}
                 </label>
                 <ParamControl node={node} p={p} />
               </li>

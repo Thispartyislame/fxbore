@@ -165,7 +165,6 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
         minZoom={0.2}
         maxZoom={2.5}
         colorMode={theme}
-        proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ type: 'default' }}
       >
         <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} />

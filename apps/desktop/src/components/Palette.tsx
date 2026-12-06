@@ -34,7 +34,7 @@ export function Palette() {
       <input
         className="search"
         type="search"
-        placeholder="Search blocks (e.g. echo, tone)"
+        placeholder="Search blocks"
         aria-label="Search blocks"
         value={query}
         onChange={(e) => setQuery(e.target.value)}

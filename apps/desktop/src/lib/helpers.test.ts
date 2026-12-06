@@ -7,7 +7,14 @@ import { createPatchStore } from '../store/patchStore.ts';
 import { fakeValidateEdge } from '../fakes/validate.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from './format.ts';
 import { filterPalette } from './palette.ts';
-import { meterFill, meterLevel, RESOURCE_INFO, RESOURCE_ORDER, topConsumers } from './resources.ts';
+import {
+  meterFill,
+  meterLevel,
+  percentText,
+  RESOURCE_INFO,
+  RESOURCE_ORDER,
+  topConsumers,
+} from './resources.ts';
 import { linesForNodes, nodeForLine } from './code.ts';
 import { getLearnMode, LEARN_MODE_KEY, setLearnMode } from './learnMode.ts';
 import { historyActionFor } from './useUndoShortcuts.ts';
@@ -65,6 +72,9 @@ describe('resources', () => {
     expect(meterLevel(101, 100)).toBe('over');
     expect(meterFill(200, 100)).toBe(1);
     expect(meterFill(0, 0)).toBe(0);
+    expect(percentText(7, 3500)).toBe('<1%');
+    expect(percentText(0, 3500)).toBe('0%');
+    expect(percentText(350, 3500)).toBe('10%');
   });
   it('puts the execution-time budget first with the agreed beginner wording', () => {
     expect(RESOURCE_ORDER[0]).toBe('insclks');

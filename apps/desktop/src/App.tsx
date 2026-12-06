@@ -3,7 +3,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { USING_FAKES } from './services.ts';
 import { patchStore, useCompiled, usePatch } from './store/index.ts';
 import { getLearnMode, setLearnMode, type LearnMode } from './lib/learnMode.ts';
-import { meterLevel } from './lib/resources.ts';
+import { meterLevel, percentText } from './lib/resources.ts';
 import { Palette } from './components/Palette.tsx';
 import { Canvas } from './components/Canvas.tsx';
 import { Inspector } from './components/Inspector.tsx';
@@ -18,14 +18,13 @@ function TimeBudgetChip() {
   const { report } = useCompiled();
   const used = report.used.insclks ?? 0;
   const avail = report.available.insclks ?? 0;
-  const pct = avail > 0 ? Math.round((used / avail) * 100) : 0;
   return (
     <span
       className={`budget-chip meter-${meterLevel(used, avail)}`}
       title="Time per sample: every instruction takes a little time. The chip has a fixed amount of time to process each sample of sound. Fill this bar and the effect can't run."
       data-testid="budget-chip"
     >
-      Time per sample <strong>{pct}%</strong>
+      Time per sample <strong>{percentText(used, avail)}</strong>
     </span>
   );
 }

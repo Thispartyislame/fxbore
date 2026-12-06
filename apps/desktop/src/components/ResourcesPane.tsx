@@ -1,6 +1,13 @@
 import type { ResourceKind } from '@fxstudio/contracts';
 import { useCompiled, usePatch } from '../store/index.ts';
-import { RESOURCE_INFO, RESOURCE_ORDER, meterFill, meterLevel, topConsumers } from '../lib/resources.ts';
+import {
+  RESOURCE_INFO,
+  RESOURCE_ORDER,
+  meterFill,
+  meterLevel,
+  percentText,
+  topConsumers,
+} from '../lib/resources.ts';
 
 const LEVEL_WORDS = { ok: 'Plenty left', warn: 'Getting full', over: 'Too much! The chip cannot run this.' };
 
@@ -11,7 +18,6 @@ function Meter({ kind, hero }: { kind: ResourceKind; hero?: boolean }) {
   const avail = report.available[kind] ?? 0;
   const level = meterLevel(used, avail);
   const info = RESOURCE_INFO[kind];
-  const pct = Math.round((avail > 0 ? used / avail : 0) * 100);
   const top = topConsumers(report, kind).map(({ nodeId, amount }) => {
     const n = graph.nodes.find((x) => x.id === nodeId);
     return `${n?.label ?? nodeId}: ${amount}`;
@@ -26,7 +32,7 @@ function Meter({ kind, hero }: { kind: ResourceKind; hero?: boolean }) {
       <div className="meter-head">
         <span className="meter-label">{info.label}</span>
         <span className="meter-num mono">
-          {used} / {avail} <span className="meter-pct">({pct}%)</span>
+          {used} / {avail} <span className="meter-pct">({percentText(used, avail)})</span>
         </span>
       </div>
       <div

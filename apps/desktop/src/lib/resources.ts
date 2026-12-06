@@ -59,6 +59,14 @@ export function meterLevel(used: number, available: number): MeterLevel {
   return used / available >= 0.8 ? 'warn' : 'ok';
 }
 
+/** Percentage text that never shows a misleading "0%" for a non-zero amount. */
+export function percentText(used: number, available: number): string {
+  if (available <= 0) return used > 0 ? '100%+' : '0%';
+  const pct = (used / available) * 100;
+  if (used > 0 && pct < 1) return '<1%';
+  return `${Math.round(pct)}%`;
+}
+
 /** Fraction 0..1 for the bar fill (clamped). */
 export function meterFill(used: number, available: number): number {
   if (available <= 0) return used > 0 ? 1 : 0;
