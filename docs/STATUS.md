@@ -33,12 +33,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                                           | Blocked by                                            |
-| ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                                                                           | Q1 clock costs; hardware captures for emulator parity |
-| A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks                                                     | —                                                     |
-| A3 Editor UI        | `5dc7e2c`   | **Next (ready):** switch the editor to real `compile` + emulator: real code pane, real meters ("Time per sample" shows **unknown** via `report.unknown`), `hiddenOwner()` for origins, real sound in the simulator | —                                                     |
-| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                                                                                                 | Q2, Q3                                                |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                                      | Blocked by                                            |
+| ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                                                                      | Q1 clock costs; hardware captures for emulator parity |
+| A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks                                                | —                                                     |
+| A3 Editor UI        | `5dc7e2c`   | **Running:** switch the editor to real `compile` + emulator: real code pane, real meters ("Time per sample" shows **unknown** via `report.unknown`), `hiddenOwner()` for origins, real sound in the simulator | —                                                     |
+| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                                                                                            | Q2, Q3                                                |
 
 ## Questions for Steve (batched)
 
