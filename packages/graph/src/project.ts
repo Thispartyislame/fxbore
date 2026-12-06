@@ -1,4 +1,5 @@
-import type { Diagnostic, ProjectFile } from '@fxstudio/contracts';
+import type { Diagnostic, GraphNode, ProjectFile } from '@fxstudio/contracts';
+import type { BlockDefs } from './defs.ts';
 import { CURRENT_SCHEMA_VERSION, migrate, type RawProject } from './migrations/index.ts';
 
 /** `.fxstudio` save/load (ADR-003). */
@@ -42,7 +43,7 @@ function fail(code: string, message: string, detail: string): never {
 }
 
 /** Parses, checks and migrates a project. Throws `ProjectLoadError` if the file can't be used at all. */
-export function loadProjectWithInfo(json: string): LoadResult {
+export function loadProjectWithInfo(json: string, defs?: BlockDefs): LoadResult {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
@@ -115,17 +116,43 @@ export function loadProjectWithInfo(json: string): LoadResult {
     );
   }
 
+  const project = migrated as unknown as ProjectFile;
+  if (defs && !readOnly) {
+    project.patch.nodes = project.patch.nodes.map((n) => migrateNode(n, defs, diagnostics));
+  }
+
   return {
-    project: migrated as unknown as ProjectFile,
+    project,
     readOnly,
     sourceSchemaVersion: version,
     diagnostics,
   };
 }
 
-/** Contract surface: parse + migrate. Use `loadProjectWithInfo` to learn about read-only files. */
-export function loadProject(json: string): ProjectFile {
-  return loadProjectWithInfo(json).project;
+/**
+ * Per-block param upgrades (ADR-003, ADR-009): a node saved with an older `typeVersion` runs its block's
+ * `migrate` hook and is stamped with the current version.
+ */
+function migrateNode(n: GraphNode, defs: BlockDefs, diagnostics: Diagnostic[]): GraphNode {
+  const def = defs.get(n.type);
+  if (!def || typeof n.typeVersion !== 'number' || n.typeVersion >= def.version) return n;
+  const params = def.migrate ? def.migrate(n.params ?? {}, n.typeVersion) : n.params;
+  diagnostics.push({
+    severity: 'info',
+    code: 'BLOCK_MIGRATED',
+    message: `A ${def.title} block was updated to the newest version.`,
+    detail: `Node "${n.id}": ${def.type} v${n.typeVersion} -> v${def.version}${def.migrate ? ' (migrate hook ran)' : ' (no param changes)'}.`,
+    nodeId: n.id,
+  });
+  return { ...n, params, typeVersion: def.version };
+}
+
+/**
+ * Contract surface: parse + migrate (file schema, and per-block params when `defs` is given).
+ * Use `loadProjectWithInfo` to learn about read-only files.
+ */
+export function loadProject(json: string, defs?: BlockDefs): ProjectFile {
+  return loadProjectWithInfo(json, defs).project;
 }
 
 export { CURRENT_SCHEMA_VERSION };

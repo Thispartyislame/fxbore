@@ -1,4 +1,5 @@
 import type {
+  BindingShape,
   BlockDef,
   CodegenContext,
   Diagnostic,
@@ -13,46 +14,52 @@ import type {
   PortRef,
   ResourceRequest,
 } from '@fxstudio/contracts';
+import { dbToRatio, emitShape, paramScale, S15_MAX, type PresetFn, type Taper } from '@fxstudio/blocks';
 import { cmp, isDelayElement, type BlockDefs } from './defs.ts';
 import { paramPort, wireBinding } from './ports.ts';
 import { validateGraph } from './validate.ts';
 
 /**
- * Graph -> IR lowering (CONTRACTS.md, ADR-005).
+ * Graph -> IR lowering (CONTRACTS.md, ADR-005, ADR-009, ADR-011).
  *
  * Conventions decided here (documented for A1):
- * - Every output port gets a symbol `${nodeId}::out.${port}` (core register, `persistent` because
- *   downstream instances read it after the producer's code ends).
- * - An unconnected input reads a zero register `${nodeId}::in.${port}.zero`, preset to 0.
- * - `param(id)` for a constant folds to `{ imm }` in engineering units, clamped to the param range.
- *   Params with unit `dB` are handed to codegen as a linear amplitude ratio (10^(dB/20)), both when constant
- *   and when bound, so a block always multiplies by the same kind of number.
- * - `pot` bindings expand into a hidden `control.pot` node with id `${nodeId}#${paramId}` that runs before
- *   its owner. `switch`, `tap` and `lfo` bindings are not supported yet and fall back to the default.
+ * - Every output port gets a symbol `${nodeId}::out.${port}`: a core register with lifetime `wire`, or
+ *   `persistent` when it feeds a block that runs earlier in the sample (a feedback loop cut at a block with
+ *   `breaksCycles`), so the consumer reads last sample's value.
+ * - An unconnected input reads a zero register `${nodeId}::in.${port}.zero`, preset to 0 in format S.31.
+ * - `param(id)` for a constant folds to `{ imm }` in engineering units, clamped to the param range; dB params
+ *   become a linear ratio 10^(dB/20).
+ * - A bound param (wire, or pot/switch/tap/lfo sugar) reaches codegen as a register holding the NORMALIZED value
+ *   described by `paramScale` in @fxstudio/blocks. Lowering emits the binding's shape (range, curve, invert) at the
+ *   top of the owner's code into `${nodeId}::param.${id}`; the identity shape passes the source through.
+ * - pot/switch/tap/lfo sugar expands into a hidden control node `${nodeId}#${paramId}` (control.pot,
+ *   control.switch, control.tap, control.lfo) that runs before its owner.
+ * - Blocks may call the extra `preset(target, value, format)` on the context to request a header preset
+ *   (proposed contract addition); presets land in `IR.presets`.
  * - Order: Kahn topological sort, ties broken by NodeId string compare. A feedback loop is cut at the
- *   lowest-id delay element (its input then reads last sample's value).
+ *   lowest-id block with `breaksCycles`.
  */
 
 export const HIDDEN_SEP = '#';
-const ZERO_PRESET_FORMAT = 'auto'; // A1 picks the register's native format.
+const ZERO_PRESET_FORMAT = 'S.31'; // DS_V1 p.10, IS p.9: core registers are 32-bit S.31.
 
 interface WorkNode {
   id: string;
   type: string;
   def: BlockDef;
-  /** Effective bindings for every param of `def` (defaults filled in). */
+  /** Effective bindings for every param of `def` (defaults filled in, sugar replaced by wires). */
   params: Record<string, ParamBinding>;
   /** For hidden control nodes: the user node + param it feeds. */
   owner?: { nodeId: string; paramId: string };
 }
 
+type Wire = Extract<ParamBinding, { kind: 'wire' }>;
+
 export function outSym(nodeId: string, port: string): string {
   return `${nodeId}::out.${port}`;
 }
 
-export function dbToRatio(db: number): number {
-  return Math.pow(10, db / 20);
-}
+export { dbToRatio };
 
 function clamp(p: ParamDef, v: number): number {
   let x = v;
@@ -65,12 +72,74 @@ function toEngineering(p: ParamDef, v: number): number {
   return p.unit === 'dB' ? dbToRatio(v) : v;
 }
 
+const SUGAR_BLOCK = {
+  pot: 'control.pot',
+  switch: 'control.switch',
+  tap: 'control.tap',
+  lfo: 'control.lfo',
+} as const;
+const SUGAR_WORDS = {
+  pot: 'a knob',
+  switch: 'a footswitch',
+  tap: 'tap tempo',
+  lfo: 'a wobble (LFO)',
+} as const;
+
+/** Expand one sugar binding into a hidden node's params plus the shape the owner applies. */
+function expandSugar(
+  b: Exclude<ParamBinding, { kind: 'const' } | { kind: 'wire' }>,
+  p: ParamDef,
+  warn: (code: string, message: string, detail: string) => void,
+): { params: Record<string, ParamBinding>; shape: BindingShape } {
+  const c = (value: number | string | boolean): ParamBinding => ({ kind: 'const', value });
+  switch (b.kind) {
+    case 'pot':
+      return {
+        params: { index: c(b.index), smooth: c(b.smoothingMs > 0) },
+        shape: { min: b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
+      };
+    case 'switch':
+      return {
+        params: { index: c(b.index), mode: c('momentary') },
+        shape: { min: b.off, max: b.on, curve: 'linear', smoothingMs: 0, invert: false },
+      };
+    case 'tap': {
+      // control.tap outputs (tap period / range); with range = the binding's max (in ms) and min 0 the param
+      // follows the tapped time exactly.
+      const isMs = p.unit === 'ms';
+      if (b.smoothingMs > 0)
+        warn(
+          'BINDING_SMOOTHING_IGNORED',
+          'Smoothing on tap tempo is ignored for now.',
+          'tap binding smoothingMs is not lowered yet.',
+        );
+      return {
+        params: isMs ? { range: c(b.max) } : {},
+        shape: { min: isMs ? 0 : b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
+      };
+    }
+    case 'lfo': {
+      if (b.shape !== 'sine') {
+        warn(
+          'BINDING_NOT_SUPPORTED',
+          `Only the smooth (sine) wobble shape works so far, so ${p.label} uses a sine wave for now.`,
+          `lfo binding shape '${b.shape}' is not lowered yet; using sine.`,
+        );
+      }
+      return {
+        params: { rate: c(b.rateHz), waveform: c('sine') },
+        shape: { min: b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
+      };
+    }
+  }
+}
+
 export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = validateGraph(g, defs);
   const work = new Map<string, WorkNode>();
   const deps: Array<[string, string]> = [];
 
-  // 1. Collect nodes (sorted for determinism) and expand binding sugar.
+  // 1. Collect nodes (sorted for determinism) and expand binding sugar into hidden control nodes.
   const nodes = [...g.nodes].sort((a, b) => cmp(a.id, b.id));
   for (const node of nodes) {
     const def = defs.get(node.type);
@@ -79,67 +148,43 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     for (const p of def.params) {
       const b: ParamBinding = node.params[p.id] ?? { kind: 'const', value: p.default };
       const where = { nodeId: node.id, paramId: p.id };
-      if (b.kind === 'const' || b.kind === 'wire') {
-        params[p.id] = b;
-      } else if (b.kind === 'pot') {
-        const potDef = defs.get('control.pot');
-        if (!potDef) {
-          diagnostics.push({
-            severity: 'error',
-            code: 'BINDING_NO_POT_BLOCK',
-            message: `${p.label} is set to follow a knob, but the Pot block is missing from this app.`,
-            detail: 'Block type control.pot is not in the block library; cannot expand pot binding.',
-            ...where,
-          });
-          params[p.id] = { kind: 'const', value: p.default };
-          continue;
-        }
-        let taper: string;
-        if (typeof b.curve === 'string') taper = b.curve;
-        else {
-          taper = 'linear';
-          diagnostics.push({
-            severity: 'warning',
-            code: 'BINDING_NOT_SUPPORTED',
-            message: `Custom knob curves aren't supported yet, so ${p.label} uses a straight (linear) knob for now.`,
-            detail: 'Pot binding with curve.points: custom curves are not lowered yet; using linear.',
-            ...where,
-          });
-        }
-        const hid = `${node.id}${HIDDEN_SEP}${p.id}`;
-        const lo = toEngineering(p, b.min);
-        const hi = toEngineering(p, b.max);
-        work.set(hid, {
-          id: hid,
-          type: potDef.type,
-          def: potDef,
-          owner: { nodeId: node.id, paramId: p.id },
-          params: {
-            index: { kind: 'const', value: b.index },
-            taper: { kind: 'const', value: taper },
-            min: { kind: 'const', value: lo },
-            max: { kind: 'const', value: hi },
-            smooth: { kind: 'const', value: b.smoothingMs > 0 },
-            invert: { kind: 'const', value: b.invert },
-          },
-        });
-        deps.push([hid, node.id]);
-        params[p.id] = { kind: 'wire', from: { node: hid, port: 'out' }, ...shapeOf(b) };
-      } else {
+      if (b.kind === 'const' || b.kind === 'wire' || !p.bindable) {
+        // Non-bindable params with a binding are reported by validateGraph; they keep their default.
+        params[p.id] = b.kind === 'const' || p.bindable ? b : { kind: 'const', value: p.default };
+        continue;
+      }
+      const hiddenDef = defs.get(SUGAR_BLOCK[b.kind]);
+      if (!hiddenDef) {
         diagnostics.push({
-          severity: 'warning',
-          code: 'BINDING_NOT_SUPPORTED',
-          message: `Linking ${p.label} to a ${b.kind === 'lfo' ? 'wobble (LFO)' : b.kind === 'tap' ? 'tap tempo' : 'switch'} isn't supported yet. It stays at its default value for now.`,
-          detail: `'${b.kind}' bindings are not lowered yet (planned for M3); using default ${JSON.stringify(p.default)}.`,
+          severity: 'error',
+          code: 'BINDING_NO_CONTROL_BLOCK',
+          message: `${p.label} is set to follow ${SUGAR_WORDS[b.kind]}, but that control block is missing from this app.`,
+          detail: `Block type ${SUGAR_BLOCK[b.kind]} is not in the block library; cannot expand '${b.kind}' binding.`,
           ...where,
         });
         params[p.id] = { kind: 'const', value: p.default };
+        continue;
       }
+      const warn = (code: string, message: string, detail: string) =>
+        diagnostics.push({ severity: 'warning', code, message, detail, ...where });
+      const { params: hp, shape } = expandSugar(b, p, warn);
+      const hid = `${node.id}${HIDDEN_SEP}${p.id}`;
+      const hiddenParams: Record<string, ParamBinding> = {};
+      for (const q of hiddenDef.params) hiddenParams[q.id] = hp[q.id] ?? { kind: 'const', value: q.default };
+      work.set(hid, {
+        id: hid,
+        type: hiddenDef.type,
+        def: hiddenDef,
+        owner: { nodeId: node.id, paramId: p.id },
+        params: hiddenParams,
+      });
+      deps.push([hid, node.id]);
+      params[p.id] = { kind: 'wire', from: { node: hid, port: 'out' }, ...shape };
     }
     work.set(node.id, { id: node.id, type: node.type, def, params });
   }
 
-  // 2. Valid edges only (one per input, endpoints known).
+  // 2. Valid edges only (one per input, endpoints known). Edges into param ports act as wire bindings.
   const incoming = new Map<string, GraphEdge>();
   for (const e of [...g.edges].sort((a, b) => cmp(a.id, b.id))) {
     const f = work.get(e.from.node);
@@ -148,7 +193,6 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     if (!f.def.outputs.some((p) => p.id === e.from.port)) continue;
     const pp = paramPort(t.def, e.to.port);
     if (pp) {
-      // ADR-011: an edge stored into a param port (older files) acts like a wire binding.
       if (t.params[pp.id]?.kind === 'const') t.params[pp.id] = wireBinding(e.from, pp, undefined);
       continue;
     }
@@ -161,14 +205,24 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   for (const w of [...work.values()].sort((a, b) => cmp(a.id, b.id))) {
     for (const p of w.def.params) {
       const b = w.params[p.id]!;
-      if (b.kind === 'wire' && work.has(b.from.node)) {
-        deps.push([b.from.node, w.id]);
-      }
+      if (b.kind === 'wire' && work.has(b.from.node) && b.from.node !== w.id) deps.push([b.from.node, w.id]);
     }
   }
 
-  // 3. Topological order.
+  // 3. Topological order; outputs read by an earlier block (feedback) must persist to the next sample.
   const order = topoOrder([...work.keys()], deps, (id) => isDelayElement(work.get(id)!.def));
+  const pos = new Map(order.map((id, i) => [id, i]));
+  const persistentOut = new Set<string>();
+  for (const e of incoming.values()) {
+    if (pos.get(e.from.node)! >= pos.get(e.to.node)!) persistentOut.add(outSym(e.from.node, e.from.port));
+  }
+  for (const w of work.values()) {
+    for (const b of Object.values(w.params)) {
+      if (b.kind === 'wire' && pos.has(b.from.node) && pos.get(b.from.node)! >= pos.get(w.id)!) {
+        persistentOut.add(outSym(b.from.node, b.from.port));
+      }
+    }
+  }
 
   // 4. Codegen per instance.
   const instances: IRInstance[] = [];
@@ -180,16 +234,47 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     const addRes = (r: ResourceRequest) => {
       if (!resources.some((x) => x.sym === r.sym)) resources.push(r);
     };
+    const emit = (op: string, ...args: Operand[]) => {
+      code.push({ op, args: args.map((a) => ({ ...a })) });
+    };
     for (const p of w.def.outputs) {
-      addRes({ sym: outSym(id, p.id), cls: 'coreReg', lifetime: 'persistent' });
+      const sym = outSym(id, p.id);
+      addRes({ sym, cls: 'coreReg', lifetime: persistentOut.has(sym) ? 'persistent' : 'wire' });
     }
     const paramDef = (pid: string): ParamDef => {
       const p = w.def.params.find((x) => x.id === pid);
       if (!p) throw new Error(`${w.type} codegen asked for unknown param "${pid}"`);
       return p;
     };
-    const ctx: CodegenContext = {
+
+    // Bound params: apply the binding shape up front, so codegen sees a ready normalized register.
+    const boundOperand = new Map<string, Operand>();
+    for (const p of w.def.params) {
+      const b = w.params[p.id]!;
+      if (b.kind !== 'wire') continue;
+      const src: Operand = { sym: outSym(b.from.node, b.from.port) };
+      const shape = normalizedShape(p, b, (code, message, detail) =>
+        diagnostics.push({ severity: 'warning', code, message, detail, nodeId: id, paramId: p.id }),
+      );
+      const dst: Operand = { sym: `${id}::param.${p.id}` };
+      const startLen = code.length;
+      code.push({ comment: `${p.label}: shape the control signal` });
+      if (emitShape(emit, src, dst, shape)) {
+        addRes({ sym: dst.sym, cls: 'coreReg', lifetime: 'sample' });
+        boundOperand.set(p.id, dst);
+      } else {
+        code.length = startLen;
+        boundOperand.set(p.id, src);
+      }
+    }
+
+    const preset: PresetFn = (target, value, format) => {
+      if (!('sym' in target)) throw new Error(`${w.type} codegen: presets need a symbol operand`);
+      presets.push({ sym: target.sym, value, format });
+    };
+    const ctx: CodegenContext & { preset: PresetFn } = {
       sampleRate: g.globals.sampleRate,
+      preset,
       input(port) {
         if (!w.def.inputs.some((p) => p.id === port)) {
           throw new Error(`${w.type} codegen asked for unknown input "${port}"`);
@@ -211,8 +296,9 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       },
       param(pid) {
         const p = paramDef(pid);
+        const bound = boundOperand.get(pid);
+        if (bound) return { ...bound };
         const b = w.params[pid]!;
-        if (b.kind === 'wire') return { sym: outSym(b.from.node, b.from.port) };
         if (b.kind !== 'const') throw new Error('unreachable: sugar expanded above');
         return { imm: constNumber(p, b.value) };
       },
@@ -227,9 +313,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
         addRes({ ...req, sym });
         return { sym };
       },
-      emit(op, ...args: Operand[]) {
-        code.push({ op, args: args.map((a) => ({ ...a })) });
-      },
+      emit,
       comment(text) {
         code.push({ comment: text });
       },
@@ -257,8 +341,40 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   };
 }
 
-function shapeOf(b: Extract<ParamBinding, { kind: 'pot' }>) {
-  return { min: b.min, max: b.max, curve: b.curve, smoothingMs: b.smoothingMs, invert: b.invert };
+/** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */
+function normalizedShape(
+  p: ParamDef,
+  b: Wire,
+  warn: (code: string, message: string, detail: string) => void,
+): { lo: number; hi: number; taper: Taper; invert: boolean } {
+  let taper: Taper = 'linear';
+  if (typeof b.curve === 'string') taper = b.curve;
+  else {
+    warn(
+      'BINDING_NOT_SUPPORTED',
+      `Custom knob curves aren't supported yet, so ${p.label} uses a straight (linear) curve for now.`,
+      'Binding with curve.points: custom curves are not lowered yet; using linear.',
+    );
+  }
+  const norm = (v: number): number => {
+    const x = clamp(p, v);
+    return p.unit === 'dB' ? dbToRatio(x) : x / paramScale(p);
+  };
+  let lo = norm(b.min);
+  let hi = norm(b.max);
+  if (p.unit === 'dB' && (lo > 1 + 1e-9 || hi > 1 + 1e-9)) {
+    warn(
+      'BOUND_GAIN_CAPPED',
+      `When ${p.label} is controlled by another block it can only turn the sound down, not up. It stops at 0 dB. Use a fixed setting for a boost.`,
+      `Bound dB params are multiplied with MULTRR (IS p.20, S.31 x S.31), so the ratio must stay below 1.0; range ${b.min}..${b.max} dB capped at ${S15_MAX}.`,
+    );
+  }
+  if (p.unit === 'dB') {
+    // 0 dB is a ratio of exactly 1.0, which S.31 can't hold; 0.99997 is within 0.0003 dB of it.
+    lo = Math.min(lo, S15_MAX);
+    hi = Math.min(hi, S15_MAX);
+  }
+  return { lo, hi, taper, invert: b.invert };
 }
 
 function constNumber(p: ParamDef, v: number | string | boolean): number {
@@ -306,7 +422,7 @@ export function topoOrder(
   return out;
 }
 
-/** Re-exported for tests and A3 (e.g. to highlight a hidden pot's owner). */
+/** For tests and A3 (e.g. to highlight a hidden control's owner). */
 export function hiddenOwner(nodeId: string): PortRef | undefined {
   const i = nodeId.indexOf(HIDDEN_SEP);
   return i === -1 ? undefined : { node: nodeId.slice(0, i), port: nodeId.slice(i + 1) };

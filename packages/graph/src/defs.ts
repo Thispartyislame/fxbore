@@ -4,15 +4,10 @@ export type BlockDefs = ReadonlyMap<BlockType, BlockDef>;
 
 /**
  * Does this block hold its input back by at least one sample, so a feedback loop through it is safe?
- *
- * The contract has no explicit flag yet (proposed: `BlockDef.breaksCycles`). Until then, blocks in the
- * `time` category (delay lines, echoes, reverbs) count as delay elements. An explicit flag on the def wins.
+ * Declared explicitly with `BlockDef.breaksCycles` (ADR-009).
  */
 export function isDelayElement(def: BlockDef | undefined): boolean {
-  if (!def) return false;
-  const flag = (def as BlockDef & { breaksCycles?: boolean }).breaksCycles;
-  if (typeof flag === 'boolean') return flag;
-  return def.category === 'time';
+  return def?.breaksCycles === true;
 }
 
 /** Plain-language names for port types. */

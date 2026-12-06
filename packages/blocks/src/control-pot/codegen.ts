@@ -1,41 +1,28 @@
-// UNVERIFIED: semantics pending A1 review against the FXCore manual
+// Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
-
-const ACC = { phys: 'ACC32' } as const;
+import { ACC, emitShape, type Taper, emitter } from '../shared/fx.ts';
 
 /**
- * Reads a pot (0..1), applies the taper, then scales to min..max.
- * - linear:  s = p
- * - log:     s = p * p                (slow start, fast end; feels natural for volume)
- * - antilog: s = 1 - (1 - p)^2        (fast start, slow end)
- * out = min + (max - min) * s. `invert` swaps min and max.
- * The antilog form is computed as max + (min - max) * (1 - p)^2 so it needs no extra register.
- * UNVERIFIED: immediate ranges for the scale/offset forms (values outside -1..1) need A1 review.
+ * Reads pot `index` and outputs a control value in 0..1.
+ * POTn_SMTH is S.31 with S = 0 and POTn is S.12 in the 13 MSBs (IS p.40), so both read as a fraction in [0, 1)
+ * through CPY_CS (IS p.23). Taper, min/max and invert use the shared `emitShape` (MULTRR, ADDSI, MULTRI, SLS,
+ * CPY_CC; pages cited there). Min and max are limited to 0..1 by the param ranges.
  */
 export function codegen(ctx: CodegenContext): void {
   const index = Number(ctx.paramValue('index') ?? 0);
-  const taper = String(ctx.paramValue('taper') ?? 'linear');
+  const taper = String(ctx.paramValue('taper') ?? 'linear') as Taper;
   const smooth = ctx.paramValue('smooth') !== false;
   const invert = ctx.paramValue('invert') === true;
-  let lo = Number(ctx.paramValue('min') ?? 0);
-  let hi = Number(ctx.paramValue('max') ?? 1);
-  if (invert) [lo, hi] = [hi, lo];
-
+  const lo = Number(ctx.paramValue('min') ?? 0);
+  const hi = Number(ctx.paramValue('max') ?? 1);
   const pot = { phys: `POT${index}${smooth ? '_SMTH' : ''}` };
-  ctx.comment(`Pot ${index}: ${taper} taper, ${lo} to ${hi}`);
-  ctx.emit('cpy_cs', ACC, pot);
-
-  let scale = hi - lo;
-  let offset = lo;
-  if (taper === 'log') {
-    ctx.emit('multrr', ACC, ACC);
-  } else if (taper === 'antilog') {
-    ctx.emit('addsi', ACC, { imm: -1 });
-    ctx.emit('multrr', ACC, ACC);
-    scale = lo - hi;
-    offset = hi;
+  const out = ctx.output('out');
+  ctx.comment(`Pot ${index}: ${taper} taper, ${lo} to ${hi}${invert ? ', inverted' : ''}`);
+  const identity = taper === 'linear' && !invert && lo === 0 && hi === 1;
+  if (identity) {
+    ctx.emit('cpy_cs', out, pot);
+    return;
   }
-  if (scale !== 1) ctx.emit('multri', ACC, { imm: scale });
-  if (offset !== 0) ctx.emit('addsi', ACC, { imm: offset });
-  ctx.emit('cpy_cc', ctx.output('out'), ACC);
+  ctx.emit('cpy_cs', ACC, pot);
+  emitShape(emitter(ctx), ACC, out, { lo, hi, taper, invert });
 }

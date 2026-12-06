@@ -74,6 +74,23 @@ describe('project file', () => {
     expect(saveProject(r.project)).toMatchSnapshot();
   });
 
+  it('runs a block migrate hook for nodes saved with an older typeVersion', () => {
+    const gain = DEFS.get('util.gain')!;
+    const defs = new Map(DEFS);
+    defs.set('util.gain', {
+      ...gain,
+      version: 2,
+      migrate: (params, from) => (from === 1 ? { ...params, amount: { kind: 'const', value: -3 } } : params),
+    });
+    const r = loadProjectWithInfo(saveProject(project()), defs);
+    const node = r.project.patch.nodes.find((n) => n.id === 'gain')!;
+    expect(node.typeVersion).toBe(2);
+    expect(node.params.amount).toEqual({ kind: 'const', value: -3 });
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['BLOCK_MIGRATED']);
+    // without defs nothing changes
+    expect(loadProject(saveProject(project())).patch.nodes.find((n) => n.id === 'gain')!.typeVersion).toBe(1);
+  });
+
   it('every migration step from 0 is registered', () => {
     for (let v = 0; v < CURRENT_SCHEMA_VERSION; v++) expect(MIGRATIONS[v]).toBeTypeOf('function');
     expect(() => migrate({}, -5)).toThrow();

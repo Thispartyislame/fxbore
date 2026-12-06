@@ -7,6 +7,7 @@ export const fakeDelay: BlockDef = {
   type: 'test.delay',
   version: 1,
   category: 'time',
+  breaksCycles: true,
   title: 'Delay',
   inputs: [{ id: 'in', label: 'In', type: 'audio' }],
   outputs: [{ id: 'out', label: 'Out', type: 'audio' }],
@@ -36,6 +37,7 @@ export const fakeSwitch: BlockDef = {
   ...fakeDelay,
   type: 'test.switch',
   category: 'control',
+  breaksCycles: false,
   title: 'Switch',
   inputs: [],
   outputs: [{ id: 'out', label: 'Out', type: 'logic' }],
@@ -59,7 +61,7 @@ export function m1Patch(): PatchGraph {
   g = addNode(
     g,
     node('gain', 'util.gain', {
-      amount: { kind: 'pot', index: 0, min: -40, max: 6, curve: 'log', smoothingMs: 10, invert: false },
+      amount: { kind: 'pot', index: 0, min: -40, max: 0, curve: 'log', smoothingMs: 10, invert: false },
     }),
   );
   g = addNode(g, node('out', 'io.output'));

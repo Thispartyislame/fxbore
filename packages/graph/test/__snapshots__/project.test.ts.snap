@@ -164,7 +164,7 @@ exports[`project file > saves with sorted keys, 2-space indent and a trailing ne
             "index": 0,
             "invert": false,
             "kind": "pot",
-            "max": 6,
+            "max": 0,
             "min": -40,
             "smoothingMs": 10
           }

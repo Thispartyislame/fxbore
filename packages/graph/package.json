@@ -12,9 +12,7 @@
   },
   "dependencies": {
     "@fxstudio/contracts": "workspace:*",
-    "immer": "^11.2.14"
-  },
-  "devDependencies": {
+    "immer": "^11.2.14",
     "@fxstudio/blocks": "workspace:*"
   }
 }
