@@ -1,0 +1,12 @@
+[package]
+name = "fxstudio-fsops"
+version = "0.0.0"
+edition = "2021"
+description = "Pure file-system operations behind FXCore Studio's Tauri commands (no Tauri dependency, so it builds and tests anywhere)."
+license = "UNLICENSED"
+publish = false
+
+# Standalone: not part of the Tauri crate's workspace, so `cargo test` here never needs webkit2gtk.
+[workspace]
+
+[dependencies]
