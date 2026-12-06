@@ -54,8 +54,8 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
    the "Time per sample" meter shows "unknown".
 2. **Sandbox firmware:** version on your pedals; does it delete or rename slot files after flashing (flash
    wear, ~10k cycles); is power-cycling acceptable for Audition, or should Audition use the HID bridge?
-3. **Hardware on hand:** Sandbox / dev board / FXCORE-ICP / MCP2221? Which OS for first hardware tests?
-   (The official assembler can drive the dev board and ICP; it needs .NET 8.)
+3. **Hardware on hand:** Sandbox / dev board / FXCORE-ICP / MCP2221? _(Target OS answered: **Windows and macOS** —
+   Steve, 2026-12-06.)_
 4. **FV-1 Studio looper code:** where is it and what is its license?
 5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
@@ -71,6 +71,13 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 ## Contract requests from A2
 
 All adopted in contracts 0.6.0 (ADR-013).
+
+## Platform decisions
+
+- **Target OS: Windows and macOS** (Steve). Consequences: Tauri installers for both (M5); CI gains Windows and
+  macOS runners for `pnpm check` + `cargo test` before hardware backends land; Sandbox drive detection and file
+  writes must be tested on both (drive letters vs `/Volumes`); the official-tools shim must find `dotnet` and
+  FXCoreCmdAsm on both. Linux stays a dev/CI platform only.
 
 ## Resolved between agents
 
