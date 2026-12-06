@@ -358,7 +358,8 @@ describe('compile()', () => {
       ]),
     ).toEqual(['PRESET_DUPLICATE']);
     expect(run([{ sym: 'a::s', value: 1, format: 'S.31' }])).toEqual(['PRESET_RANGE']);
-    expect(run([{ sym: 'a::s', value: 1, format: 'Q9.7' }])).toEqual(['PRESET_FORMAT']);
+    // 'Q9.7' is deliberately invalid: compile() must still reject unknown formats at runtime (IR may come from files).
+    expect(run([{ sym: 'a::s', value: 1, format: 'Q9.7' as 'int' }])).toEqual(['PRESET_FORMAT']);
     expect(run([{ sym: 'a::lfo.S', value: 0.1, format: 'S.31' }])).toEqual(['PRESET_TARGET']);
     expect(run([{ sym: 'nobody::x', value: 0.1, format: 'S.31' }])).toEqual(['COMPILE_UNKNOWN_SYMBOL']);
   });

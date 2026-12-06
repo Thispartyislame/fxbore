@@ -114,7 +114,7 @@ export function dbToRatio(db: number): number {
 }
 
 /** Optional preset hook offered by @fxstudio/graph's CodegenContext (proposed contract addition). */
-export type PresetFn = (target: Operand, value: number, format: string) => void;
+export type PresetFn = CodegenContext['preset'];
 
 export function presetOf(ctx: CodegenContext): PresetFn | undefined {
   const fn = (ctx as CodegenContext & { preset?: PresetFn }).preset;

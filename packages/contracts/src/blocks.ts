@@ -1,7 +1,7 @@
 import type { BlockType, LessonId } from './common.ts';
 import type { ParamBinding, PortType } from './graph.ts';
 import type { ResourceKind } from './chip.ts';
-import type { Operand, ResourceRequest } from './ir.ts';
+import type { IRPreset, Operand, ResourceRequest } from './ir.ts';
 
 export type Unit = 'Hz' | 'ms' | 's' | 'dB' | '%' | 'semitones' | 'ratio' | 'bpm' | 'none';
 
@@ -68,7 +68,7 @@ export interface CodegenContext {
    * Request a program-header preset (.SREG/.CREG/.MREG) for a symbol or settable SFR, instead of spending
    * instructions on a constant. `value` is in engineering units of `format` (ADR-013).
    */
-  preset(target: Operand, value: number, format: string): void;
+  preset(target: Operand, value: number, format: IRPreset['format']): void;
   sampleRate: number;
 }
 

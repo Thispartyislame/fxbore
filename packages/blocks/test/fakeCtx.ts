@@ -33,7 +33,7 @@ export function run(
     if (!p) throw new Error(`unknown param ${id}`);
     return values[id] ?? p.default;
   };
-  const ctx: CodegenContext & { preset: (t: Operand, v: number, f: string) => void } = {
+  const ctx: CodegenContext = {
     sampleRate,
     input: (port) => {
       if (!def.inputs.some((p) => p.id === port)) throw new Error(`unknown input ${port}`);
