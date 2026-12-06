@@ -3,10 +3,12 @@ import type { Meter } from '@fxstudio/contracts';
 /** Levels below this are reported as this value instead of -Infinity, so the UI never sees non-finite numbers. */
 export const METER_FLOOR_DB = -120;
 /**
- * Samples at or above this magnitude count as clipped. Just under full scale because a saturating fixed-point
- * output tops out one LSB below 1.0 (exact FXCore output format: UNVERIFIED until A1 has the datasheet).
+ * Samples at or above this magnitude count as clipped: -0.5 dBFS. Audio I/O is S.31 (tops out one LSB below
+ * 1.0), and the chip's own OUTn overflow flags trip "within 0.5 dB of full scale", so the meter's clip light
+ * matches the hardware's. Source: docs/FXCORE_FACTS.md (FXCore_DS_V1 p.11, p.16).
  */
-export const CLIP_THRESHOLD = 0.999;
+export const CLIP_THRESHOLD_DB = -0.5;
+export const CLIP_THRESHOLD = Math.pow(10, CLIP_THRESHOLD_DB / 20);
 
 export function gainToDb(g: number): number {
   return g > 0 ? Math.max(METER_FLOOR_DB, 20 * Math.log10(g)) : METER_FLOOR_DB;

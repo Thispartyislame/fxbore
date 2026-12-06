@@ -23,7 +23,8 @@ describe('meter', () => {
   it('flags clipping at full scale, on either channel, and on NaN', () => {
     expect(measure(new Float32Array([0, 1])).clipped).toBe(true);
     expect(measure(new Float32Array([0]), new Float32Array([-1.5])).clipped).toBe(true);
-    expect(measure(new Float32Array([0.99])).clipped).toBe(false);
+    expect(measure(new Float32Array([0.94])).clipped).toBe(false);
+    expect(measure(new Float32Array([0.95])).clipped).toBe(true);
     expect(measure(new Float32Array([NaN])).clipped).toBe(true);
   });
 

@@ -71,6 +71,10 @@ export class SandboxMscBackend implements ProgrammerBackend {
     'Audition (run from RAM) does not stop when you remove the file. Reset the pedal without the file, or ' +
       'flash a slot, to go back to the stored programs.',
     'The pedal cannot send programs back, so the app cannot check what is stored in each slot.',
+    // Source: docs/FXCORE_FACTS.md (FXCore_DS_V1 p.5: FLASH endurance ~10,000 erase/write cycles).
+    'Use Audition while you experiment. Each flash wears the chip a little (about 10,000 writes in its life), ' +
+      'and a slot file left on the drive may be flashed again every time the pedal starts. Remove slot ' +
+      'files once the program is stored.',
   ];
 
   private readonly fs: FileSystemPort;
