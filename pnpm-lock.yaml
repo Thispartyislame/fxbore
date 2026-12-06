@@ -85,6 +85,21 @@ importers:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@22.20.7)
 
+  content:
+    dependencies:
+      '@fxstudio/blocks':
+        specifier: workspace:*
+        version: link:../packages/blocks
+      '@fxstudio/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
+      '@fxstudio/fxcore-core':
+        specifier: workspace:*
+        version: link:../packages/fxcore-core
+      '@fxstudio/graph':
+        specifier: workspace:*
+        version: link:../packages/graph
+
   packages/audio:
     dependencies:
       '@fxstudio/contracts':

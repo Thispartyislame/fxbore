@@ -1,0 +1,101 @@
+{
+  "id": "u2-l1-tremolo",
+  "unit": 2,
+  "title": "Wobble the volume",
+  "markdown": "u2-l1-tremolo.md",
+  "startPatch": "patches/u2-tremolo.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "faster",
+      "textRef": "faster",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:trem"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "trem",
+        "param": "rate",
+        "min": 8
+      },
+      "hints": [
+        "Click the Tremolo block and look at its Speed slider.",
+        "Drag Speed to the right until it reads 8 Hz or more."
+      ],
+      "solution": {
+        "patch": "patches/u2-tremolo-fast.fxstudio"
+      }
+    },
+    {
+      "id": "deeper",
+      "textRef": "deeper",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:trem"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "trem",
+        "param": "depth",
+        "min": 100
+      },
+      "hints": ["Use the Depth slider on Tremolo.", "Drag Depth all the way to the right: 100%."],
+      "solution": {
+        "patch": "patches/u2-tremolo-deep.fxstudio"
+      }
+    },
+    {
+      "id": "none",
+      "textRef": "none",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:trem"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "trem",
+        "param": "depth",
+        "max": 0
+      },
+      "hints": ["Use the Depth slider again.", "Drag Depth all the way to the left: 0%."],
+      "solution": {
+        "patch": "patches/u2-tremolo-still.fxstudio"
+      }
+    },
+    {
+      "id": "lfo",
+      "textRef": "lfo",
+      "actions": [],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

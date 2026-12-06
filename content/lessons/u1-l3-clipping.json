@@ -1,0 +1,81 @@
+{
+  "id": "u1-l3-clipping",
+  "unit": 1,
+  "title": "When louder breaks",
+  "markdown": "u1-l3-clipping.md",
+  "startPatch": "patches/u1-gain.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "boost",
+      "textRef": "boost",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "gain",
+        "param": "amount",
+        "min": 9
+      },
+      "hints": [
+        "Click the Gain block and use its Amount slider.",
+        "Drag Amount all the way to the right, to +9 dB or more."
+      ],
+      "solution": {
+        "patch": "patches/u1-gain-loud.fxstudio"
+      }
+    },
+    {
+      "id": "why",
+      "textRef": "why",
+      "actions": [],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "back-off",
+      "textRef": "back-off",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "gain",
+        "param": "amount",
+        "max": 0
+      },
+      "hints": ["Use the same Amount slider.", "Drag Amount back to 0 dB or below."],
+      "solution": {
+        "patch": "patches/u1-gain.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

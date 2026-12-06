@@ -1,0 +1,87 @@
+{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in-drive",
+        "to": {
+          "node": "drive",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "drive",
+          "port": "out"
+        },
+        "id": "drive-out",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Overdrive",
+      "sampleRate": 48000
+    },
+    "id": "u2-drive-level",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "drive",
+        "params": {
+          "drive": {
+            "kind": "const",
+            "value": 30
+          },
+          "level": {
+            "kind": "const",
+            "value": -12
+          }
+        },
+        "position": {
+          "x": 384,
+          "y": 0
+        },
+        "type": "dyn.drive",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 768,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
