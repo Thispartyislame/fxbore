@@ -1,0 +1,19 @@
+[package]
+name = "fxstudio-desktop"
+version = "0.0.0"
+edition = "2021"
+description = "FXCore Studio desktop shell (Tauri 2)."
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "fxstudio_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+fxstudio-fsops = { path = "fsops" }
