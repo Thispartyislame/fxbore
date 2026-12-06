@@ -14,6 +14,7 @@ import type {
   ResourceRequest,
 } from '@fxstudio/contracts';
 import { cmp, isDelayElement, type BlockDefs } from './defs.ts';
+import { paramPort, wireBinding } from './ports.ts';
 import { validateGraph } from './validate.ts';
 
 /**
@@ -145,6 +146,12 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     const t = work.get(e.to.node);
     if (!f || !t || f === t) continue;
     if (!f.def.outputs.some((p) => p.id === e.from.port)) continue;
+    const pp = paramPort(t.def, e.to.port);
+    if (pp) {
+      // ADR-011: an edge stored into a param port (older files) acts like a wire binding.
+      if (t.params[pp.id]?.kind === 'const') t.params[pp.id] = wireBinding(e.from, pp, undefined);
+      continue;
+    }
     if (!t.def.inputs.some((p) => p.id === e.to.port)) continue;
     const key = `${e.to.node}\u0000${e.to.port}`;
     if (incoming.has(key)) continue;

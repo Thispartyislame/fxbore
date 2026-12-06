@@ -13,6 +13,16 @@ export {
   setParam,
 } from './model.ts';
 export { isDelayElement, type BlockDefs } from './defs.ts';
+export {
+  defaultShape,
+  edgesOf,
+  isParamPort,
+  paramPort,
+  portsOf,
+  unwiredBinding,
+  wireBinding,
+  type WireBinding,
+} from './ports.ts';
 export { delayFreeCycleNodes, validateEdge, validateGraph } from './validate.ts';
 export { dbToRatio, HIDDEN_SEP, hiddenOwner, lower, outSym, topoOrder } from './lower.ts';
 export {

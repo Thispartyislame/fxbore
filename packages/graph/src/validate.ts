@@ -1,4 +1,5 @@
 import type { BlockDef, Diagnostic, GraphNode, PatchGraph, PortDef, PortRef } from '@fxstudio/contracts';
+import { paramPort, portsOf } from './ports.ts';
 import { blockTitle, cmp, dependencyPairs, isDelayElement, PORT_TYPE_WORDS, type BlockDefs } from './defs.ts';
 
 /**
@@ -68,7 +69,8 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
   }
 
   const outPort = fromDef!.outputs.find((p) => p.id === from.port);
-  const inPort = toDef!.inputs.find((p) => p.id === to.port);
+  const toInputs = portsOf(toNode, toDef!).inputs;
+  const inPort = toInputs.find((p) => p.id === to.port);
   if (!outPort) {
     const reversed = fromDef!.inputs.some((p) => p.id === from.port);
     return err(
@@ -87,12 +89,14 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
       reversed
         ? 'Wires have to end at an input (left side of a block). That spot is an output.'
         : `${blockTitle(g, defs, to.node)} has no input called "${to.port}".`,
-      `Port "${to.port}" is not an input of ${toNode!.type}. Inputs: ${toDef!.inputs.map((p) => p.id).join(', ') || '(none)'}.`,
+      `Port "${to.port}" is not an input of ${toNode!.type}. Inputs: ${toInputs.map((p) => p.id).join(', ') || '(none)'}.`,
       { nodeId: to.node },
     );
   }
 
-  if (outPort.type !== inPort.type) {
+  // A logic signal is 0 or 1, which is a valid control value, so logic may drive control inputs.
+  const compatible = outPort.type === inPort.type || (outPort.type === 'logic' && inPort.type === 'control');
+  if (!compatible) {
     const fromWord = PORT_TYPE_WORDS[outPort.type];
     const toWord = PORT_TYPE_WORDS[inPort.type];
     const article = (w: string) => (/^[aeiou]/.test(w) ? 'an' : 'a');
@@ -100,7 +104,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
     if (outPort.type === 'control' && inPort.type === 'audio') {
       const p = suggestParam(toDef!);
       hint = p
-        ? ` Try connecting it to the ${toDef!.title} block's ${p} instead.`
+        ? ` Try the ${toDef!.title} block's ${p} input instead.`
         : ' Knob signals control settings; they are not sound.';
     } else if (outPort.type === 'audio') {
       hint =
@@ -115,15 +119,22 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
     );
   }
 
-  const taken = g.edges.find((e) => e.to.node === to.node && e.to.port === to.port);
+  const edgeTaken = g.edges.find((e) => e.to.node === to.node && e.to.port === to.port);
+  const bound = paramPort(toDef!, to.port) ? toNode!.params[to.port] : undefined;
+  const taken: { from?: PortRef; what: string } | undefined = edgeTaken
+    ? { from: edgeTaken.from, what: `edge "${edgeTaken.id}"` }
+    : bound && bound.kind !== 'const'
+      ? { from: bound.kind === 'wire' ? bound.from : undefined, what: `a '${bound.kind}' binding` }
+      : undefined;
   if (taken) {
-    const same = taken.from.node === from.node && taken.from.port === from.port;
+    const same = taken.from?.node === from.node && taken.from?.port === from.port;
+    const src = taken.from ? `${taken.from.node}.${taken.from.port}` : 'a control';
     return err(
       same ? 'WIRE_DUPLICATE' : 'WIRE_INPUT_TAKEN',
       same
         ? 'Those two are already wired together.'
         : `The ${portLabel(inPort)} input already has a wire. Each input takes one wire; to combine two signals, use a Mixer block.`,
-      `Input ${to.node}.${to.port} is already driven by ${taken.from.node}.${taken.from.port} (edge "${taken.id}").`,
+      `Input ${to.node}.${to.port} is already driven by ${src} (${taken.what}).`,
       { nodeId: to.node, lessonRef: LESSON_WIRES },
     );
   }
@@ -136,7 +147,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
     return err(
       'WIRE_CYCLE',
       'This wire would make the signal go round in a circle forever with no delay in between. Feedback loops need a Delay block inside them.',
-      `Adding ${from.node}.${from.port} -> ${to.node}.${to.port} closes a cycle with no delay element (block in category 'time'), so there is no valid evaluation order.`,
+      `Adding ${from.node}.${from.port} -> ${to.node}.${to.port} closes a cycle with no delay element (a block with breaksCycles), so there is no valid evaluation order.`,
       { nodeId: to.node, lessonRef: LESSON_FEEDBACK },
     );
   }
@@ -291,6 +302,15 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
             'PARAM_WIRE_BROKEN',
             `${p.label} is linked to a block output that no longer exists.`,
             `Wire binding source ${b.from.node}.${b.from.port} not found.`,
+            where,
+          ),
+        );
+      } else if (b.from.node === node.id) {
+        out.push(
+          err(
+            'WIRE_SELF_LOOP',
+            "A block can't be wired into itself. That would make a loop with no way out.",
+            `Param ${node.id}.${key} is wired from its own output ${b.from.port}.`,
             where,
           ),
         );

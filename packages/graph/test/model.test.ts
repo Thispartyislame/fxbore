@@ -61,7 +61,7 @@ describe('graph model', () => {
     g = addNode(g, node('a', 'io.input'));
     g = addNode(g, node('b', 'io.output'));
     g = connect(g, { node: 'a', port: 'l' }, { node: 'b', port: 'l' });
-    g = connect(g, { node: 'a', port: 'r' }, { node: 'b', port: 'r' }, 'custom');
+    g = connect(g, { node: 'a', port: 'r' }, { node: 'b', port: 'r' }, undefined, 'custom');
     expect(g.edges.map((e) => e.id)).toEqual(['a.l->b.l', 'custom']);
     expect(() => connect(g, { node: 'a', port: 'l' }, { node: 'b', port: 'l' })).toThrow(GraphError);
     expect(disconnect(g, 'custom').edges).toHaveLength(1);
