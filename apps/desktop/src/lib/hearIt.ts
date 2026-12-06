@@ -7,6 +7,7 @@
  */
 import type { AudioSource, BlockDef, GraphNode, NodeId, PatchGraph, PortRef } from '@fxstudio/contracts';
 import { blocks, connectPorts, createGraph, portsOf, validateEdge } from '../services.ts';
+import { DEFAULT_CLIP, isClip } from './sources.ts';
 
 export type ParamValues = Record<string, number | string | boolean>;
 
@@ -112,10 +113,14 @@ export function buildDemoPatch(def: BlockDef, values: ParamValues, sampleRate = 
   };
 }
 
-/** What the demo plays into the block: the block's built-in recording, or a steady tone while there is none. */
-export function demoSources(def: BlockDef): { primary: AudioSource; fallback: AudioSource } {
-  return {
-    primary: { kind: 'clip', id: def.docs.hearIt.source },
-    fallback: { kind: 'test', signal: 'sine' },
-  };
+/**
+ * The sound the demo plays into the block: the block's own suggested clip (`docs.hearIt.source`) when it is
+ * one of the built-in clips, else the default guitar riff.
+ */
+export function demoSourceKey(def: BlockDef): string {
+  const id = def.docs.hearIt.source;
+  return `clip:${isClip(id) ? id : DEFAULT_CLIP}`;
 }
+
+/** Played instead if the chosen sound can't be played. */
+export const FALLBACK_SOURCE: AudioSource = { kind: 'test', signal: 'sine' };

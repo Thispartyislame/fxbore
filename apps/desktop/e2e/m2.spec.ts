@@ -11,6 +11,7 @@ import {
   dbAttr,
   downloadText,
   dropBlock,
+  loopMaxDb,
   openApp,
   peakDb,
   sample,
@@ -78,6 +79,7 @@ test('changing the sample rate closes the old AudioContext and plays on a new on
   });
   await buildInputGainOutput(page);
   await page.getByTestId('tab-sim').click();
+  await page.getByTestId('source').selectOption('test:sine'); // the -12 dBFS test tone
   await page.getByTestId('play').click();
   const status = page.getByTestId('sim-status');
   await expect(status).toHaveAttribute('data-rate', '48000');
@@ -110,33 +112,31 @@ test('changing the sample rate closes the old AudioContext and plays on a new on
   expect(await peakDb(page)).toBeLessThan(-11.5);
 });
 
-test('Hear it: Gain at -6 dB plays 6 dB quieter "after" than "before"', async ({ page }) => {
+test('Hear it: Gain at -6 dB plays the guitar riff 6 dB quieter "after" than "before"', async ({ page }) => {
   await openApp(page);
   await dropBlock(page, 'util.gain', 300, 150);
   await page.getByTestId('node-gain-1').click();
   await setNumber(page, 'Amount value in dB', -6);
   const hear = page.getByTestId('hear-it');
   await page.getByTestId('hear-it-mine').check();
+  // The built-in guitar riff (A4's synthesized clip, peak -6.02 dBFS) is the default sound.
+  await expect(page.getByTestId('hear-it-source')).toHaveValue('clip:guitar-riff');
 
   await page.getByTestId('hear-it-before').click();
   await expect(hear).toHaveAttribute('data-state', 'before');
-  // No guitar clip yet (A4): the demo says so and plays the -12 dBFS test tone.
-  await expect(hear).toContainText('steady tone instead');
-  await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeGreaterThan(-12.5);
-  const before = await dbAttr(hear);
+  await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeGreaterThan(-60);
+  const before = await loopMaxDb(hear);
 
   await page.getByTestId('hear-it-after').click();
   await expect(hear).toHaveAttribute('data-state', 'after');
-  await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeLessThan(before - 5);
   await page.waitForTimeout(200);
-  const after = await dbAttr(hear);
-  console.log(`Hear it, Gain -6 dB: before ${before} dBFS, after ${after} dBFS`);
+  const after = await loopMaxDb(hear);
+  console.log(`Hear it, Gain -6 dB on guitar-riff: loudest before ${before} dBFS, after ${after} dBFS`);
+  expect(before).toBeGreaterThan(-6.3);
+  expect(before).toBeLessThan(-5.8);
   expect(after - before).toBeGreaterThan(-6.3);
   expect(after - before).toBeLessThan(-5.7);
-
-  // Back to "before": the level comes back up.
-  await page.getByTestId('hear-it-before').click();
-  await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeGreaterThan(before - 0.3);
+  await expect(hear).not.toContainText('steady tone instead');
 
   // Stop.
   await page.getByTestId('hear-it-play').click();
@@ -150,6 +150,8 @@ test("Hear it: a Tremolo's level goes up and down over time; before it, the leve
   await dropBlock(page, 'mod.tremolo', 300, 150);
   await page.getByTestId('node-tremolo-1').click();
   const hear = page.getByTestId('hear-it');
+  // A steady tone makes the wobble measurable (the riff's own notes rise and fall).
+  await page.getByTestId('hear-it-source').selectOption('test:sine');
   await page.getByTestId('hear-it-play').click();
   await expect(hear).toHaveAttribute('data-state', 'after');
   await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeGreaterThan(-60);
@@ -168,6 +170,7 @@ test("Hear it: a Tremolo's level goes up and down over time; before it, the leve
 test('Hear it and Play share the speakers: starting one stops the other', async ({ page }) => {
   await buildInputGainOutput(page);
   await page.getByTestId('tab-sim').click();
+  await page.getByTestId('source').selectOption('test:sine'); // the -12 dBFS test tone
   await page.getByTestId('play').click();
   await expect(page.getByTestId('play')).toHaveText('■ Stop');
 
@@ -180,6 +183,25 @@ test('Hear it and Play share the speakers: starting one stops the other', async 
   await expect(page.getByTestId('hear-it')).toHaveAttribute('data-state', 'stopped');
   // The patch (0 dB) plays again, not the demo (-12 dB).
   await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeGreaterThan(-12.5);
+});
+
+test('the Simulator plays the built-in guitar riff by default, through the real program', async ({
+  page,
+}) => {
+  await buildInputGainOutput(page);
+  await page.getByTestId('tab-sim').click();
+  await expect(page.getByTestId('source')).toHaveValue('clip:guitar-riff');
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('sim-status')).toHaveAttribute('data-sim', 'ok');
+  // A4's clips peak at -6.02 dBFS; Gain 0 dB leaves that unchanged.
+  const riff = await loopMaxDb(page.getByTestId('out-meter'));
+  console.log(`guitar-riff through Gain 0 dB: loudest ${riff} dBFS`);
+  expect(riff).toBeGreaterThan(-6.3);
+  expect(riff).toBeLessThan(-5.8);
+  // Switching sound while playing is heard straight away: the -12 dBFS test tone.
+  await page.getByTestId('source').selectOption('test:sine');
+  await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeLessThan(-11.5);
+  expect(await peakDb(page)).toBeGreaterThan(-12.5);
 });
 
 test('blocks without a sound demo say why', async ({ page }) => {

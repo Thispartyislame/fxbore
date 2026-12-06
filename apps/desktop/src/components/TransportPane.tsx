@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AudioEngine, ControlState, Meter, TestSignal } from '@fxstudio/contracts';
+import type { AudioEngine, ControlState, Meter } from '@fxstudio/contracts';
+import { SOURCE_OPTIONS, sourceFor } from '../lib/sources.ts';
 import { getAudioEngine, simImage, type CompileResult, type SimEngineHandle } from '../services.ts';
 import { usePlayer } from '../store/player.ts';
 import { useCompiled, usePatch } from '../store/index.ts';
@@ -8,22 +9,6 @@ import { lessonStore } from '../lessons/index.ts';
 
 /** Wait this long after the last edit before reloading the program, so dragging a slider doesn't flood it. */
 export const RELOAD_DEBOUNCE_MS = 150;
-
-const SOURCES: Array<{ value: TestSignal; label: string; hint: string }> = [
-  {
-    value: 'sine',
-    label: 'Steady tone (sine)',
-    hint: 'A pure beep. Good for hearing volume and tone changes.',
-  },
-  {
-    value: 'sweep',
-    label: 'Rising tone (sweep)',
-    hint: 'Slides from low to high. Good for hearing filters.',
-  },
-  { value: 'impulse', label: 'Clicks (impulse)', hint: 'Short clicks. Good for hearing echoes and reverb.' },
-  { value: 'noise', label: 'Hiss (noise)', hint: 'Every pitch at once. Good for hearing filters.' },
-  { value: 'silence', label: 'Silence', hint: 'Nothing in. Anything you hear is made by the effect.' },
-];
 
 export const initialControls = (): ControlState => ({
   pots: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
@@ -46,7 +31,8 @@ export function TransportPane() {
   const [handle, setHandle] = useState<SimEngineHandle | null>(null);
   const engine: AudioEngine | null = handle?.engine ?? null;
   const [running, setRunning] = useState(false);
-  const [source, setSource] = useState<TestSignal>('sine');
+  // What goes in: shared with lessons, whose `play` steps pick a built-in clip.
+  const source = usePlayer((s) => s.sourceKey);
   const [controls, setControls] = useState<ControlState>(initialControls);
   const [leds, setLeds] = useState<[boolean, boolean]>([false, false]);
   const [meter, setMeter] = useState<Meter | null>(null);
@@ -58,6 +44,20 @@ export function TransportPane() {
   useEffect(() => engine?.onUserOutputs(setLeds), [engine]);
   useEffect(() => engine?.onMeter(setMeter), [engine]);
   useEffect(() => engine?.setControls(controls), [engine, controls]);
+
+  /** The source last sent to which engine, so the same clip isn't re-rendered and restarted for nothing. */
+  const applied = useRef<{ e: AudioEngine; key: string } | null>(null);
+  const setSourceOn = async (e: AudioEngine, key: string, force = false) => {
+    if (!force && applied.current?.e === e && applied.current.key === key) return;
+    applied.current = { e, key };
+    try {
+      await e.setSource(sourceFor(key));
+    } catch (err) {
+      setError(
+        `The simulator couldn't play that sound. (${err instanceof Error ? err.message : String(err)})`,
+      );
+    }
+  };
 
   const loaded = useRef<string | null>(null);
   /**
@@ -95,7 +95,7 @@ export function TransportPane() {
     e.setControls(controls);
     e.setMonitor('wet');
     await loadInto(e, latest.current, true);
-    await e.setSource({ kind: 'test', signal: source });
+    await setSourceOn(e, source, true);
     await e.start();
     setRunning(true);
   };
@@ -142,10 +142,11 @@ export function TransportPane() {
     setRunning(false);
     setMeter(null);
   };
-  const pickSource = (s: TestSignal) => {
-    setSource(s);
-    void engine?.setSource({ kind: 'test', signal: s });
-  };
+  const pickSource = (k: string) => usePlayer.getState().setSourceKey(k);
+  // A new source (picked here or by a lesson step) is heard straight away while playing.
+  useEffect(() => {
+    if (engine && running) void setSourceOn(engine, source);
+  }, [engine, running, source]);
   const patch = (p: Partial<ControlState>) => setControls((c) => ({ ...c, ...p }));
   const peak = meter ? Math.max(meter.peakDb[0], meter.peakDb[1]) : -Infinity;
   const level = Number.isFinite(peak) ? Math.max(0, Math.min(1, (peak + 60) / 60)) : 0;
@@ -166,11 +167,15 @@ export function TransportPane() {
         </button>
         <label className="field">
           <span>What goes in</span>
-          <select value={source} onChange={(e) => pickSource(e.target.value as TestSignal)}>
-            {SOURCES.map((s) => (
-              <option key={s.value} value={s.value} title={s.hint}>
-                {s.label}
-              </option>
+          <select value={source} onChange={(e) => pickSource(e.target.value)} data-testid="source">
+            {(['Recordings', 'Test sounds'] as const).map((g) => (
+              <optgroup key={g} label={g}>
+                {SOURCE_OPTIONS.filter((o) => o.group === g).map((o) => (
+                  <option key={o.key} value={o.key} title={o.hint}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>

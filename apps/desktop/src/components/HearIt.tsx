@@ -3,7 +3,14 @@ import type { BlockDef, GraphNode, Meter } from '@fxstudio/contracts';
 import { getAudioEngine, type SimEngineHandle } from '../services.ts';
 import { compileCached, usePatch } from '../store/index.ts';
 import { usePlayer } from '../store/player.ts';
-import { buildDemoPatch, demoParams, demoSources, type DemoSettings } from '../lib/hearIt.ts';
+import {
+  buildDemoPatch,
+  demoParams,
+  demoSourceKey,
+  FALLBACK_SOURCE,
+  type DemoSettings,
+} from '../lib/hearIt.ts';
+import { SOURCE_OPTIONS, sourceFor } from '../lib/sources.ts';
 import { initialControls } from './TransportPane.tsx';
 
 type Side = 'before' | 'after';
@@ -18,6 +25,8 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
   const [playing, setPlaying] = useState(false);
   const [side, setSide] = useState<Side>('after');
   const [sourceNote, setSourceNote] = useState<string | null>(null);
+  const [srcKey, setSrcKey] = useState(() => demoSourceKey(def));
+  useEffect(() => setSrcKey(demoSourceKey(def)), [def]);
   const [error, setError] = useState<string | null>(null);
   const [meter, setMeter] = useState<Meter | null>(null);
   const handle = useRef<SimEngineHandle | null>(null);
@@ -72,6 +81,17 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
     void h.engine.load(image);
   }, [playing, image]);
 
+  /** Play `key` into the demo; if that sound can't be played, a steady tone instead (and say so). */
+  const applySource = async (e: SimEngineHandle['engine'], key: string) => {
+    try {
+      await e.setSource(sourceFor(key));
+      setSourceNote(null);
+    } catch {
+      await e.setSource(FALLBACK_SOURCE);
+      setSourceNote("That sound couldn't be played here, so you hear a steady tone instead.");
+    }
+  };
+
   const play = async (startSide: Side = side) => {
     if (!image) return;
     try {
@@ -84,16 +104,7 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
       e.setControls(initialControls());
       await e.load(image);
       loadedDigest.current = image.digest;
-      const { primary, fallback } = demoSources(def);
-      try {
-        await e.setSource(primary);
-        setSourceNote(null);
-      } catch {
-        await e.setSource(fallback);
-        setSourceNote(
-          "The guitar recording isn't built in yet, so you hear a steady tone instead. Some effects are easier to hear on guitar.",
-        );
-      }
+      await applySource(e, srcKey);
       e.setMonitor(startSide === 'before' ? 'dry' : 'wet');
       setSide(startSide);
       await e.start();
@@ -104,6 +115,11 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
         `Couldn't play the demo on this computer. (${err instanceof Error ? err.message : String(err)})`,
       );
     }
+  };
+
+  const pickSource = (k: string) => {
+    setSrcKey(k);
+    if (playing && handle.current) void applySource(handle.current.engine, k);
   };
 
   const pick = (s: Side) => {
@@ -163,6 +179,16 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
           ))}
         </div>
       </div>
+      <label className="hear-it-settings">
+        <span>Sound</span>
+        <select value={srcKey} onChange={(e) => pickSource(e.target.value)} data-testid="hear-it-source">
+          {SOURCE_OPTIONS.filter((o) => o.key !== 'test:silence').map((o) => (
+            <option key={o.key} value={o.key} title={o.hint}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="hear-it-settings">
         <input
           type="checkbox"

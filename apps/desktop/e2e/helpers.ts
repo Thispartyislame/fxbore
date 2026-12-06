@@ -69,3 +69,32 @@ export async function downloadText(d: { createReadStream(): Promise<NodeJS.Reada
   for await (const c of await d.createReadStream()) chunks.push(c as Buffer);
   return Buffer.concat(chunks).toString();
 }
+
+/**
+ * Every value a dB attribute takes over `ms` milliseconds (recorded in the page by a MutationObserver, so
+ * no meter report is missed). For a looping clip, `ms` longer than the loop catches its loudest moment.
+ */
+export async function peaksOver(loc: Locator, ms: number, name = 'data-peak-db'): Promise<number[]> {
+  const raw = await loc.evaluate(
+    (el, [wait, attr]) =>
+      new Promise<(string | null)[]>((resolve) => {
+        const seen: (string | null)[] = [el.getAttribute(attr)];
+        const mo = new MutationObserver(() => seen.push(el.getAttribute(attr)));
+        mo.observe(el, { attributes: true, attributeFilter: [attr] });
+        setTimeout(() => {
+          mo.disconnect();
+          resolve(seen);
+        }, wait);
+      }),
+    [ms, name] as [number, string],
+  );
+  return raw.map((v) => (v === '-inf' || v === null ? -Infinity : Number(v)));
+}
+
+/** Loudest level over a whole loop of the 4-second built-in clips (guitar-riff). */
+export const loopMaxDb = async (loc: Locator) => Math.max(...(await peaksOver(loc, 4300)));
+
+/** Pick what goes into the Simulator ("What goes in"), e.g. 'test:sine' or 'clip:guitar-riff'. */
+export async function pickSource(page: Page, key: string) {
+  await page.getByTestId('source').selectOption(key);
+}

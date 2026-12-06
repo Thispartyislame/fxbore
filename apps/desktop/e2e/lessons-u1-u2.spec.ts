@@ -4,7 +4,7 @@
  * Where a step says "listen", the simulator's real output level is checked too.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { openApp, peakDb, port, sample, wire } from './helpers.ts';
+import { loopMaxDb, openApp, pickSource, port, sample, wire } from './helpers.ts';
 
 async function startLesson(page: Page, id: string, title: string) {
   await openApp(page);
@@ -77,10 +77,13 @@ async function finish(page: Page, id: string, lastStep: number) {
   await expect(page.getByTestId('lesson-problems')).toHaveCount(0);
 }
 
-/** Settled peak level after a change. */
+/**
+ * Loudest output over a whole loop of the Simulator's default sound (the built-in 4 s guitar riff, peak
+ * -6.02 dBFS), after letting a change settle.
+ */
 async function settledPeak(page: Page): Promise<number> {
   await page.waitForTimeout(400);
-  return peakDb(page);
+  return loopMaxDb(page.getByTestId('out-meter'));
 }
 
 test('u1-l2 Louder and quieter', async ({ page }) => {
@@ -196,6 +199,8 @@ test('u2-l1 Wobble the volume', async ({ page }) => {
   await next(page).click();
 
   await stepIs(page, 'deeper');
+  // Measurement aid (not a lesson step): a steady tone, so the wobble isn't mixed up with the riff's notes.
+  await pickSource(page, 'test:sine');
   await dragSlider(page, 'Depth', 1.2);
   expect(await shown(page, 'Depth', '%')).toBe(100);
   await expect(next(page)).toBeEnabled();

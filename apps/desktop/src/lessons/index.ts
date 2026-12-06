@@ -3,6 +3,7 @@ import type { LessonScript } from '@fxstudio/contracts';
 import { blocks, currentAudioEngine, loadProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { usePlayer } from '../store/player.ts';
+import { isClip } from '../lib/sources.ts';
 import { emptyGraph } from '../store/patchStore.ts';
 import { lessonById, lessonMarkdown, lessonPatchText } from './content.ts';
 import { createLessonStore, type LessonState } from './lessonStore.ts';
@@ -14,11 +15,11 @@ export const lessonStore = createLessonStore({
   patchText: lessonPatchText,
   parsePatch: (text) => loadProject(text).project.patch,
   storage: typeof localStorage === 'undefined' ? undefined : localStorage,
-  // Built-in clips are not in the audio engine yet (A4); until they are, the current source keeps playing.
-  play: (source) =>
-    void currentAudioEngine()
-      ?.setSource({ kind: 'clip', id: source })
-      .catch(() => undefined),
+  // A lesson `play` step picks a built-in clip (A4) as the Simulator's sound; if the patch is playing, the
+  // Simulator switches to it straight away (TransportPane follows the shared source).
+  play: (source) => {
+    if (isClip(source)) usePlayer.getState().setSourceKey(`clip:${source}`);
+  },
   isPlaying: () => usePlayer.getState().owner === 'patch' && !!currentAudioEngine()?.running,
 });
 
