@@ -1,4 +1,5 @@
 export * from './signals.ts';
+export * from './clips.ts';
 export * from './meter.ts';
 export * from './passthrough.ts';
 export * from './protocol.ts';
