@@ -38,7 +38,7 @@
 | ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                              | Q1 clock costs; hardware captures for emulator parity |
 | A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks        | —                                                     |
-| A3 Editor UI        | `0467f6c`   | Idle. Next: canvas zoom buttons overlap a block\'s settings (screenshot-m1); rebuild AudioContext on sample-rate change; LED outputs test                             | —                                                     |
+| A3 Editor UI        | `0467f6c`   | Idle. Next: canvas zoom buttons overlap a block's settings (screenshot-m1); rebuild AudioContext on sample-rate change; LED outputs test                             | —                                                     |
 | A4 Hardware & Audio | `a5db6d8`   | Next: side-effect-free `registerHostProcessor` export; built-in guitar/test clips (`setSource clip`); Windows + macOS CI runners. Official-tools shim waits for Steve | Q2, Q3 (hardware)                                     |
 
 ## Questions for Steve (batched)
