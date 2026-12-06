@@ -161,7 +161,7 @@ const SFR_TAPTEMPO = 45;
 const ACC = 16;
 const FLAGS = 17;
 
-class FxCoreEmulator implements Emulator {
+export class FxCoreEmulator implements Emulator {
   readonly sampleRate: number;
   private ops = new Uint8Array(0);
   private rf = new Uint8Array(0);
@@ -314,7 +314,19 @@ class FxCoreEmulator implements Emulator {
     outR: Float32Array,
     frames: number,
   ): void {
-    for (let f = 0; f < frames; f++) {
+    this.processRange(inL, inR, outL, outR, 0, frames);
+  }
+
+  /** Frames start .. end - 1 of the same arrays (no views, so no allocation per call). */
+  processRange(
+    inL: Float32Array,
+    inR: Float32Array,
+    outL: Float32Array,
+    outR: Float32Array,
+    start: number,
+    end: number,
+  ): void {
+    for (let f = start; f < end; f++) {
       this.inputs[0] = toS31(inL[f] ?? 0);
       this.inputs[1] = toS31(inR[f] ?? 0);
       this.beginSample();

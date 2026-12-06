@@ -12,7 +12,7 @@ allocator. Pure TypeScript with no DOM or Node APIs in `src/`.
 | Encoder, `toolchain.assemble`                            | words, listing, presets, four image sections, digest                                                                                               |
 | `.hex` container (`src/hex/image.ts`), `toHex`/`fromHex` | byte-identical to FXCoreCmdAsm 2026.1: **20/20 golden files, 30/30 probe outputs, 39/39 rejected probes rejected; differential fuzz 0 mismatches** |
 | Disassembler, `toolchain.disassemble`                    | round-trips random words of all 72 instructions                                                                                                    |
-| `compile`, emulator                                      | stubs (clock cost per instruction is still unknown)                                                                                                |
+| `compile`, emulator, `runProgram`                        | `compile` checked by the official assembler (88/88 byte-identical); emulator runs every instruction but PITCH, see `src/emulator.ts`               |
 
 Tests that need local reference material read `FXCORE_REFERENCE_DIR` (default `/home/user/docs/reference`)
 and skip with a message when it is missing. `test/golden.test.ts` compares the official examples;
@@ -22,6 +22,19 @@ rejected by the official assembler, and ours must reject it too. `test/fuzz.test
 programs (fixed seed, `test/fuzz/generate.ts`), assembles them with the official tool when `dotnet` and the tool
 are installed (cached in `$FXCORE_REFERENCE_DIR/fuzz-cache`) and requires the same accept/reject decision and a
 byte-identical `.hex` for every one. `FXCORE_FUZZ_SEEDS=1,2,3` explores other seeds.
+
+## Rendering audio in tests: `runProgram`
+
+`runProgram(image, [left, right?], controls?, frames?)` returns `[OUT0, OUT1]` as `Float32Array`s. Each call
+loads the program fresh (pure); `controls` is one `ControlState` or a sorted list of `{ at, controls }`
+changes; a missing channel is silence. It allocates only its outputs. Example in `test/run-program.test.ts`
+(a one-pole low-pass checked against its transfer function).
+
+## Emulator throughput (Node 22, this dev container, `test/emulator-perf.test.ts`)
+
+Realistic pedal from the real blocks (drive, tone, chorus, delay, mixer; 54 instructions): about 27x real
+time at 48 kHz. A 1012-instruction program: about 2.2x (about 107 M instructions/s). Output is locked by
+SHA-256 hashes of 40 rendered test graphs (`test/emulator-regression.test.ts`).
 
 ## Rules confirmed by golden files or probes
 
@@ -60,11 +73,13 @@ byte-identical `.hex` for every one. `FXCORE_FUZZ_SEEDS=1,2,3` explores other se
 
 ## Still UNVERIFIED
 
-| Fact                                                                   | Where            | Settled by                 |
-| ---------------------------------------------------------------------- | ---------------- | -------------------------- |
-| INSCLK cost per instruction, and the budget at rates other than 48 kHz | `chip/limits.ts` | Steve / Experimental Noize |
-| Bitwise ops on values beyond 32 bits (we do not wrap)                  | `asm/expr.ts`    | a probe                    |
-| Presets through symbols defined from expressions (`.equ k 4/2`)        | `asm/encoder.ts` | a probe                    |
+| Fact                                                                   | Where                            | Settled by                 |
+| ---------------------------------------------------------------------- | -------------------------------- | -------------------------- |
+| INSCLK cost per instruction, and the budget at rates other than 48 kHz | `chip/limits.ts`                 | Steve / Experimental Noize |
+| Emulator choices the IS leaves open (rounding, saturation, ACC64 life) | `emulator.ts`, `emu/log2exp2.ts` | hardware captures / Steve  |
+| PITCH behaviour (application note "Pitch Shifting in FXCore" missing)  | `emulator.ts` (refused)          | the application note       |
+| Bitwise ops on values beyond 32 bits (we do not wrap)                  | `asm/expr.ts`                    | a probe                    |
+| Presets through symbols defined from expressions (`.equ k 4/2`)        | `asm/encoder.ts`                 | a probe                    |
 
 ## IS v1.2 errata noticed
 
