@@ -92,3 +92,14 @@ the brief's `0.HEX`/`OUTPUT.HEX`. Files are read only at boot, so a backend can 
 so `createAudioEngine` takes an `EmulatorFactory { id, create(sampleRate) }` resolved by id. Rust file commands
 write only inside detected removable volumes. That check is lexical (it rejects `..`); resolving symlinks before
 the check is a follow-up. CI now also runs `cargo test` for the `fsops` crate.
+
+## ADR-011 — Bindable params are control ports; optional ports (Accepted, contracts 0.5.0)
+
+The M0 UI showed a wire from a Pot into Gain's "Amount" input while the inspector still offered a 0 dB slider:
+A3 treated the port and the param as separate, A2 modelled the same thing as `ParamBinding { kind: 'wire' }`.
+Rule: every `bindable` number param is drawn as a control input port with the **same id** as the param.
+Wiring into it sets `params[id] = { kind: 'wire', from, …shape }` (the graph stores no separate edge), and
+unwiring restores the last constant. The inspector then shows "Controlled by <source block title>", derived
+from the binding, so no stored label is needed (A3's label proposal is declined). `PortDef.optional` marks
+inputs that may stay unwired, so the UI doesn't flag them. Brief §4.2 sugar bindings (pot/switch/tap/lfo)
+draw the same way with a ghost source chip.

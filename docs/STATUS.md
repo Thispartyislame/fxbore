@@ -1,9 +1,19 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.4.0 · **Updated:** 2026-12-06
+**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.5.0 · **Updated:** 2026-12-06
+
+## M0 exit check
+
+| Exit criterion (brief §8)                                  | State                                                                  |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Monorepo + CI                                              | ✅ lint, format, typecheck, 277 Vitest, `cargo test`, Playwright smoke |
+| A1 ISA table from the docs                                 | ⚠️ names + arity only; encodings need the Instruction Set doc (Q2)     |
+| Assembler parity on 3+ official examples                   | ❌ blocked: Q2 (encodings) and Q5 (golden `.hex`)                      |
+| Sandbox backend writes a known-good `.hex` to `output.hex` | ⚠️ code + tests done; not tried on a pedal (Q10, Q14–Q16)              |
 
 ## Done
 
+- **A3 merged**: editor shell (palette, React Flow canvas, inspector, bottom dock), Immer-patch undo/redo store, port-type-checked wiring with plain-language refusals, two-way code↔block highlighting, chip-usage meters with "Time per sample" first, virtual pedal transport, welcome dialog, Tauri CLI. Runs on fakes behind `apps/desktop/src/services.ts`. 21 tests + Playwright smoke. Screenshot: `apps/desktop/docs/screenshot-m0.png`. Contracts 0.5.0 (ADR-011).
 - **A1 merged**: `.fxc` lexer/parser/expression evaluator (all 20 `Complete_FXC` programs parse with zero diagnostics), ISA table of 54 mnemonics (names and arity only, `encoding: null`), datasheet facts with page citations, Intel HEX reader/writer, golden-parity harness (20 cases skipped until golden `.hex` exist), toolchain/compile/emulator stubs. 110 tests. Main total: 257 passed, 20 skipped.
 - **A4 merged**: Sandbox mass-storage backend (`writeRawHex` to `output.hex` or a slot, Intel HEX validation, bank file map), AudioWorklet audio host with passthrough emulator, test signals and meters (clip at -0.5 dBFS per DS_V1), Tauri 2 shell + `fsops` crate. 63 TS + 11 Rust tests. Contracts 0.4.0 (ADR-010). CI runs `cargo test`.
 - **A2 merged** (`2286f74`): graph model + Immer mutators, edge/graph validation with beginner messages, deterministic lowering, project save/load + v0→v1 migration, blocks io.input/io.output/util.gain/control.pot with docs gate. 82 tests. Contracts 0.3.0 (ADR-009) adopts A2's proposals.
@@ -16,14 +26,14 @@
   ADR-005 determinism, ADR-006 programmer interface.
 - Local reference material: `ftxnoize/FXCore` and `Sandbox-FXCore` cloned into `docs/reference/` (gitignored).
 
-## Agents
+## Agents (all idle; next tasks queued)
 
-| Agent               | Branch           | Doing now                                                                                                                | Blocked by                                                                                                |
-| ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| A1 DSP & Toolchain  | `agent/a1-dsp`   | M0 front end done. Encoder, allocator, emulator, disassembler not started                                                | "FXCore Instruction Set" doc (Q2), assembler guide (Q3), golden `.hex` (Q5)                               |
-| A2 Graph & Blocks   | `agent/a2-graph` | M0 done. Next: adopt contracts 0.3.0 (`wire` lifetime, `breaksCycles`, `migrate`), header presets for constants          | —                                                                                                         |
-| A3 Editor UI        | `agent/a3-ui`    | App shell, React Flow canvas, palette, inspector, code pane, against fakes                                               | —                                                                                                         |
-| A4 Hardware & Audio | `agent/a4-hw`    | M0 code done, untested on hardware. Next: zip export, worklet URL in Vite, real emulator hookup, symlink-safe path check | Q9, Q14–Q16 (firmware behaviour); `cargo check` of the Tauri app needs webkit2gtk (not in this container) |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                     | Blocked by                                                   |
+| ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A1 DSP & Toolchain  | `92a732f`   | encoder, allocator (`wire` reuse), emulator, disassembler                                                                                                                                    | Q2 Instruction Set doc, Q3 assembler guide, Q5 golden `.hex` |
+| A2 Graph & Blocks   | `2286f74`   | adopt 0.3.0/0.5.0 (`wire`, `breaksCycles`, `migrate`, `optional`, ADR-011 ports=params); `S.31` instead of `'auto'`; no `multri` > 1.0; header presets for constants; M2 block params + docs | —                                                            |
+| A3 Editor UI        | `414861c`   | ADR-011 wiring = param binding; swap `services.ts` to real `@fxstudio/graph` + `@fxstudio/blocks`; lesson engine + first-launch branches (M2) running `content/lessons/u1-l1`                | —                                                            |
+| A4 Hardware & Audio | `a5db6d8`   | zip bank export, worklet URL in Vite, symlink-safe path check, "remove slot files" action                                                                                                    | Q9, Q14–Q16; real emulator from A1                           |
 
 ## Questions for Steve (batched)
 

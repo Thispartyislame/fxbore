@@ -24,3 +24,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @fxstudio/desktop exec playwright install --with-deps chromium
+      - run: pnpm --filter @fxstudio/desktop e2e --trace off

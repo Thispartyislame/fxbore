@@ -33,6 +33,8 @@ export interface PortDef {
   id: string;
   label: string;
   type: PortType;
+  /** true if leaving this input unwired is fine (it then reads 0 or falls back to a param). ADR-011. */
+  optional?: boolean;
 }
 
 /** Every block ships with complete docs or CI fails (brief §4.6, gate 7). */
