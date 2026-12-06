@@ -1,0 +1,105 @@
+{
+  "id": "u1-l1-signal-path",
+  "unit": 1,
+  "title": "Sound goes in, sound comes out",
+  "markdown": "u1-l1-signal-path.md",
+  "startPatch": "patches/thru.fxstudio",
+  "steps": [
+    {
+      "id": "welcome",
+      "textRef": "welcome",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": ["Look at the bottom of the window.", "The Play button is the triangle in the bottom bar."]
+    },
+    {
+      "id": "meet-input",
+      "textRef": "meet-input",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:in"
+        }
+      ],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "meet-output",
+      "textRef": "meet-output",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:out"
+        }
+      ],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "cut-wire",
+      "textRef": "cut-wire",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "edge:in-out"
+        }
+      ],
+      "goal": {
+        "kind": "not",
+        "check": {
+          "kind": "hasEdge",
+          "from": {
+            "node": "in",
+            "port": "l"
+          },
+          "to": {
+            "node": "out",
+            "port": "l"
+          }
+        }
+      },
+      "hints": [
+        "Click the line between the two blocks.",
+        "Once the line is highlighted, press Delete or Backspace."
+      ],
+      "solution": {
+        "patch": "patches/empty-in-out.fxstudio"
+      }
+    },
+    {
+      "id": "reconnect",
+      "textRef": "reconnect",
+      "actions": [],
+      "goal": {
+        "kind": "hasEdge",
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      },
+      "hints": [
+        "Start on the dot on the right edge of Input.",
+        "Press and hold on Input's right-hand dot, drag to Output's left-hand dot, and let go."
+      ],
+      "solution": {
+        "patch": "patches/thru.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

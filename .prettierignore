@@ -1,3 +1,4 @@
 docs/reference/
 pnpm-lock.yaml
 **/src-tauri/target/
+.claude/
