@@ -31,7 +31,7 @@ export const utilMixer: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 4 },
+  cost: { instructions: 4, coreRegs: 1 },
   codegen,
   docs: {
     oneLiner: 'Blends your untouched sound with the effect sound, so you choose how strong the effect is.',

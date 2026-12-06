@@ -63,7 +63,7 @@ export const controlSwitch: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 8, coreRegs: 1 },
+  cost: { instructions: 8, coreRegs: 2 },
   codegen,
   migrate: migrateIndexToOneBased,
   docs: {

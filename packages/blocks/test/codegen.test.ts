@@ -219,14 +219,24 @@ describe('specific codegen', () => {
 
   it('stateful blocks break cycles, the rest do not', () => {
     const breakers = [...BLOCKS.values()].filter((d) => d.breaksCycles).map((d) => d.type);
-    expect(breakers).toEqual(['filter.onepole', 'mod.chorus', 'time.delay']);
+    expect(breakers).toEqual([
+      'dyn.envelope',
+      'filter.dcblock',
+      'filter.onepole',
+      'filter.svf',
+      'mod.chorus',
+      'mod.flanger',
+      'mod.phaser',
+      'mod.vibrato',
+      'time.delay',
+    ]);
   });
 
   it('BLOCKS is keyed by type and sorted', () => {
     const keys = [...BLOCKS.keys()];
     expect(keys).toEqual([...keys].sort());
     for (const [k, d] of BLOCKS) expect(d.type).toBe(k);
-    expect(keys).toHaveLength(13);
+    expect(keys).toHaveLength(19);
   });
 
   it('every block codegen is deterministic', () => {

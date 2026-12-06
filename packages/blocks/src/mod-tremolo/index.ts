@@ -48,7 +48,7 @@ export const modTremolo: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 7, sineLfos: 1 },
+  cost: { instructions: 9, coreRegs: 1, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',

@@ -46,7 +46,7 @@ export const dynDrive: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 9, coreRegs: 1 },
+  cost: { instructions: 10, coreRegs: 2 },
   codegen,
   docs: {
     oneLiner: 'Adds warm, crunchy distortion by squashing the loudest parts of the sound.',

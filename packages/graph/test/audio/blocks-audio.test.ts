@@ -69,6 +69,13 @@ describe('every block in the library has an audio test here', () => {
         'time.delay',
         'util.gain',
         'util.mixer',
+        // new-blocks-audio.test.ts
+        'dyn.envelope',
+        'filter.dcblock',
+        'filter.svf',
+        'mod.flanger',
+        'mod.phaser',
+        'mod.vibrato',
       ].sort(),
     );
   });
