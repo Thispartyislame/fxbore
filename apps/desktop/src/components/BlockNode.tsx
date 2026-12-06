@@ -44,6 +44,7 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
     <div
       className={`block cat-${def.category}${selected ? ' is-selected' : ''}`}
       data-testid={`node-${node.id}`}
+      data-tour={`node:${node.id}`}
       data-block-type={def.type}
     >
       <div className="block-head">

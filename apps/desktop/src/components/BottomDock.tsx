@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
+import { useUi } from '../store/ui.ts';
 import { CodePane } from './CodePane.tsx';
 import { ResourcesPane } from './ResourcesPane.tsx';
 import { TransportPane } from './TransportPane.tsx';
@@ -8,10 +9,10 @@ const TABS = [
   { id: 'resources', label: 'Chip usage', Panel: ResourcesPane },
   { id: 'sim', label: 'Simulator', Panel: TransportPane },
 ] as const;
-type TabId = (typeof TABS)[number]['id'];
 
 export function BottomDock() {
-  const [tab, setTab] = useState<TabId>('sim');
+  const tab = useUi((s) => s.dockTab);
+  const setTab = useUi((s) => s.setDockTab);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const onKeyDown = (e: KeyboardEvent) => {

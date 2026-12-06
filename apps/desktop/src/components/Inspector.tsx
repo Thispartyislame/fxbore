@@ -4,6 +4,7 @@ import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from '../lib/format.ts';
 import { RESOURCE_INFO } from '../lib/resources.ts';
+import { LessonCard } from './LessonCard.tsx';
 
 const SLIDER_STEPS = 1000;
 
@@ -203,9 +204,12 @@ export function Inspector() {
   }
 
   return (
-    <aside className="inspector" aria-label="Inspector" data-tour="inspector">
-      <h2 className="panel-title">Settings</h2>
-      {body}
+    <aside className="inspector" aria-label="Inspector">
+      <LessonCard />
+      <section data-tour="inspector" aria-label="Settings">
+        <h2 className="panel-title">Settings</h2>
+        {body}
+      </section>
     </aside>
   );
 }

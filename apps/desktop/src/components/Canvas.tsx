@@ -4,6 +4,7 @@ import {
   BackgroundVariant,
   Controls,
   MiniMap,
+  ViewportPortal,
   ReactFlow,
   applyNodeChanges,
   useReactFlow,
@@ -22,6 +23,25 @@ import { patchStore, usePatch } from '../store/index.ts';
 import { useNotice } from '../store/notice.ts';
 import { portFromHandle, toFlowEdges, toFlowNodes, type BlockFlowNode } from '../lib/flow.ts';
 import { BlockNode } from './BlockNode.tsx';
+import { useLesson } from '../lessons/index.ts';
+
+function GhostBlock() {
+  const ghost = useLesson((s) => s.ghost);
+  const count = usePatch((s) => (ghost ? s.graph.nodes.filter((n) => n.type === ghost.type).length : 0));
+  if (!ghost || count > ghost.baseCount) return null;
+  const title = blocks.get(ghost.type)?.title ?? ghost.type;
+  return (
+    <ViewportPortal>
+      <div
+        className="ghost-block"
+        data-testid="ghost-block"
+        style={{ transform: `translate(${ghost.position.x}px, ${ghost.position.y}px)` }}
+      >
+        Drop <strong>{title}</strong> here
+      </div>
+    </ViewportPortal>
+  );
+}
 
 export const GRID = 16;
 export const BLOCK_MIME = 'application/x-fxstudio-block';
@@ -40,7 +60,14 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
   const graph = usePatch((s) => s.graph);
   const selection = usePatch((s) => s.selection);
   const showNotice = useNotice((s) => s.show);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const loadSeq = usePatch((s) => s.loadSeq);
+  // Zoom to fit whenever a whole patch is opened (file, lesson, reset).
+  useEffect(() => {
+    if (loadSeq === 0) return;
+    const t = setTimeout(() => void fitView({ maxZoom: 1.2, padding: 0.3 }), 50);
+    return () => clearTimeout(t);
+  }, [loadSeq, fitView]);
 
   // Nodes live in local state so drags are smooth; the store is updated once per drag (one undo step).
   const [nodes, setNodes] = useState<BlockFlowNode[]>([]);
@@ -174,6 +201,7 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
           zoomable
           nodeClassName={(n) => `mm-node cat-${(n as BlockFlowNode).data.def?.category}`}
         />
+        <GhostBlock />
       </ReactFlow>
       {graph.nodes.length === 0 && (
         <div className="canvas-empty" aria-hidden="true">

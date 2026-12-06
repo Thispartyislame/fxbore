@@ -29,6 +29,26 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   await expect(page.getByTestId('welcome')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('fxstudio.learnMode'))).toBe('experienced');
 
+  // Experienced users get the quick tour, run by the lesson engine. Walk it to the end.
+  const card = page.getByTestId('lesson-card');
+  await expect(card).toContainText('Quick tour');
+  await expect(page.getByTestId('tour-ring')).toHaveAttribute('data-target', 'palette');
+  for (const target of [
+    'canvas',
+    'inspector',
+    'tab-code',
+    'tab-resources',
+    'transport.play',
+    'lessons-menu',
+  ]) {
+    await page.getByTestId('lesson-next').click();
+    await expect(page.getByTestId('tour-ring')).toHaveAttribute('data-target', target);
+  }
+  await page.getByTestId('lesson-next').click();
+  await expect(page.getByTestId('lesson-finished')).toBeVisible();
+  await page.getByTestId('lesson-close').click();
+  await expect(card).toBeHidden();
+
   await dropBlock(page, 'io.input', 120, 120);
   await dropBlock(page, 'util.gain', 420, 120);
   await dropBlock(page, 'io.output', 720, 120);

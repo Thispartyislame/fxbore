@@ -38,8 +38,11 @@ export interface PatchState {
   selection: Selection;
   past: HistoryEntry[];
   future: HistoryEntry[];
+  /** Bumped by `load()`, so the canvas knows to zoom to fit a newly opened patch. */
+  loadSeq: number;
 
-  addNode(type: BlockType, position: { x: number; y: number }): NodeId;
+  /** `id` defaults to a readable generated id; lessons pass one so goals can name the node. */
+  addNode(type: BlockType, position: { x: number; y: number }, id?: NodeId): NodeId;
   removeElements(nodeIds: NodeId[], edgeIds?: EdgeId[]): void;
   moveNodes(positions: Record<NodeId, { x: number; y: number }>): void;
   /** Returns the refusal reason, or null when the wire was added. */
@@ -124,11 +127,12 @@ export function createPatchStore(
       selection: { nodes: [], edges: [] },
       past: [],
       future: [],
+      loadSeq: 0,
 
-      addNode(type, position) {
+      addNode(type, position, wantId) {
         const def = deps.defs.get(type);
         if (!def) throw new Error(`Unknown block type ${type}`);
-        const id = nextNodeId(get().graph, type);
+        const id = wantId ?? nextNodeId(get().graph, type);
         const node: GraphNode = {
           id,
           type,
@@ -224,7 +228,7 @@ export function createPatchStore(
       },
 
       load(graph) {
-        set({ graph, past: [], future: [], selection: { nodes: [], edges: [] } });
+        set({ graph, past: [], future: [], selection: { nodes: [], edges: [] }, loadSeq: get().loadSeq + 1 });
       },
     };
   });
