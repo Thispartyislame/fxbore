@@ -143,7 +143,7 @@ export function multiCases(): Case[] {
         'gain with pot',
         [
           ['in', 'io.input'],
-          ['pot', 'control.pot', { index: c(0) }],
+          ['pot', 'control.pot', { index: c(1) }],
           ['gain', 'util.gain'],
           ['out', 'io.output'],
         ],
@@ -344,7 +344,7 @@ export function multiCases(): Case[] {
         'switch and tap',
         [
           ['in', 'io.input'],
-          ['sw', 'control.switch', { mode: c('toggle'), index: c(2) }],
+          ['sw', 'control.switch', { mode: c('toggle'), index: c(3) }],
           ['tap', 'control.tap'],
           ['dly', 'time.delay'],
           ['mix', 'util.mixer'],

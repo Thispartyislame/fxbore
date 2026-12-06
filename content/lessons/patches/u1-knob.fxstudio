@@ -74,7 +74,7 @@
         "params": {
           "index": {
             "kind": "const",
-            "value": 0
+            "value": 1
           },
           "invert": {
             "kind": "const",
@@ -102,7 +102,7 @@
           "y": 240
         },
         "type": "control.pot",
-        "typeVersion": 1
+        "typeVersion": 2
       }
     ]
   },

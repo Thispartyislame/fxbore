@@ -11,7 +11,7 @@ import type { GoalCheck, LessonScript, PatchGraph, ProjectFile } from '@fxstudio
 import { BLOCKS } from '@fxstudio/blocks';
 import { loadProjectWithInfo, lower, saveProject, validateGraph } from '@fxstudio/graph';
 import { compile, createEmulator, toolchain } from '@fxstudio/fxcore-core';
-import { renderClip } from '@fxstudio/audio';
+import { CLIPS, renderClip } from '@fxstudio/audio';
 import { CONTENT_PATCHES } from '../src/patches.ts';
 
 const DIR = fileURLToPath(new URL('../lessons/', import.meta.url));
@@ -204,6 +204,12 @@ describe('every lesson is consistent with the real blocks and UI', () => {
         expect(secs.has(st.textRef), `${where}: markdown section`).toBe(true);
         expect(st.hints.length, where).toBe(2);
         for (const a of st.actions) {
+          if (a.kind === 'play')
+            expect(
+              CLIPS.map((c) => c.id),
+              `${where}: clip`,
+            ).toContain(a.source);
+          if (a.kind === 'ghostBlock') expect(BLOCKS.has(a.type), `${where}: ghost block`).toBe(true);
           if (a.kind !== 'highlight') continue;
           if (a.target.startsWith('node:'))
             expect(

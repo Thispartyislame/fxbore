@@ -19,7 +19,7 @@ half as big. So -12 dB is half of half: a quarter of the size.
 
 ## back-to-zero
 
-Now slide **Amount** back to about **0 dB** (anywhere from -1 to +1 is fine). The guitar is back to
+Now slide **Amount** back to about **0 dB** (anywhere from -3 to +3 is fine). The guitar is back to
 its normal loudness.
 
 ## done

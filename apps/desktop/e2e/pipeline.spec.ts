@@ -59,7 +59,7 @@ test('Input -> Gain -> Output shows real code, real meters and "unknown" time', 
   // Selecting Gain highlights the code it generated (and only that).
   await page.getByTestId('node-gain-1').click();
   const hl = code.locator('.code-line.is-hl');
-  await expect(hl.filter({ hasText: 'util.gain (gain-1)' })).toHaveCount(1);
+  await expect(hl.filter({ hasText: '---- Gain (gain-1) ----' })).toHaveCount(1);
   await expect(hl.filter({ hasText: /cpy_cs/ })).toHaveCount(0);
 
   // Time per sample: unknown (no published clock costs), with the reason on hover.

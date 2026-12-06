@@ -12,6 +12,10 @@
         {
           "kind": "highlight",
           "target": "transport.play"
+        },
+        {
+          "kind": "play",
+          "source": "guitar-chords"
         }
       ],
       "goal": {
