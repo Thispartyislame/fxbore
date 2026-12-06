@@ -1,4 +1,12 @@
-import type { BlockDef, Diagnostic, GraphNode, PatchGraph, PortDef, PortRef } from '@fxstudio/contracts';
+import type {
+  BlockDef,
+  Diagnostic,
+  GraphNode,
+  ParamDef,
+  PatchGraph,
+  PortDef,
+  PortRef,
+} from '@fxstudio/contracts';
 import { paramPort, portsOf } from './ports.ts';
 import { blockTitle, cmp, dependencyPairs, isDelayElement, PORT_TYPE_WORDS, type BlockDefs } from './defs.ts';
 
@@ -228,6 +236,15 @@ export function delayFreeCycleNodes(g: PatchGraph, defs: BlockDefs): string[] {
   return [...alive].sort(cmp);
 }
 
+/**
+ * Index params (pot number, switch number): a whole-number `step` and no unit. A fraction here would name a
+ * control that doesn't exist (e.g. POT3.27), so validation rejects it and lowering refuses the graph. Params
+ * with a unit (ms, %) use `step` only as slider granularity; fractions are fine there.
+ */
+export function isWholeNumberParam(p: ParamDef): boolean {
+  return p.kind === 'number' && p.unit === 'none' && p.step !== undefined && Number.isInteger(p.step);
+}
+
 function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: BlockDefs): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const key of Object.keys(node.params).sort(cmp)) {
@@ -270,6 +287,16 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
         out.push(
           err('PARAM_BAD_VALUE', `The ${p.label} setting isn't a real number.`, `Value ${b.value}.`, where),
         );
+      } else if (typeof b.value === 'number' && isWholeNumberParam(p) && !Number.isInteger(b.value)) {
+        const lo = p.min ?? 0;
+        out.push(
+          err(
+            'PARAM_NOT_WHOLE_NUMBER',
+            `${p.label} has to be a whole number (like ${lo}, ${lo + 1} or ${lo + 2}), but it is set to ${b.value}. Pick one of the numbered choices.`,
+            `Param ${def.type}.${p.id} is an index (step ${p.step}, unit 'none'); got non-integer ${b.value}. Lowering refuses the graph.`,
+            where,
+          ),
+        );
       } else if (
         typeof b.value === 'number' &&
         ((p.min !== undefined && b.value < p.min) || (p.max !== undefined && b.value > p.max))
@@ -287,6 +314,21 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
             'PARAM_BAD_VALUE',
             `${p.label} is set to an option that doesn't exist.`,
             `Param ${def.type}.${p.id} = ${JSON.stringify(b.value)}; options: ${(p.options ?? []).map((o) => o.value).join(', ')}.`,
+            where,
+          ),
+        );
+      }
+    }
+    if (b.kind === 'pot' || b.kind === 'switch') {
+      const count = b.kind === 'pot' ? 6 : 5; // DS_V1 p.1: 6 pots, 5 user switches
+      const idx: number = b.index;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
+        const what = b.kind === 'pot' ? 'knob' : 'footswitch';
+        out.push(
+          err(
+            'PARAM_NOT_WHOLE_NUMBER',
+            `${p.label} follows ${what} number ${idx}, but the pedal only has ${what}s 0 to ${count - 1}. Pick one of those.`,
+            `'${b.kind}' binding on ${def.type}.${p.id} has index ${idx}; expected an integer 0..${count - 1}. Lowering refuses the graph.`,
             where,
           ),
         );

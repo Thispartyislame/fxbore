@@ -113,13 +113,8 @@ export function dbToRatio(db: number): number {
   return Math.pow(10, db / 20);
 }
 
-/** Optional preset hook offered by @fxstudio/graph's CodegenContext (proposed contract addition). */
+/** The header-preset hook of `CodegenContext` (contracts 0.6.0, ADR-013). */
 export type PresetFn = CodegenContext['preset'];
-
-export function presetOf(ctx: CodegenContext): PresetFn | undefined {
-  const fn = (ctx as CodegenContext & { preset?: PresetFn }).preset;
-  return typeof fn === 'function' ? fn : undefined;
-}
 
 /** LFO frequency coefficient as an S.31 fraction: LFOn_F = (2^31 - 1) * 2*pi*F / Fs (DS_V1 p.13). */
 export function lfoCoefficient(hz: number, sampleRate: number): number {

@@ -292,3 +292,75 @@ describe('lower', () => {
     expect(topoOrder(['c', 'b', 'a'], [['c', 'a']], () => false)).toEqual(['b', 'c', 'a']);
   });
 });
+
+describe('index params must be whole numbers', () => {
+  const potGraph = (index: number) => {
+    let g = createGraph('idx');
+    g = addNode(g, node('pot', 'control.pot', { index: { kind: 'const', value: index } }));
+    g = addNode(g, node('out', 'io.output'));
+    return g;
+  };
+
+  it('a pot number of 3.27 is rejected in plain words and lowering emits no code', () => {
+    const { ir, diagnostics } = lower(potGraph(3.27), DEFS);
+    const d = diagnostics.find((x) => x.code === 'PARAM_NOT_WHOLE_NUMBER')!;
+    expect(d.severity).toBe('error');
+    expect(d.message).toBe(
+      'Knob number has to be a whole number (like 0, 1 or 2), but it is set to 3.27. Pick one of the numbered choices.',
+    );
+    expect(d.nodeId).toBe('pot');
+    expect(d.paramId).toBe('index');
+    expect(ir.instances).toEqual([]);
+    expect(ir.presets).toEqual([]);
+  });
+
+  it('whole pot numbers still lower', () => {
+    const { ir, diagnostics } = lower(potGraph(3), DEFS);
+    expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(JSON.stringify(ir)).toContain('POT3_SMTH');
+  });
+
+  it('a switch number of 1.5 and a pot binding to knob 2.5, 6 or -1 are rejected', () => {
+    let g = m1Patch();
+    g = addNode(g, node('sw', 'control.switch', { index: { kind: 'const', value: 1.5 } }));
+    expect(lower(g, DEFS).diagnostics.map((d) => d.code)).toContain('PARAM_NOT_WHOLE_NUMBER');
+    for (const index of [2.5, 6, -1]) {
+      const b = { kind: 'pot', index, min: -40, max: 0, curve: 'log', smoothingMs: 0, invert: false };
+      const r = lower(setParam(m1Patch(), 'gain', 'amount', b as never), DEFS);
+      expect(r.diagnostics.find((d) => d.code === 'PARAM_NOT_WHOLE_NUMBER')?.message).toContain(
+        `knob number ${index}`,
+      );
+      expect(r.ir.instances).toEqual([]);
+    }
+  });
+
+  it('a value that is not a number (NaN) is refused too', () => {
+    const g = setParam(m1Patch(), 'gain', 'amount', { kind: 'const', value: NaN });
+    const { ir, diagnostics } = lower(g, DEFS);
+    expect(diagnostics.map((d) => d.code)).toContain('PARAM_BAD_VALUE');
+    expect(ir.instances).toEqual([]);
+  });
+
+  it('fractions are fine for params with a unit (delay time 12.5 ms)', () => {
+    let g = createGraph('ms');
+    g = addNode(g, node('d', 'time.delay', { time: { kind: 'const', value: 12.5 } }));
+    g = addNode(g, node('out', 'io.output'));
+    const r = lower(g, DEFS);
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(r.ir.instances.length).toBeGreaterThan(0);
+  });
+});
+
+describe('IRInstance.title (ADR-014)', () => {
+  it('is the node label, else the block title; hidden controls name their owner and param', () => {
+    let g = m1Patch();
+    g = { ...g, nodes: g.nodes.map((n) => (n.id === 'out' ? { ...n, label: 'Main out' } : n)) };
+    const { ir } = lower(g, DEFS);
+    expect(Object.fromEntries(ir.instances.map((i) => [i.nodeId, i.title]))).toEqual({
+      'gain#amount': 'Gain: Amount (Pot)',
+      in: 'Input',
+      gain: 'Gain',
+      out: 'Main out',
+    });
+  });
+});

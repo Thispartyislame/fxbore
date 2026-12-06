@@ -29,6 +29,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           "sym": "gain#amount::out.out",
         },
       ],
+      "title": "Gain: Amount (Pot)",
     },
     {
       "blockType": "io.input",
@@ -72,6 +73,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           "sym": "in::out.r",
         },
       ],
+      "title": "Input",
     },
     {
       "blockType": "util.gain",
@@ -162,6 +164,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           "sym": "gain::param.amount",
         },
       ],
+      "title": "Gain",
     },
     {
       "blockType": "io.output",
@@ -194,6 +197,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
       ],
       "nodeId": "out",
       "resources": [],
+      "title": "Output",
     },
   ],
   "irVersion": 1,
@@ -248,6 +252,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "in::out.r",
         },
       ],
+      "title": "Input",
     },
     {
       "blockType": "dyn.drive",
@@ -379,6 +384,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "drive::x",
         },
       ],
+      "title": "Drive",
     },
     {
       "blockType": "control.lfo",
@@ -444,6 +450,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "lfo::lfo",
         },
       ],
+      "title": "LFO",
     },
     {
       "blockType": "control.pot",
@@ -471,6 +478,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "pot::out.out",
         },
       ],
+      "title": "Pot",
     },
     {
       "blockType": "control.switch",
@@ -580,6 +588,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "sw::state",
         },
       ],
+      "title": "Switch",
     },
     {
       "blockType": "control.tap",
@@ -651,6 +660,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "tap::out.out",
         },
       ],
+      "title": "Tap Tempo",
     },
     {
       "blockType": "filter.onepole",
@@ -809,6 +819,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "tone::k",
         },
       ],
+      "title": "Tone Filter",
     },
     {
       "blockType": "mod.tremolo",
@@ -907,6 +918,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "trem::lfo",
         },
       ],
+      "title": "Tremolo",
     },
     {
       "blockType": "mod.chorus",
@@ -1011,6 +1023,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "chorus::line",
         },
       ],
+      "title": "Chorus",
     },
     {
       "blockType": "time.delay",
@@ -1140,6 +1153,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "delay::line",
         },
       ],
+      "title": "Delay",
     },
     {
       "blockType": "util.mixer",
@@ -1200,6 +1214,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "sym": "mix::out.out",
         },
       ],
+      "title": "Dry/Wet Mixer",
     },
     {
       "blockType": "io.output",
@@ -1232,6 +1247,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       ],
       "nodeId": "out",
       "resources": [],
+      "title": "Output",
     },
   ],
   "irVersion": 1,

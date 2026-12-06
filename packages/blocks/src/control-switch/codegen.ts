@@ -3,7 +3,7 @@
 // but not their polarity (TAPDB is "0 if pressed", IS p.10; unconnected PIN inputs read 1, DS_V1 p.19). The
 // `invert` param exists so a user can flip it; the default assumes 1 = on. Needs a hardware check.
 import type { CodegenContext } from '@fxstudio/contracts';
-import { ACC, presetOf } from '../shared/fx.ts';
+import { ACC } from '../shared/fx.ts';
 
 const SFR_SWITCH = { phys: 'SWITCH' }; // SFR 9, debounced inputs, 16 LSBs (IS p.40)
 
@@ -33,10 +33,7 @@ export function codegen(ctx: CodegenContext): void {
   ctx.emit('cpy_cs', ACC, SFR_SWITCH);
   if (mode === 'toggle') {
     const state = ctx.alloc('state', { cls: 'coreReg', lifetime: 'persistent' });
-    const preset = presetOf(ctx);
-    if (!preset)
-      throw new Error('this codegen context cannot set header presets (needed for the toggle state)');
-    preset(state, 0, 'S.31');
+    ctx.preset(state, 0, 'S.31');
     ctx.emit('andi', ACC, { imm: 1 << (10 + n) });
     ctx.emit('sl', ACC, { imm: 21 - n });
     ctx.emit('sra', ACC, { imm: 31 });

@@ -23,7 +23,7 @@ export {
   wireBinding,
   type WireBinding,
 } from './ports.ts';
-export { delayFreeCycleNodes, validateEdge, validateGraph } from './validate.ts';
+export { delayFreeCycleNodes, isWholeNumberParam, validateEdge, validateGraph } from './validate.ts';
 export { dbToRatio, HIDDEN_SEP, hiddenOwner, lower, outSym, topoOrder } from './lower.ts';
 export {
   CURRENT_SCHEMA_VERSION,
