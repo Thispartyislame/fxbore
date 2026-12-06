@@ -92,9 +92,10 @@ describe('SandboxMscBackend.detect', () => {
     const b = new SandboxMscBackend({ fs: new MemoryFileSystem() });
     expect(b.capabilities).toEqual({ runFromRam: true, writeSlot: true, readBack: false, eraseSlot: false });
     expect(b.notes.join(' ')).toMatch(/starts up/);
+    expect(b.unverified.length).toBeGreaterThan(0);
     const asContract: ProgrammerBackend = b;
     expect(asContract.readBack).toBeUndefined();
-    expect(asContract.stopRam).toBeUndefined();
+    expect(asContract.stopRam).toBeTypeOf('function');
   });
 });
 
@@ -160,6 +161,9 @@ describe('SandboxMscBackend writes', () => {
     const dev = await firstDevice(b);
     const progress: number[] = [];
     await b.writeSlot(dev, 15, fakeImage(), (p) => progress.push(p));
+    // Audition is refused until the user has answered the flash (the slot file would be flashed again).
+    await expect(b.runFromRam(dev, fakeImage())).rejects.toThrow(/slot file/);
+    await b.finishFlash(dev, 15, 'went-green');
     await b.runFromRam(dev, fakeImage());
     expect(fs.writes.map((w) => w.path)).toEqual([
       '/media/u/SANDBOX-FX/F.hex',
@@ -212,11 +216,15 @@ describe('helpers and wiring', () => {
     await port.readText('/x');
     await port.writeFileAtomic('/y', 'z');
     await port.exists('/w');
+    await port.listDir('/v');
+    await port.removeFile('/v/3.hex');
     expect(calls).toEqual([
       ['list_volumes', undefined],
       ['read_text_file', { path: '/x' }],
       ['write_file_atomic', { path: '/y', contents: 'z' }],
       ['path_exists', { path: '/w' }],
+      ['list_dir', { path: '/v' }],
+      ['remove_program_file', { path: '/v/3.hex' }],
     ]);
   });
 
