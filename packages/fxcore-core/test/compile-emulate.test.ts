@@ -13,7 +13,7 @@ import { blockCases, graph, lowerGraph, multiCases } from './compile-graphs.ts';
 const MAX = 0x7fffffff;
 const c = (value: number | string | boolean): ParamBinding => ({ kind: 'const', value });
 
-function emulate(g: PatchGraph, input: (i: number) => number, n: number) {
+function render(g: PatchGraph, input: (i: number) => number, n: number) {
   const r = compile(lowerGraph(g));
   expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   const a = toolchain.assemble(r.asm.lines.map((l) => l.text).join('\n') + '\n');
@@ -24,6 +24,11 @@ function emulate(g: PatchGraph, input: (i: number) => number, n: number) {
   const outL = new Float32Array(n);
   const outR = new Float32Array(n);
   e.process(inL, new Float32Array(n), outL, outR, n);
+  return { outL, outR };
+}
+
+function emulate(g: PatchGraph, input: (i: number) => number, n: number) {
+  const { outL, outR } = render(g, input, n);
   return {
     l: [...outL].map((v) => Math.round(v * 2 ** 31)),
     r: [...outR].map((v) => Math.round(v * 2 ** 31)),
@@ -108,19 +113,27 @@ describe('compiled blocks on the emulator', () => {
     expect(o.l).toEqual(want);
   });
 
-  it('every test graph that compiles runs for a second of noise with finite output', () => {
-    let seed = 1;
-    const noise = () => {
-      seed = (seed * 1103515245 + 12345) >>> 0;
-      return (seed / 2 ** 32) * 1.6 - 0.8;
-    };
-    let ran = 0;
-    for (const cse of [...blockCases(), ...multiCases()]) {
-      if (cse.name === 'lfos-exhausted' || cse.name === 'delay-memory-overflow') continue;
-      const o = emulate(cse.graph, noise, 48000);
-      expect(o.l.every(Number.isFinite) && o.r.every(Number.isFinite), cse.name).toBe(true);
-      ran++;
-    }
-    expect(ran).toBeGreaterThan(30);
-  });
+  // A full second (48000 samples) is kept on purpose: it wraps the 32768-word delay memory, so every delay
+  // line is read after being overwritten. Explicit timeout: this renders ~40 programs and must not fail
+  // just because other test runs share the machine.
+  it(
+    'every test graph that compiles runs for a second of noise with finite output',
+    { timeout: 120_000 },
+    () => {
+      let seed = 1;
+      const noise = () => {
+        seed = (seed * 1103515245 + 12345) >>> 0;
+        return (seed / 2 ** 32) * 1.6 - 0.8;
+      };
+      let ran = 0;
+      for (const cse of [...blockCases(), ...multiCases()]) {
+        if (cse.name === 'lfos-exhausted' || cse.name === 'delay-memory-overflow') continue;
+        const o = render(cse.graph, noise, 48000);
+        const ok = (v: number) => Number.isFinite(v) && Math.abs(v) <= 1;
+        expect(o.outL.every(ok) && o.outR.every(ok), cse.name).toBe(true);
+        ran++;
+      }
+      expect(ran).toBeGreaterThan(30);
+    },
+  );
 });
