@@ -1,4 +1,4 @@
-# Contracts v0.2.0
+# Contracts v0.4.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump
@@ -36,18 +36,18 @@ consumes each type, and the rules around them. Changing a contract means: Orches
 
 ## Function surfaces (to be exported by each package)
 
-| Package                 | Export                        | Signature                                                                                           |
-| ----------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| `@fxstudio/fxcore-core` | `toolchain`                   | `Toolchain`                                                                                         |
-|                         | `compile`                     | `(ir: IR) => { asm: AsmProgram; report: ResourceReport; diagnostics: Diagnostic[] }`                |
-|                         | `createEmulator`              | `(sampleRate: number) => Emulator`                                                                  |
-|                         | `FXCORE_LIMITS`               | `ChipLimits`                                                                                        |
-| `@fxstudio/graph`       | `lower`                       | `(g: PatchGraph, defs: ReadonlyMap<BlockType, BlockDef>) => { ir: IR; diagnostics: Diagnostic[] }`  |
-|                         | `validateEdge`                | `(g, from: PortRef, to: PortRef, defs) => Diagnostic \| null`                                       |
-|                         | `loadProject` / `saveProject` | `(json: string) => ProjectFile` (runs migrations) / `(p: ProjectFile) => string` (stable key order) |
-| `@fxstudio/blocks`      | `BLOCKS`                      | `ReadonlyMap<BlockType, BlockDef>`                                                                  |
-| `@fxstudio/audio`       | `createAudioEngine`           | `(ctx: AudioContext, emulatorFactory) => AudioEngine`                                               |
-| `@fxstudio/programmers` | `BACKENDS`                    | `ProgrammerBackend[]` in priority order                                                             |
+| Package                 | Export                        | Signature                                                                                                        |
+| ----------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `@fxstudio/fxcore-core` | `toolchain`                   | `Toolchain`                                                                                                      |
+|                         | `compile`                     | `(ir: IR) => { asm: AsmProgram; report: ResourceReport; diagnostics: Diagnostic[] }`                             |
+|                         | `createEmulator`              | `(sampleRate: number) => Emulator`                                                                               |
+|                         | `FXCORE_LIMITS`               | `ChipLimits`                                                                                                     |
+| `@fxstudio/graph`       | `lower`                       | `(g: PatchGraph, defs: ReadonlyMap<BlockType, BlockDef>) => { ir: IR; diagnostics: Diagnostic[] }`               |
+|                         | `validateEdge`                | `(g, from: PortRef, to: PortRef, defs) => Diagnostic \| null`                                                    |
+|                         | `loadProject` / `saveProject` | `(json: string) => ProjectFile` (runs migrations) / `(p: ProjectFile) => string` (stable key order)              |
+| `@fxstudio/blocks`      | `BLOCKS`                      | `ReadonlyMap<BlockType, BlockDef>`                                                                               |
+| `@fxstudio/audio`       | `createAudioEngine`           | `(ctx: AudioContext, factory: EmulatorFactory, opts?) => AudioEngine`                                            |
+| `@fxstudio/programmers` | `BACKENDS`                    | `ProgrammerBackend[]` in priority order; `createBackends({ fs, hexSerializer })` builds them with platform ports |
 
 ## Rules
 

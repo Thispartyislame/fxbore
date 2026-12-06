@@ -24,6 +24,15 @@ export interface Emulator {
   step?(): { pc: number };
 }
 
+/**
+ * Emulators are constructed inside the AudioWorklet, where functions can't be passed in, so they are
+ * registered and looked up by `id` (ADR-010).
+ */
+export interface EmulatorFactory {
+  id: string;
+  create(sampleRate: number): Emulator;
+}
+
 export type TestSignal = 'sine' | 'sweep' | 'impulse' | 'noise' | 'silence';
 
 export type AudioSource =

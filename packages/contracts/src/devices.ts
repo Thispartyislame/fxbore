@@ -14,6 +14,8 @@ export interface DeviceInfo {
 export interface ProgrammerBackend {
   id: string;
   label: string;
+  /** Plain-language caveats shown next to the device picker (e.g. "changes take effect after a power cycle"). */
+  notes?: readonly string[];
   detect(): Promise<DeviceInfo[]>;
   capabilities: { runFromRam: boolean; writeSlot: boolean; readBack: boolean; eraseSlot: boolean };
   runFromRam?(device: DeviceInfo, img: ProgramImage): Promise<void>;

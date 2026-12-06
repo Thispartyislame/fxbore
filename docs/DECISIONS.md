@@ -74,3 +74,21 @@ about 3500 INSCLKs fit in a sample period at 48 kHz (more at lower rates). Runni
 the limit users will actually hit. We add `'insclks'` to `ResourceKind` and `ChipLimits.insclksPerSample(rate)`.
 The meters show both, and the beginner wording is "time per sample". Per-instruction costs come from the
 instruction-set document; until then A1 reports INSCLKs as unknown rather than estimated.
+
+## ADR-009 — Wire lifetimes, cycle-breaking blocks, block migrations (Accepted, contracts 0.3.0)
+
+Proposed by A2. (1) `ResourceRequest.lifetime` gains `'wire'`: a block output that lives from its producer to
+its last consumer within one sample. The chip has only 16 general core registers (DS_V1 p.10), so the allocator
+must reuse wire registers; marking them `persistent` would run out after a few blocks. (2) `BlockDef.breaksCycles`
+says explicitly which blocks may close a feedback loop, rather than guessing from `category === 'time'`.
+(3) `BlockDef.migrate` is the per-block param upgrade hook promised in ADR-003. All additive.
+
+## ADR-010 — Sandbox file names, backend notes, emulator factories (Accepted, contracts 0.4.0)
+
+Proposed by A4. The Sandbox firmware (MIT, `firmware/disk-hid/src/code.py` v4.6) matches `output.hex` only in
+lower case and slot files `0.hex`–`F.hex` in any case, so we always write lower-case names. This deviates from
+the brief's `0.HEX`/`OUTPUT.HEX`. Files are read only at boot, so a backend can carry user-facing `notes`
+(`ProgrammerBackend.notes`). Emulators are created inside the AudioWorklet, where functions can't be passed in,
+so `createAudioEngine` takes an `EmulatorFactory { id, create(sampleRate) }` resolved by id. Rust file commands
+write only inside detected removable volumes. That check is lexical (it rejects `..`); resolving symlinks before
+the check is a follow-up. CI now also runs `cargo test` for the `fsops` crate.

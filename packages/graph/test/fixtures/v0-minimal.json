@@ -1,0 +1,22 @@
+{
+  "patch": {
+    "id": "legacy",
+    "globals": { "programName": "Old Boost", "sampleRate": 48000 },
+    "nodes": [
+      { "id": "in", "type": "io.input", "x": 0, "y": 40 },
+      {
+        "id": "gain",
+        "type": "util.gain",
+        "x": 200,
+        "y": 40,
+        "params": { "amount": { "kind": "const", "value": 6 } }
+      },
+      { "id": "out", "type": "io.output", "x": 400, "y": 40 }
+    ],
+    "edges": [
+      { "id": "e1", "from": { "node": "in", "port": "l" }, "to": { "node": "gain", "port": "in" } },
+      { "id": "e2", "from": { "node": "gain", "port": "out" }, "to": { "node": "out", "port": "l" } },
+      { "id": "e3", "from": { "node": "in", "port": "r" }, "to": { "node": "out", "port": "r" } }
+    ]
+  }
+}
