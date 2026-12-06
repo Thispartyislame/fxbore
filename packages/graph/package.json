@@ -1,0 +1,16 @@
+{
+  "name": "@fxstudio/graph",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A2: patch graph model, validation, IR lowering, project schema.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fxstudio/contracts": "workspace:*"
+  }
+}

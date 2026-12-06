@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.vite/
+# Unlicensed / proprietary reference material: local only, never committed (brief §2, §6)
+docs/reference/*
+!docs/reference/README.md

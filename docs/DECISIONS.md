@@ -1,0 +1,61 @@
+# Architecture decisions
+
+One paragraph each. Status: Proposed / Accepted / Superseded.
+
+## ADR-001 — Stack (Accepted)
+
+Tauri 2 desktop shell (Rust) with a React 19 + TypeScript + Vite front end, pnpm workspaces, Vitest, ESLint
+(flat config, typescript-eslint) and Prettier, CI on GitHub Actions (`pnpm lint`, `format:check`, `typecheck`,
+`test`). Workspace packages export their TypeScript source directly (`"exports": "./src/index.ts"`) and are
+typechecked with `tsc --noEmit`, with no build step between packages; this keeps one source of truth and works
+for Vite, Vitest, Workers and AudioWorklets (bundled by Vite). React Flow (xyflow) for the canvas, Zustand +
+Immer patches for undo/redo. The DSP core stays pure TS with no DOM or Node APIs; if the emulator is too slow
+for real time we port its hot loop to Rust→WASM behind the same `Emulator` interface. **Deviation from the
+brief:** a seventh package, `packages/contracts`, owned by the Orchestrator, holds the cross-agent interfaces as
+code so CONTRACTS.md cannot drift from what compiles.
+
+## ADR-002 — Fixed-point conventions (Proposed; blocked on datasheet)
+
+All graph, IR and UI values are engineering units in IEEE double precision. Conversion to the chip's
+fixed-point formats happens in exactly one place: `fxcore-core`'s operand encoder, driven by a table of
+`FixedFormat` records (`name`, `signed`, `intBits`, `fracBits`, `wordBits`, `verified`). Format names follow
+the `S<int>.<frac>` notation the community uses (the delay example in the official repo divides by `2^31 − 1`,
+which suggests 32-bit S.31 registers, but that is **UNVERIFIED**). Rounding is round-half-to-even and
+saturating unless the datasheet says the assembler does otherwise; parity with FXCore Asm overrides this ADR.
+The inspector's "raw value" toggle shows the encoded bits and the format name from the same table.
+
+## ADR-003 — Project file format (Accepted)
+
+A `.fxstudio` file is UTF-8 JSON matching `ProjectFile` in `contracts/graph.ts`, with
+`format: "fxstudio"` and an integer `schemaVersion` (starting at 1). It is written with stable,
+alphabetically sorted keys and two-space indentation so diffs stay readable and saves are byte-deterministic.
+Loading runs a chain of pure migration functions `vN → vN+1` (in `packages/graph/src/migrations/`), each with
+a fixture test; files newer than the app are opened read-only with a warning. Per-block parameter changes
+are migrated by `GraphNode.typeVersion` through a `migrate` hook on the `BlockDef`. Audio clips are never
+embedded; snapshots and UI layout are.
+
+## ADR-004 — Use of third-party FXCore code (Proposed; needs Steve)
+
+`ftxnoize/FXCore` has no license, so it is a local test fixture only. `Sandbox-FXCore` is MIT, **but** its
+assembler, emulator and simulator files carry a notice that they are ports of Experimental Noize's proprietary
+`fxcoreasmlite`, with permission granted for distribution "as part of this application" (Sandbox's). Until
+Steve confirms otherwise: (a) we vendor none of those files; (b) A1 writes a clean-room assembler and emulator
+from the official datasheet and manuals; (c) the Sandbox assembler may be run locally, as a **black-box
+oracle only**, to produce provisional golden `.hex` files under `docs/reference/golden-provisional/` until
+official FXCore Asm outputs arrive. Its source is not to be read for encodings. MIT files with no porting
+notice (e.g. its FT260 wrapper and firmware) may be studied and, if reused, attributed in
+`THIRD_PARTY_NOTICES.md`; `FXCoreProgrammer.js` describes itself as "converted from C# hex_it", so it falls
+under the same caution as the assembler.
+
+## ADR-005 — Determinism (Accepted)
+
+Graph lowering sorts nodes topologically with ties broken by `NodeId` string comparison. The allocator assigns
+resources in that order with a first-fit, lowest-index policy, so the same graph always yields the same
+binary. `ProgramImage.digest` (SHA-256 over sections) is snapshot-tested for every recipe and block test.
+
+## ADR-006 — `ProgrammerBackend` takes a `DeviceInfo` (Accepted)
+
+The brief's interface has no device argument, which breaks with two pedals plugged in. Every method takes the
+`DeviceInfo` returned by `detect()`. We also add an optional `stopRam(device)`, because the Sandbox firmware
+README says deleting `output.hex` does **not** stop a RAM-run program; it uses a `RETURN_0` command over its
+FT260-compatible HID bridge instead.

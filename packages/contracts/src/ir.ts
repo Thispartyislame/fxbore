@@ -1,0 +1,64 @@
+import type { BlockType, NodeId } from './common.ts';
+import type { ResourceKind } from './chip.ts';
+
+/**
+ * IR: the hand-off from graph lowering (A2) to the codegen backend/allocator (A1).
+ * Fully serialisable (structured-clone safe) so it can cross Worker boundaries and be snapshot-tested.
+ * All ordering is deterministic (ADR-005).
+ */
+export interface IR {
+  irVersion: 1;
+  name: string;
+  sampleRate: number;
+  /** Topologically ordered; ties broken by NodeId string compare. */
+  instances: IRInstance[];
+  /** Header presets requested by lowering for constant params. */
+  presets: IRPreset[];
+}
+
+/** Symbol names are global: `${nodeId}::${local}`. The allocator maps them to physical resources. */
+export type SymbolName = string;
+
+export type ResourceClass = 'coreReg' | 'mreg' | 'delay' | 'sineLfo' | 'rampLfo';
+
+export interface ResourceRequest {
+  sym: SymbolName;
+  cls: ResourceClass;
+  /** Words, for `delay`. */
+  size?: number;
+  /**
+   * `sample`: value is dead at the end of the instance's code -> shareable.
+   * `persistent`: state that must survive between samples (filter state, delay lines).
+   */
+  lifetime: 'sample' | 'persistent';
+  /** Pin to a specific physical resource (user override from Global settings). */
+  pin?: string;
+}
+
+export type Operand =
+  | { sym: SymbolName } // allocated by A1
+  | { phys: string } // fixed hardware name, e.g. "in0", "pot0_smth", "out1"
+  | { imm: number; format?: string } // engineering value; A1 converts to the operand's fixed format
+  | { label: string };
+
+export type IRLine =
+  { op: string; args: Operand[]; comment?: string } | { comment: string } | { raw: string }; // Raw ASM block passthrough, symbols written as {{local}}
+
+export interface IRInstance {
+  nodeId: NodeId;
+  blockType: BlockType;
+  resources: ResourceRequest[];
+  code: IRLine[];
+}
+
+export interface IRPreset {
+  sym: SymbolName;
+  value: number;
+  format: string;
+}
+
+export interface ResourceReport {
+  used: Record<ResourceKind, number>;
+  available: Record<ResourceKind, number>;
+  byNode: Record<NodeId, Partial<Record<ResourceKind, number>>>;
+}

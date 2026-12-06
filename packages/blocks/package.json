@@ -1,0 +1,16 @@
+{
+  "name": "@fxstudio/blocks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A2: block library, one folder per block.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fxstudio/contracts": "workspace:*"
+  }
+}

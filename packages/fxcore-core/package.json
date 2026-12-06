@@ -1,0 +1,16 @@
+{
+  "name": "@fxstudio/fxcore-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A1: FXCore ISA, assembler, encoder, emulator, allocator. No UI deps.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fxstudio/contracts": "workspace:*"
+  }
+}

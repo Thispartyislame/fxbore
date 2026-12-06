@@ -1,0 +1,14 @@
+{
+  "name": "@fxstudio/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-agent TypeScript interfaces (Orchestrator-owned). See docs/CONTRACTS.md.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {}
+}
