@@ -12,5 +12,9 @@
   },
   "dependencies": {
     "@fxstudio/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@fxstudio/blocks": "workspace:*",
+    "@fxstudio/graph": "workspace:*"
   }
 }
