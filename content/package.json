@@ -1,0 +1,19 @@
+{
+  "name": "@fxstudio/content",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orchestrator: lesson content (content/lessons) plus the generator and checks for its patches.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fxstudio/contracts": "workspace:*",
+    "@fxstudio/blocks": "workspace:*",
+    "@fxstudio/graph": "workspace:*",
+    "@fxstudio/fxcore-core": "workspace:*"
+  }
+}

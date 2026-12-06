@@ -1,0 +1,77 @@
+{
+  "id": "u1-l4-knobs",
+  "unit": 1,
+  "title": "Put it on a knob",
+  "markdown": "u1-l4-knobs.md",
+  "startPatch": "patches/u1-knob.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "meet-pot",
+      "textRef": "meet-pot",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:pot"
+        }
+      ],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "wire-it",
+      "textRef": "wire-it",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "goal": {
+        "kind": "binding",
+        "node": "gain",
+        "param": "amount",
+        "bindingKind": "wire"
+      },
+      "hints": [
+        "Start on the dot on the right of the Pot block.",
+        "Press and hold on Pot's Out dot, drag to the diamond next to Amount on Gain, and let go."
+      ],
+      "solution": {
+        "patch": "patches/u1-knob-wired.fxstudio"
+      }
+    },
+    {
+      "id": "turn-it",
+      "textRef": "turn-it",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport"
+        }
+      ],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

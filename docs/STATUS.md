@@ -1,6 +1,6 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
+**Milestone:** M0 exit pending hardware; M1/M2 in progress · agents run in parallel (Steve) · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
 
 ## M0 exit check
 
@@ -34,12 +34,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                                              | Blocked by                                            |
-| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                              | Q1 clock costs; hardware captures for emulator parity |
-| A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks        | —                                                     |
-| A3 Editor UI        | `0467f6c`   | Idle. Next: canvas zoom buttons overlap a block's settings (screenshot-m1); rebuild AudioContext on sample-rate change; LED outputs test                             | —                                                     |
-| A4 Hardware & Audio | `a5db6d8`   | Next: side-effect-free `registerHostProcessor` export; built-in guitar/test clips (`setSource clip`); Windows + macOS CI runners. Official-tools shim waits for Steve | Q2, Q3 (hardware)                                     |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                     | Blocked by        |
+| ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| A1 DSP & Toolchain  | `8aea8df`   | **Running:** ADR-014 `unknown` + block titles in code; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH); throughput; `runProgram` test helper          | Q1 clock costs    |
+| A2 Graph & Blocks   | `abc26fb`   | **Running:** clean-ups (presetOf, titles, integer params); emulated audio test for every block; DC blocker, SVF, vibrato, flanger, phaser, envelope follower | —                 |
+| A3 Editor UI        | `0467f6c`   | **Running:** zoom overlap, sample-rate rebuild, LED test; "Hear it" demos; .fxc/.hex export; "Learn why" links                                               | —                 |
+| A4 Hardware & Audio | `a5db6d8`   | **Running:** side-effect-free worklet registration; synthesized built-in clips; Windows + macOS CI; Sandbox drive detection                                  | Q2, Q3 (hardware) |
 
 ## Questions for Steve (batched)
 

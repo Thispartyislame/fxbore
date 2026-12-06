@@ -1,0 +1,83 @@
+{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in-gain",
+        "to": {
+          "node": "gain",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "gain",
+          "port": "out"
+        },
+        "id": "gain-out",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Volume",
+      "sampleRate": 48000
+    },
+    "id": "u1-gain",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "gain",
+        "params": {
+          "amount": {
+            "kind": "const",
+            "value": 0
+          }
+        },
+        "position": {
+          "x": 384,
+          "y": 0
+        },
+        "type": "util.gain",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 768,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

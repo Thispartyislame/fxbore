@@ -1,0 +1,98 @@
+{
+  "id": "u2-l2-delay",
+  "unit": 2,
+  "title": "Echo, echo",
+  "markdown": "u2-l2-delay.md",
+  "startPatch": "patches/u2-delay.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "short",
+      "textRef": "short",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:delay"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "delay",
+        "param": "time",
+        "max": 150
+      },
+      "hints": [
+        "Click the Delay block and find its Time slider.",
+        "Drag Time to the left until it reads 150 ms or less."
+      ],
+      "solution": {
+        "patch": "patches/u2-delay-short.fxstudio"
+      }
+    },
+    {
+      "id": "long",
+      "textRef": "long",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:delay"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "delay",
+        "param": "time",
+        "min": 400
+      },
+      "hints": ["Use the same Time slider.", "Drag Time to the right until it reads 400 ms or more."],
+      "solution": {
+        "patch": "patches/u2-delay-long.fxstudio"
+      }
+    },
+    {
+      "id": "repeats",
+      "textRef": "repeats",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:delay"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "delay",
+        "param": "feedback",
+        "min": 70
+      },
+      "hints": [
+        "Find the Feedback slider on Delay.",
+        "Drag Feedback to the right until it reads 70% or more."
+      ],
+      "solution": {
+        "patch": "patches/u2-delay-repeats.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}

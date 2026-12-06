@@ -1,0 +1,87 @@
+{
+  "id": "u1-l2-gain",
+  "unit": 1,
+  "title": "Louder and quieter",
+  "markdown": "u1-l2-gain.md",
+  "startPatch": "patches/u1-gain.fxstudio",
+  "steps": [
+    {
+      "id": "play",
+      "textRef": "play",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "transport.play"
+        }
+      ],
+      "goal": {
+        "kind": "auditioned"
+      },
+      "hints": [
+        "Look at the panel along the bottom of the window.",
+        "Open the Simulator tab at the bottom, then press the Play button (the triangle)."
+      ]
+    },
+    {
+      "id": "meet-gain",
+      "textRef": "meet-gain",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "hints": ["Press Next when you're ready.", "Press Next when you're ready."]
+    },
+    {
+      "id": "quieter",
+      "textRef": "quieter",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "gain",
+        "param": "amount",
+        "max": -12
+      },
+      "hints": [
+        "Click the Gain block, then look at the Settings panel on the right.",
+        "Drag the Amount slider to the left until it reads -12 dB or less."
+      ],
+      "solution": {
+        "patch": "patches/u1-gain-quiet.fxstudio"
+      }
+    },
+    {
+      "id": "back-to-zero",
+      "textRef": "back-to-zero",
+      "actions": [
+        {
+          "kind": "highlight",
+          "target": "node:gain"
+        }
+      ],
+      "goal": {
+        "kind": "param",
+        "node": "gain",
+        "param": "amount",
+        "min": -1,
+        "max": 1
+      },
+      "hints": ["Use the same Amount slider.", "Drag Amount until it reads between -1 dB and +1 dB."],
+      "solution": {
+        "patch": "patches/u1-gain.fxstudio"
+      }
+    },
+    {
+      "id": "done",
+      "textRef": "done",
+      "actions": [],
+      "hints": ["", ""]
+    }
+  ]
+}
