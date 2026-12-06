@@ -74,3 +74,11 @@ about 3500 INSCLKs fit in a sample period at 48 kHz (more at lower rates). Runni
 the limit users will actually hit. We add `'insclks'` to `ResourceKind` and `ChipLimits.insclksPerSample(rate)`.
 The meters show both, and the beginner wording is "time per sample". Per-instruction costs come from the
 instruction-set document; until then A1 reports INSCLKs as unknown rather than estimated.
+
+## ADR-009 — Wire lifetimes, cycle-breaking blocks, block migrations (Accepted, contracts 0.3.0)
+
+Proposed by A2. (1) `ResourceRequest.lifetime` gains `'wire'`: a block output that lives from its producer to
+its last consumer within one sample. The chip has only 16 general core registers (DS_V1 p.10), so the allocator
+must reuse wire registers; marking them `persistent` would run out after a few blocks. (2) `BlockDef.breaksCycles`
+says explicitly which blocks may close a feedback loop, rather than guessing from `category === 'time'`.
+(3) `BlockDef.migrate` is the per-block param upgrade hook promised in ADR-003. All additive.

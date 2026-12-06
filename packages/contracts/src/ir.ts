@@ -28,9 +28,10 @@ export interface ResourceRequest {
   size?: number;
   /**
    * `sample`: value is dead at the end of the instance's code -> shareable.
+   * `wire`: a block's output, live from the producing instance until its last consumer has run (ADR-009).
    * `persistent`: state that must survive between samples (filter state, delay lines).
    */
-  lifetime: 'sample' | 'persistent';
+  lifetime: 'sample' | 'wire' | 'persistent';
   /** Pin to a specific physical resource (user override from Global settings). */
   pin?: string;
 }
