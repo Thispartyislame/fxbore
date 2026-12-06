@@ -81,9 +81,93 @@ header, not by the program.
 - Pitch down: C = 2²³ · (1 − 1/2ᴺ) · (512 / L)
 - In CHR, the LFO is rescaled to 0…1 and multiplied by the delay length (chorus from the head of the line).
 
-## Still missing (referenced by the datasheet)
+## Still missing
 
-1. **"FXCore Instruction Set"** — mnemonics, encodings, INSCLK cost per instruction, saturation behaviour.
-2. **"Communicating with the FXCore"** — PROG mode, I2C command sequence, RAM load/run, flash write.
-3. **Application note AN-4 "Using the Tap Tempo"**.
-4. **Assembler user guide** — directives, expression grammar, header/preset packing, listing format.
+1. **INSCLK cost per instruction** — in no document we have; the official 2026.1 assembler doesn't compute it either.
+2. **Application note AN-4 "Using the Tap Tempo"** (nice to have; the IS has a tap-tempo section).
+
+# Programming protocol (verified)
+
+Source: **"Communicating with the FXCore" (FXCore_comm, 18 Oct 2022)**, kept locally at
+`docs/reference/Communicating-with-the-FXCore.pdf`, plus the official tools bundle 2026.1
+(`docs/reference/official-tools-2026.1/`). Restated in our own words.
+
+## Modes and states
+
+- **RUN** (normal: runs the slot chosen by the PGM pins) and **PROG** (load presets + program, then run from
+  RAM or write to a flash slot).
+- Wait **≥16384 sample periods** after power-up before any I2C traffic; the chip ignores I2C while its CODEC
+  settles, and talking to it early can leave it in an unknown state.
+- PROG states: **STATE0** idle → **STATE1** after any register transfer → **STATE2** after the program
+  transfer. The program must be sent last. From STATE2 only EXEC_FROM_RAM, WRITE_PRG or RETURN_0 are allowed.
+  After a run _or_ a write, data must be resent to do the other.
+- Unsent presets fall back to defaults for SFRs and 0 for CREGs and MREGs.
+
+## Commands (2–3 bytes, sent in the order listed, one I2C transaction each)
+
+| Command       | Bytes                          | Allowed in                                          |
+| ------------- | ------------------------------ | --------------------------------------------------- |
+| ENTER_PRG     | A5 5A <addr>                   | RUN                                                 |
+| XFER_CREG     | 01 0F                          | S0, S1                                              |
+| XFER_SFR      | 02 0B                          | S0, S1                                              |
+| XFER_CREG_SFR | 03 1B                          | S0, S1 (CREGs then SFRs, one checksum)              |
+| XFER_MREG     | 04 <N−1>                       | S0, S1 (MREGs 0..N−1, contiguous from 0)            |
+| XFER_PRG      | 0x0800 + (count−1), big-endian | S0, S1                                              |
+| WRITE_PRG     | 0C 0<slot>                     | S2 — then wait ≥100 ms (official tool waits 200 ms) |
+| EXEC_FROM_RAM | 0D 00                          | S2 — ended with RETURN_0                            |
+| RETURN_0      | 0E 00                          | S1, S2                                              |
+| EXIT_PRG      | 5A A5                          | S0                                                  |
+
+- Data goes in the transaction after its command, **little-endian**, followed by a **2-byte little-endian
+  checksum = sum of all data bytes**.
+- SFR block: 12 × 32-bit words (48 bytes; the document's "50 bytes" includes the 2-byte checksum).
+  **Verified against the official assembler** (golden files + probe program, see below):
+  word 0 = POT0_K in bits 4:0 … POT5_K in bits 29:25 (default 10 each = 0x14A5294A); words 1–4 = LFO0–3_F;
+  5–6 = RAMP0–1_F; 7 = MAXTEMPO (default 32767); 8 = starting TAPTEMPO;
+  **9 = TAPDBRLD<31:16> : TAPSTKRLD<15:0>; 10 = PRGDBRLD<31:16> : SWDBRLD<15:0>; 11 = OFLRLD in bits 15:0**
+  (defaults 480 / 36000, 2400 / 480, 960). The document writes words 9–11 low-half-first, the opposite of word 0;
+  the official output wins. Position of the USR0/USR1 bits in word 11: **UNVERIFIED** (not settable via `.sreg`).
+- **No read-back:** flash cannot be read for security. A write is verified by the chip's checksum compare
+  (status byte 1 = 0x00), and the **slot occupancy bitmap** in the status word gives the slot map.
+
+## Status word (12-byte read, in any state except while EXEC_FROM_RAM runs)
+
+Byte 0 transfer flags (bit4 program, bit3 any preset, bit2 MREG, bit1 SFR, bit0 CREG). Byte 1 result:
+00 ok, 80 checksum mismatch, FC not allowed in state, FD out of range, FE length error, FF unknown,
+4X program-transfer error, 1F/2F/3F flash erase error, 1X–3X flash write error. Bytes 2–3 last command.
+Bytes 4–5 slot bitmap. Bytes 6–7 device ID. Bytes 8–11 serial number.
+
+## Official tools (2026.1)
+
+- `FXCoreCmdAsm` is a portable .NET 8 program. It **runs on Linux** via `dotnet FXCoreCmdAsm.dll` and also
+  is documented (`-h`) to drive the dev board / ICP over USB HID (HidSharp): `-a` hex, `-c` C arrays, `-r`/`-re` run from RAM, `-ee`
+  exit RAM run, `-p n` assemble + program slot, `-x n` program a hex file, `-i 0x..` I2C address
+  (**default 0x30**, also the dev board's factory setting), `-s` serial number.
+- **`.hex` layout — verified on all 20 golden files (80 region checks, 0 failures):** Intel HEX, record
+  types 00/01 only, 64-byte records, four regions at fixed addresses, each = data followed by a little-endian
+  16-bit sum of its data bytes:
+
+  | Address | Region       | Data bytes                              |
+  | ------- | ------------ | --------------------------------------- |
+  | 0x0000  | MREG presets | always all 128 × 4 = 512                |
+  | 0x0800  | CREG presets | 16 × 4 = 64                             |
+  | 0x1000  | SFR presets  | 12 × 4 = 48                             |
+  | 0x1800  | Program      | instructions × 4 (only the used length) |
+
+  All words little-endian. The four checksums equal the listing's CREG/MREG/SFR/Program checksums, and the
+  program words equal the listing's words in order.
+
+- `.sreg` values are converted as **truncate(value × (2³¹ − 1))**. Verified with a probe: k/(2³¹−1) gives k−1
+  for some k because of floating-point error, and (k + 0.5)/(2³¹−1) gives k. Negative values: untested.
+- The `.lst` contains a timestamp ("End assemble at …"), so it is not byte-deterministic; compare `.hex` only.
+- The USB flags (`-r`, `-re`, `-ee`, `-p`, `-x`, `-s`) are listed by `-h`, but **untested**: no hardware here,
+  and HID access on Linux/macOS via HidSharp is unproven.
+- The listing says **"Estimated core usage: NOT IMPLEMENTED YET"**: even the official tool doesn't report
+  per-instruction clock costs.
+
+## Cross-check: Instruction Set v1.2 vs official assembler output
+
+Every fixed 0/1 bit in the IS `Encoding:` lines was compared with the words the official assembler emitted
+for all 20 golden programs: 2,031 instructions, 54 distinct mnemonics, **0 mismatches**. The other 18
+mnemonics in the IS do not appear in the examples and are checked only against the document; A1 adds probe
+programs for them.
