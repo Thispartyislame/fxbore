@@ -18,13 +18,19 @@
  *   reads 0 while pressed (pull-up, DS_V1 p.19). Polarities of SWnDB and ENABLEDB are UNVERIFIED; no debounce;
  * - TAPTEMPO: samples between the last two tap presses; a gap longer than MAXTEMPO restarts (IS p.48); no
  *   debounce; FLAGS TAPDB = 0 while pressed (IS p.10);
- * - FLAGS overflow/clip bits, SAMPLECNT, NOISE and BOOTSTAT read 0 (not modelled).
- * Not supported (load() throws EmulatorUnsupportedError): the 64-bit MAC group, LOG2/EXP2, the all-pass
- * group and PITCH. No block in the library uses them yet.
+ * - FLAGS overflow/clip bits, SAMPLECNT, NOISE and BOOTSTAT read 0 (not modelled);
+ * - 64-bit MAC group (IS pp.18-20, 26, 28; DS_V1 p.10): exact, see `mac()`. ACC64 keeps its value between
+ *   samples and is 0 after a load (both UNVERIFIED); SAT64 shifts only ACC64[63:32] (literal reading of p.28);
+ * - LOG2/EXP2 (IS p.21): exact mathematical functions, truncated; see emu/log2exp2.ts for what is UNVERIFIED;
+ * - all-pass pairs APA/APB, APRA/APRB, APRRA/APRRB, APMA/APMB (IS pp.35-37): literal formulas; the add is
+ *   saturated and the 2's complement of -1.0 saturates (both UNVERIFIED).
+ * Not supported (load() throws EmulatorUnsupportedError): PITCH, whose behaviour is only in an application
+ * note we do not have (IS p.37).
  */
 import type { ControlState, Emulator, ProgramImage } from '@fxstudio/contracts';
 import { SFR_DEFAULTS } from './hex/image.ts';
 import { lookupOpcode } from './isa/table.ts';
+import { exp2S31, log2S526 } from './emu/log2exp2.ts';
 
 export class EmulatorUnsupportedError extends Error {
   constructor(what: string) {
@@ -74,6 +80,30 @@ const Op = {
   MULTRR: 0x30,
   MULTRI: 0x32,
   NEG: 0x34,
+  CLRACC64: 0x02,
+  MACRR: 0x20,
+  MACRI: 0x22,
+  MACRD: 0x24,
+  MACID: 0x26,
+  MACHRR: 0x28,
+  MACHRI: 0x2a,
+  MACHRD: 0x2c,
+  MACHID: 0x2e,
+  LOG2: 0x36,
+  EXP2: 0x38,
+  RDACC64U: 0x80,
+  RDACC64L: 0x82,
+  LDACC64U: 0x84,
+  LDACC64L: 0x86,
+  SAT64: 0x94,
+  APA: 0xc0,
+  APB: 0xc2,
+  APRA: 0xc4,
+  APRB: 0xc6,
+  APRRA: 0xc8,
+  APRRB: 0xca,
+  APMA: 0xcc,
+  APMB: 0xce,
   CPY_CC: 0x60,
   CPY_CM: 0x62,
   CPY_CS: 0x64,
@@ -107,6 +137,13 @@ const Op = {
 
 const SUPPORTED = new Set<number>(Object.values(Op));
 
+/** Instructions the emulator refuses, and why (EmulatorUnsupportedError names the reason). */
+const REFUSED: Readonly<Record<number, string>> = {
+  0xd2:
+    'PITCH (IS v1.2 p.37 leaves its block addressing, ramp use and crossfade shapes to the application note ' +
+    '"Pitch Shifting in FXCore", which we do not have; emulating it would mean guessing)',
+};
+
 // SFR numbers (IS v1.2 pp.40-41, DS_V1).
 const SFR_OUT0 = 4;
 const SFR_PIN = 8;
@@ -124,7 +161,7 @@ const SFR_TAPTEMPO = 45;
 const ACC = 16;
 const FLAGS = 17;
 
-class FxCoreEmulator implements Emulator {
+export class FxCoreEmulator implements Emulator {
   readonly sampleRate: number;
   private ops = new Uint8Array(0);
   private rf = new Uint8Array(0);
@@ -133,6 +170,9 @@ class FxCoreEmulator implements Emulator {
   private presets: ProgramImage['presets'] = [];
 
   private readonly regs = new Int32Array(18);
+  /** ACC64 as a signed high word and an unsigned low word (IS v1.2 p.9, pp.18-20, p.26, p.28). */
+  private accHi = 0;
+  private accLo = 0;
   private readonly mregs = new Int32Array(128);
   private readonly delay = new Int16Array(DELAY_MASK + 1);
   private counter = 0;
@@ -145,6 +185,9 @@ class FxCoreEmulator implements Emulator {
   private readonly lfoPhase = new Float64Array(4);
   private readonly lfoS = new Int32Array(4);
   private readonly lfoC = new Int32Array(4);
+  /** Which LFO outputs the loaded program can read (CPY_CS of LFOn_S/_C, CHR); others are not computed. */
+  private readonly needSin = new Uint8Array(4);
+  private readonly needCos = new Uint8Array(4);
   private readonly rampF = new Int32Array(2);
   private readonly rampR = new Int32Array(2);
   private maxTempo = 0;
@@ -178,12 +221,27 @@ class FxCoreEmulator implements Emulator {
       const w = (image.instructions[i] as number) >>> 0;
       const op = w >>> 24;
       if (!SUPPORTED.has(op)) {
-        const name = lookupOpcode(op)?.mnemonic.toUpperCase() ?? `opcode 0x${op.toString(16)}`;
+        const name = REFUSED[op] ?? lookupOpcode(op)?.mnemonic.toUpperCase() ?? `opcode 0x${op.toString(16)}`;
         throw new EmulatorUnsupportedError(`${name} (instruction ${i})`);
       }
       ops[i] = op;
       rf[i] = (w >>> 16) & 0xff;
       mf[i] = w & 0xffff;
+    }
+    // LFO outputs are pure functions of the phase, so skipping the ones no instruction reads changes nothing.
+    this.needSin.fill(0);
+    this.needCos.fill(0);
+    for (let i = 0; i < n; i++) {
+      const sfr = (mf[i] as number) & 0x3f;
+      if (ops[i] === Op.CPY_CS && sfr >= SFR_LFO_SC && sfr < SFR_LFO_SC + 8) {
+        const k = (sfr - SFR_LFO_SC) >> 1;
+        if ((sfr - SFR_LFO_SC) & 1) this.needCos[k] = 1;
+        else this.needSin[k] = 1;
+      } else if (ops[i] === Op.CHR) {
+        const R = rf[i] as number;
+        if (R & 1) this.needCos[(R >> 1) & 3] = 1;
+        else this.needSin[(R >> 1) & 3] = 1;
+      }
     }
     this.ops = ops;
     this.rf = rf;
@@ -196,6 +254,8 @@ class FxCoreEmulator implements Emulator {
   /** Program (re)load state: delay memory cleared, presets loaded (DS_V1 p.7), ACC32 = 0 (IS v1.2 p.40). */
   reset(): void {
     this.regs.fill(0);
+    this.accHi = 0; // UNVERIFIED: ACC64 after a program load (IS v1.2 says only that ACC32 = 0, p.40)
+    this.accLo = 0;
     this.mregs.fill(0);
     this.delay.fill(0);
     this.counter = 0;
@@ -240,6 +300,8 @@ class FxCoreEmulator implements Emulator {
     const n = name.toLowerCase();
     if (n === 'acc32') return this.regs[ACC] as number;
     if (n === 'flags') return this.regs[FLAGS] as number;
+    if (n === 'acc64u') return this.accHi;
+    if (n === 'acc64l') return this.accLo | 0;
     if (/^r\d+$/.test(n)) return this.regs[Number(n.slice(1))] ?? 0;
     if (/^mr\d+$/.test(n)) return this.mregs[Number(n.slice(2))] ?? 0;
     throw new RangeError(`readRegister: unknown register ${name}`);
@@ -252,7 +314,19 @@ class FxCoreEmulator implements Emulator {
     outR: Float32Array,
     frames: number,
   ): void {
-    for (let f = 0; f < frames; f++) {
+    this.processRange(inL, inR, outL, outR, 0, frames);
+  }
+
+  /** Frames start .. end - 1 of the same arrays (no views, so no allocation per call). */
+  processRange(
+    inL: Float32Array,
+    inR: Float32Array,
+    outL: Float32Array,
+    outR: Float32Array,
+    start: number,
+    end: number,
+  ): void {
+    for (let f = start; f < end; f++) {
       this.inputs[0] = toS31(inL[f] ?? 0);
       this.inputs[1] = toS31(inR[f] ?? 0);
       this.beginSample();
@@ -268,8 +342,8 @@ class FxCoreEmulator implements Emulator {
     for (let i = 0; i < 4; i++) {
       const w = (this.lfoF[i] as number) / MAX; // radians per sample (DS_V1 p.13)
       const ph = this.lfoPhase[i] as number;
-      this.lfoS[i] = sat(Math.round(Math.sin(ph) * MAX));
-      this.lfoC[i] = sat(Math.round(Math.cos(ph) * MAX));
+      if (this.needSin[i]) this.lfoS[i] = sat(Math.round(Math.sin(ph) * MAX));
+      if (this.needCos[i]) this.lfoC[i] = sat(Math.round(Math.cos(ph) * MAX));
       let next = ph + w;
       if (next > Math.PI) next -= 2 * Math.PI;
       else if (next < -Math.PI) next += 2 * Math.PI;
@@ -278,8 +352,9 @@ class FxCoreEmulator implements Emulator {
     for (let i = 0; i < 2; i++) this.rampR[i] = ((this.rampR[i] as number) + (this.rampF[i] as number)) | 0;
     for (let i = 0; i < 6; i++) {
       // smth += (raw - smth) >> K, each sample (DS_V1 p.22)
+      // raw and smth both lie in 0 .. 2^31 - 1, so the difference fits 32 bits and >> K is floor(d / 2^K).
       const s = this.potSmth[i] as number;
-      this.potSmth[i] = s + Math.floor(((this.potRaw[i] as number) - s) / 2 ** (this.potK[i] as number));
+      this.potSmth[i] = s + (((this.potRaw[i] as number) - s) >> (this.potK[i] as number));
     }
     const c = this.controls;
     let db = 0;
@@ -343,14 +418,49 @@ class FxCoreEmulator implements Emulator {
     else if (n === SFR_MAXTEMPO) this.maxTempo = v;
   }
 
-  private readDelay(addr: number): number {
-    return (this.delay[(addr + this.counter) & DELAY_MASK] as number) * 65536;
+  /**
+   * ACC64 = sat64(ACC64 + 2 * a * b) for 32-bit a, b (IS v1.2 pp.18-20, DS_V1 p.10): the S.31 x S.31 product
+   * is an S.63 (or, with the 3-bit right shift of the MACH* operand, S3.60) value, one bit left of the raw
+   * integer product. The sum is saturated once, as written ("ACC64 is saturated"); whether the hardware also
+   * saturates the product of -1.0 * -1.0 before adding is UNVERIFIED. Exact in doubles: every partial value
+   * stays below 2^53.
+   */
+  private mac(a: number, b: number): void {
+    const ah = a >> 16;
+    const al = a & 0xffff;
+    const bh = b >> 16;
+    const bl = b & 0xffff;
+    const m = ah * bl + al * bh; // |m| < 2^32
+    const mh = Math.floor(m / 65536);
+    let lo = (m - mh * 65536) * 65536 + al * bl; // < 2^33
+    let hi = ah * bh + mh;
+    if (lo >= 4294967296) {
+      lo -= 4294967296;
+      hi += 1;
+    }
+    // x2 (S.63 alignment), then add ACC64.
+    lo = lo * 2 + this.accLo;
+    hi = hi * 2 + this.accHi;
+    while (lo >= 4294967296) {
+      lo -= 4294967296;
+      hi += 1;
+    }
+    if (hi > MAX) {
+      this.accHi = MAX;
+      this.accLo = 0xffffffff;
+    } else if (hi < MIN) {
+      this.accHi = MIN;
+      this.accLo = 0;
+    } else {
+      this.accHi = hi;
+      this.accLo = lo;
+    }
   }
 
   /** One pass of the program (the PC starts at 0 every sample, DS_V1 p.8). */
   private run(): void {
     const r = this.regs;
-    const { ops, rf, mf, count } = this;
+    const { ops, rf, mf, count, delay, mregs, counter } = this;
     for (let pc = 0; pc < count; pc++) {
       const op = ops[pc] as number;
       const R = rf[pc] as number;
@@ -412,41 +522,152 @@ class FxCoreEmulator implements Emulator {
         case Op.NEG:
           r[ACC] = sat(-x);
           break;
+        case Op.CLRACC64:
+          this.accHi = 0;
+          this.accLo = 0;
+          break;
+        case Op.MACRR: // ACC64 += X * Y (p.18)
+          this.mac(x, y);
+          break;
+        case Op.MACRI: // ACC64 += reg * {S.15, 0x0000} (p.18)
+          this.mac(x, (M << 16) | 0);
+          break;
+        case Op.MACRD: // ACC64 += reg * {[ADDRESS], 0x0000} (p.18)
+          this.mac(x, ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0);
+          break;
+        case Op.MACID: // ACC64 += {S.7, 0x000000} * {[ADDRESS], 0x0000} (p.19)
+          this.mac((R << 24) | 0, ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0);
+          break;
+        case Op.MACHRR: // ACC64 += X * (Y >> 3), S3.60 (p.19)
+          this.mac(x, y >> 3);
+          break;
+        case Op.MACHRI: // ACC64 += reg * {(S.15 >> 3), 0x0000} (p.19)
+          this.mac(x, (((M << 16) >> 19) << 16) | 0);
+          break;
+        case Op.MACHRD: // ACC64 += reg * {[ADDRESS] >> 3, 0x0000} (p.20)
+          this.mac(
+            x,
+            ((((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) >> 19) << 16) | 0,
+          );
+          break;
+        case Op.MACHID: // ACC64 += {S.7, 0x000000} * {[ADDRESS] >> 3, 0x0000} (p.20)
+          this.mac(
+            (R << 24) | 0,
+            ((((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) >> 19) << 16) | 0,
+          );
+          break;
+        case Op.LOG2:
+          r[ACC] = log2S526(x);
+          break;
+        case Op.EXP2:
+          r[ACC] = exp2S31(x);
+          break;
+        case Op.RDACC64U: // p.26
+          r[R & 0x1f] = this.accHi;
+          break;
+        case Op.RDACC64L:
+          r[R & 0x1f] = this.accLo | 0;
+          break;
+        case Op.LDACC64U:
+          this.accHi = x;
+          break;
+        case Op.LDACC64L:
+          this.accLo = x >>> 0;
+          break;
+        case Op.SAT64: // ACC64[63:32] << 3, saturated (p.28); the low word is not shifted in (UNVERIFIED)
+          r[R & 0x1f] = sat(this.accHi * 8);
+          break;
+        // All-pass pairs (pp.35-37). Products keep the 32 MSBs like MULTRR (floor); the sum with ACC32 or R15
+        // is saturated (UNVERIFIED: the IS does not say whether these adds saturate or wrap). The "B" half
+        // writes the old ACC32 (its top 16 bits, as WRDEL) before ACC32 is replaced.
+        case Op.APA: {
+          // ACC32 = [ADDRESS] * S.7 + ACC32, R15 = [ADDRESS]
+          const t = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
+          r[ACC] = sat(mulFrac(t, (R << 24) | 0) + (r[ACC] as number));
+          r[15] = t;
+          break;
+        }
+        case Op.APB: {
+          // [ADDRESS] = ACC32, ACC32 = ACC32 * S.7 + R15
+          const a = r[ACC] as number;
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
+          r[ACC] = sat(mulFrac(a, (R << 24) | 0) + (r[15] as number));
+          break;
+        }
+        case Op.APRA: {
+          // ACC32 = [ADDRESS] * -CREG + ACC32, R15 = [ADDRESS]; -(-1.0) saturates as NEG does (UNVERIFIED)
+          const t = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
+          r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
+          r[15] = t;
+          break;
+        }
+        case Op.APRB: {
+          const a = r[ACC] as number;
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
+          r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
+          break;
+        }
+        case Op.APRRA: {
+          // ACC32 = @CREGY[14:0] * -CREGX + ACC32, R15 = @CREGY[14:0] (@: counter added, as RDDELX)
+          const t = ((delay[((y & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
+          r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
+          r[15] = t;
+          break;
+        }
+        case Op.APRRB: {
+          const a = r[ACC] as number;
+          delay[((y & DELAY_MASK) + counter) & DELAY_MASK] = a >> 16;
+          r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
+          break;
+        }
+        case Op.APMA: {
+          // ACC32 = MREG * -CREG + ACC32, R15 = MREG
+          const t = mregs[M & 0x7f] as number;
+          r[ACC] = sat(mulFrac(t, sat(-x)) + (r[ACC] as number));
+          r[15] = t;
+          break;
+        }
+        case Op.APMB: {
+          const a = r[ACC] as number;
+          mregs[M & 0x7f] = a;
+          r[ACC] = sat(mulFrac(a, x) + (r[15] as number));
+          break;
+        }
         case Op.CPY_CC:
           r[R & 0x1f] = y;
           break;
         case Op.CPY_CM:
-          r[R & 0x1f] = this.mregs[M & 0x7f] as number;
+          r[R & 0x1f] = mregs[M & 0x7f] as number;
           break;
         case Op.CPY_CS:
           r[R & 0x1f] = this.readSfr(M & 0x3f) | 0;
           break;
         case Op.CPY_MC:
-          this.mregs[M & 0x7f] = x;
+          mregs[M & 0x7f] = x;
           break;
         case Op.CPY_SC:
           this.writeSfr(M & 0x3f, x);
           break;
         case Op.CPY_CMX:
-          r[R & 0x1f] = this.mregs[y & 0x7f] as number;
+          r[R & 0x1f] = mregs[y & 0x7f] as number;
           break;
         case Op.RDDEL:
-          r[R & 0x1f] = this.readDelay(M & DELAY_MASK) | 0;
+          r[R & 0x1f] = ((delay[((M & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDEL:
-          this.delay[((M & DELAY_MASK) + this.counter) & DELAY_MASK] = x >> 16; // CREG31:16 (p.27)
+          delay[((M & DELAY_MASK) + counter) & DELAY_MASK] = x >> 16; // CREG31:16 (p.27)
           break;
         case Op.RDDELX:
-          r[R & 0x1f] = this.readDelay(y & DELAY_MASK) | 0;
+          r[R & 0x1f] = ((delay[((y & DELAY_MASK) + counter) & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDELX:
-          this.delay[((x & DELAY_MASK) + this.counter) & DELAY_MASK] = y >> 16;
+          delay[((x & DELAY_MASK) + counter) & DELAY_MASK] = y >> 16;
           break;
         case Op.RDDIRX:
-          r[R & 0x1f] = ((this.delay[y & DELAY_MASK] as number) * 65536) | 0;
+          r[R & 0x1f] = ((delay[y & DELAY_MASK] as number) * 65536) | 0;
           break;
         case Op.WRDIRX:
-          this.delay[x & DELAY_MASK] = y >> 16;
+          delay[x & DELAY_MASK] = y >> 16;
           break;
         case Op.WRDLD:
           r[R & 0x1f] = (M << 16) | 0; // Imm16 into bits 31:16, zeros below (p.28)
@@ -498,8 +719,8 @@ class FxCoreEmulator implements Emulator {
           const depth = ((r[15] as number) >>> 16) & 0x7fff;
           const pos = ((w + TWO31) / 2 ** 32) * depth; // LFO scaled to 0..1 (DS_V1 p.14)
           const i = Math.floor(pos);
-          const a = this.readDelay((M & DELAY_MASK) + i);
-          const b = this.readDelay((M & DELAY_MASK) + i + 1);
+          const a = (delay[((M & DELAY_MASK) + i + counter) & DELAY_MASK] as number) * 65536;
+          const b = (delay[((M & DELAY_MASK) + i + 1 + counter) & DELAY_MASK] as number) * 65536;
           r[ACC] = sat(Math.floor(a + (b - a) * (pos - i)));
           break;
         }
@@ -510,8 +731,8 @@ class FxCoreEmulator implements Emulator {
         case Op.INTERP: {
           // ACC32 = ([b + 1] - [b]) * (CREG15:0 << 15) + [b], b = CREG30:16 + ADDRESS (p.38)
           const base = ((x >>> 16) & 0x7fff) + (M & DELAY_MASK);
-          const s0 = this.readDelay(base);
-          const s1 = this.readDelay(base + 1);
+          const s0 = (delay[(base + counter) & DELAY_MASK] as number) * 65536;
+          const s1 = (delay[(base + 1 + counter) & DELAY_MASK] as number) * 65536;
           r[ACC] = sat(mulFrac(s1 - s0, (x & 0xffff) * 32768) + s0);
           break;
         }

@@ -173,14 +173,14 @@ describe('graph -> compile -> assemble -> emulator', () => {
   });
 
   it('a program the emulator refuses is reported plainly and played as silence', () => {
-    const a = toolchain.assemble('log2 r0\n');
+    const a = toolchain.assemble('.mem pd 1024\npitch rmp0|l1024|xf0, pd\n');
     expect(a.image).toBeDefined();
     const sim = simStatusFor(a.image!, []);
     expect(sim.ok).toBe(false);
     if (sim.ok) return;
     expect(sim.reason).toBe('unsupported');
     expect(sim.message).toMatch(/can't play this patch yet/);
-    expect(sim.detail).toMatch(/LOG2/);
+    expect(sim.detail).toMatch(/PITCH/);
     const r: CompileResult = { ...compilePatch(gainGraph(0)), image: a.image!, sim };
     expect(simImage(r).digest).toBe(silentImage().digest);
   });
