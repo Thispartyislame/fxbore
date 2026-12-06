@@ -97,12 +97,12 @@ function expandSugar(
   switch (b.kind) {
     case 'pot':
       return {
-        params: { index: c(b.index), smooth: c(b.smoothingMs > 0) },
+        params: { index: c(b.index + 1), smooth: c(b.smoothingMs > 0) },
         shape: { min: b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
       };
     case 'switch':
       return {
-        params: { index: c(b.index), mode: c('momentary') },
+        params: { index: c(b.index + 1), mode: c('momentary') },
         shape: { min: b.off, max: b.on, curve: 'linear', smoothingMs: 0, invert: false },
       };
     case 'tap': {
@@ -156,9 +156,15 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   for (const node of nodes) {
     const def = defs.get(node.type);
     if (!def || work.has(node.id)) continue; // reported by validateGraph
+    // A node saved by an older block version runs its migrate hook first (as loadProject does), so a graph built
+    // in memory with old params (e.g. a 0-based pot number) still lowers to what it meant.
+    const saved =
+      def.migrate && typeof node.typeVersion === 'number' && node.typeVersion < def.version
+        ? def.migrate(node.params, node.typeVersion)
+        : node.params;
     const params: Record<string, ParamBinding> = {};
     for (const p of def.params) {
-      const b: ParamBinding = node.params[p.id] ?? { kind: 'const', value: p.default };
+      const b: ParamBinding = saved[p.id] ?? { kind: 'const', value: p.default };
       const where = { nodeId: node.id, paramId: p.id };
       if (b.kind === 'const' || b.kind === 'wire' || !p.bindable) {
         // Non-bindable params with a binding are reported by validateGraph; they keep their default.

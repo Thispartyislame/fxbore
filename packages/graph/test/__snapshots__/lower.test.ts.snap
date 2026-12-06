@@ -7,7 +7,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
       "blockType": "control.pot",
       "code": [
         {
-          "comment": "Pot 0: linear taper, 0 to 1",
+          "comment": "Knob 1 (POT0): linear taper, 0 to 1",
         },
         {
           "args": [
@@ -456,7 +456,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "blockType": "control.pot",
       "code": [
         {
-          "comment": "Pot 0: linear taper, 0 to 1",
+          "comment": "Knob 1 (POT0): linear taper, 0 to 1",
         },
         {
           "args": [
@@ -484,7 +484,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "blockType": "control.switch",
       "code": [
         {
-          "comment": "Switch 0: toggle",
+          "comment": "Switch 1 (SW0): toggle",
         },
         {
           "args": [

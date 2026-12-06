@@ -327,7 +327,7 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
         out.push(
           err(
             'PARAM_NOT_WHOLE_NUMBER',
-            `${p.label} follows ${what} number ${idx}, but the pedal only has ${what}s 0 to ${count - 1}. Pick one of those.`,
+            `${p.label} follows ${what} number ${idx + 1}, but the pedal only has ${what}s 1 to ${count}. Pick one of those.`,
             `'${b.kind}' binding on ${def.type}.${p.id} has index ${idx}; expected an integer 0..${count - 1}. Lowering refuses the graph.`,
             where,
           ),
@@ -409,7 +409,12 @@ export function validateGraph(g: PatchGraph, defs: BlockDefs): Diagnostic[] {
         nodeId: n.id,
       });
     }
-    out.push(...validateParams(n, def, g, defs));
+    // Check what lowering will use: an older node's params after its block's migrate hook.
+    const params =
+      def.migrate && typeof n.typeVersion === 'number' && n.typeVersion < def.version
+        ? def.migrate(n.params, n.typeVersion)
+        : n.params;
+    out.push(...validateParams({ ...n, params }, def, g, defs));
   }
 
   // Edges: check each one against the graph without it.

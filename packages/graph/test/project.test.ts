@@ -4,6 +4,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   loadProject,
   loadProjectWithInfo,
+  lower,
   migrate,
   MIGRATIONS,
   ProjectLoadError,
@@ -120,5 +121,37 @@ describe('project file', () => {
     expect(code('{"schemaVersion":1}')).toBe('PROJECT_BAD_FORMAT');
     expect(code('{"format":"fxstudio","schemaVersion":"1"}')).toBe('PROJECT_BAD_VERSION');
     expect(code('{"format":"fxstudio","schemaVersion":1,"patch":{}}')).toBe('PROJECT_BAD_SHAPE');
+  });
+});
+
+describe('pot and switch numbers are 1-based from block version 2', () => {
+  const v1 = (type: string, index: number) => ({
+    id: 'n',
+    type,
+    typeVersion: 1,
+    position: { x: 0, y: 0 },
+    params: { index: { kind: 'const' as const, value: index } },
+  });
+
+  it('loading a v1 file adds one to the saved knob and switch numbers', () => {
+    for (const [type, saved, now] of [
+      ['control.pot', 0, 1],
+      ['control.pot', 5, 6],
+      ['control.switch', 2, 3],
+    ] as const) {
+      const p = project();
+      p.patch = { ...p.patch, nodes: [v1(type, saved)] };
+      const loaded = loadProject(saveProject(p), DEFS);
+      expect(loaded.patch.nodes[0]!.typeVersion).toBe(2);
+      expect(loaded.patch.nodes[0]!.params['index']).toEqual({ kind: 'const', value: now });
+    }
+  });
+
+  it('lowering an unmigrated v1 node uses the same chip control it meant', () => {
+    const p = project();
+    p.patch = { ...p.patch, nodes: [...p.patch.nodes, v1('control.pot', 2)] };
+    const r = lower(p.patch, DEFS);
+    expect(r.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    expect(JSON.stringify(r.ir.instances.find((i) => i.nodeId === 'n'))).toContain('"POT2_SMTH"');
   });
 });

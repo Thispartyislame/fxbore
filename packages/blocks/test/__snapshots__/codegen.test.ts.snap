@@ -159,7 +159,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
 {
   "lines": [
     {
-      "comment": "Pot 0: linear taper, 0 to 1",
+      "comment": "Knob 1 (POT0): linear taper, 0 to 1",
     },
     {
       "args": [
@@ -182,7 +182,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
 {
   "lines": [
     {
-      "comment": "Switch 0: momentary",
+      "comment": "Switch 1 (SW0): momentary",
     },
     {
       "args": [
@@ -1608,7 +1608,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
 exports[`specific codegen > control.pot antilog taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Pot 0: antilog taper, 0.1 to 0.9, inverted",
+    "comment": "Knob 1 (POT0): antilog taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [
@@ -1682,7 +1682,7 @@ exports[`specific codegen > control.pot antilog taper, inverted, range 0.1-0.9 1
 exports[`specific codegen > control.pot linear taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Pot 0: linear taper, 0.1 to 0.9, inverted",
+    "comment": "Knob 1 (POT0): linear taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [
@@ -1734,7 +1734,7 @@ exports[`specific codegen > control.pot linear taper, inverted, range 0.1-0.9 1`
 exports[`specific codegen > control.pot log taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Pot 0: log taper, 0.1 to 0.9, inverted",
+    "comment": "Knob 1 (POT0): log taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [

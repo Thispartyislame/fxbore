@@ -306,7 +306,7 @@ describe('index params must be whole numbers', () => {
     const d = diagnostics.find((x) => x.code === 'PARAM_NOT_WHOLE_NUMBER')!;
     expect(d.severity).toBe('error');
     expect(d.message).toBe(
-      'Knob number has to be a whole number (like 0, 1 or 2), but it is set to 3.27. Pick one of the numbered choices.',
+      'Knob number has to be a whole number (like 1, 2 or 3), but it is set to 3.27. Pick one of the numbered choices.',
     );
     expect(d.nodeId).toBe('pot');
     expect(d.paramId).toBe('index');
@@ -317,7 +317,7 @@ describe('index params must be whole numbers', () => {
   it('whole pot numbers still lower', () => {
     const { ir, diagnostics } = lower(potGraph(3), DEFS);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(JSON.stringify(ir)).toContain('POT3_SMTH');
+    expect(JSON.stringify(ir)).toContain('POT2_SMTH'); // knob 3 for the user is the chip's POT2
   });
 
   it('a switch number of 1.5 and a pot binding to knob 2.5, 6 or -1 are rejected', () => {
@@ -328,7 +328,7 @@ describe('index params must be whole numbers', () => {
       const b = { kind: 'pot', index, min: -40, max: 0, curve: 'log', smoothingMs: 0, invert: false };
       const r = lower(setParam(m1Patch(), 'gain', 'amount', b as never), DEFS);
       expect(r.diagnostics.find((d) => d.code === 'PARAM_NOT_WHOLE_NUMBER')?.message).toContain(
-        `knob number ${index}`,
+        `knob number ${index + 1}`,
       );
       expect(r.ir.instances).toEqual([]);
     }

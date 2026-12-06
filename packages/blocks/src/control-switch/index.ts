@@ -1,9 +1,10 @@
 import type { BlockDef } from '@fxstudio/contracts';
 import { codegen } from './codegen.ts';
+import { migrateIndexToOneBased } from '../shared/numbering.ts';
 
 export const controlSwitch: BlockDef = {
   type: 'control.switch',
-  version: 1,
+  version: 2,
   category: 'control',
   title: 'Switch',
   inputs: [],
@@ -14,17 +15,17 @@ export const controlSwitch: BlockDef = {
       label: 'Switch number',
       kind: 'number',
       unit: 'none',
-      min: 0,
-      max: 4,
-      default: 0,
+      min: 1,
+      max: 5,
+      default: 1,
       step: 1,
       bindable: false,
       docs: {
-        what: 'Which of the five footswitches this block reads. They are numbered 0 to 4.',
-        low: 'Switch 0 is the first user switch.',
-        mid: 'Switch 2 is the middle one.',
-        high: 'Switch 4 is the last user switch.',
-        sensibleRange: 'Any of 0 to 4. The bypass and tap switches are separate and not used here.',
+        what: 'Which of the five footswitches this block reads. They are numbered 1 to 5, the same as on the Simulator panel.',
+        low: 'Switch 1 is the first user switch.',
+        mid: 'Switch 3 is the middle one.',
+        high: 'Switch 5 is the last user switch.',
+        sensibleRange: 'Any of 1 to 5. The bypass and tap switches are separate and not used here.',
       },
     },
     {
@@ -64,6 +65,7 @@ export const controlSwitch: BlockDef = {
   ],
   cost: { instructions: 8, coreRegs: 1 },
   codegen,
+  migrate: migrateIndexToOneBased,
   docs: {
     oneLiner: 'Reads a footswitch and gives an on/off signal you can use to change your sound.',
     hearIt: { source: 'guitar-clean-loop', params: { mode: 'toggle' } },

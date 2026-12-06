@@ -99,13 +99,13 @@ describe('specific codegen', () => {
     expect(ops(runCodegen(utilGain, {}, ['amount']))).toEqual(['multrr', 'cpy_cc']);
   });
 
-  it('control.pot: identity reads the pot straight into the output', () => {
+  it('control.pot: identity reads the pot straight into the output; knob 1..6 is POT0..POT5', () => {
     expect(runCodegen(controlPot)).toContainEqual({
       op: 'cpy_cs',
       args: [{ sym: 'n::out.out' }, { phys: 'POT0_SMTH' }],
     });
-    expect(ops(runCodegen(controlPot, { index: 5, smooth: false }))).toEqual(['cpy_cs']);
-    expect(runCodegen(controlPot, { index: 5, smooth: false })[1]).toEqual({
+    expect(ops(runCodegen(controlPot, { index: 6, smooth: false }))).toEqual(['cpy_cs']);
+    expect(runCodegen(controlPot, { index: 6, smooth: false })[1]).toEqual({
       op: 'cpy_cs',
       args: [{ sym: 'n::out.out' }, { phys: 'POT5' }],
     });
@@ -182,8 +182,8 @@ describe('specific codegen', () => {
   });
 
   it('control.switch: momentary and toggle (toggle state preset to 0)', () => {
-    expect(ops(runCodegen(controlSwitch, { index: 2 }))).toEqual(['cpy_cs', 'andi', 'sls', 'cpy_cc']);
-    const t = run(controlSwitch, { index: 1, mode: 'toggle' });
+    expect(ops(runCodegen(controlSwitch, { index: 3 }))).toEqual(['cpy_cs', 'andi', 'sls', 'cpy_cc']);
+    const t = run(controlSwitch, { index: 2, mode: 'toggle' }); // switch 2 = SW1
     expect(ops(t.lines)).toEqual(['cpy_cs', 'andi', 'sl', 'sra', 'xor', 'cpy_cc', 'sr', 'cpy_cc']);
     expect(t.lines).toContainEqual({ op: 'andi', args: [{ phys: 'ACC32' }, { imm: 0x0800 }] });
     expect(t.presets).toEqual([{ sym: 'n::state', value: 0, format: 'S.31' }]);
