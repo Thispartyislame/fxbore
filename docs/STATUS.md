@@ -55,10 +55,9 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 1. **Clock cost per instruction (INSCLKs).** It's in no document, and the 2026.1 assembler prints "Estimated
    core usage: NOT IMPLEMENTED YET". Does Experimental Noize publish a table, or can you ask them? Until then
    the "Time per sample" meter shows "unknown".
-2. **Sandbox firmware:** version on your pedals; does it delete or rename slot files after flashing (flash
-   wear, ~10k cycles); is power-cycling acceptable for Audition, or should Audition use the HID bridge?
-3. **Hardware on hand:** Sandbox / dev board / FXCORE-ICP / MCP2221? _(Target OS answered: **Windows and macOS** —
-   Steve, 2026-12-06.)_
+2. **Sandbox firmware version** on your pedal: open `code.py` on the pedal's drive; line 2 says e.g. `# Version 4.6`.
+3. **Sandbox test result** (`test/fixtures/hardware/sandbox-tremolo/README.md`): did the volume pulse, did the
+   light turn blue then blink red without replugging, and how many pulses in 10 seconds (40 = 48 kHz)?
 4. **FV-1 Studio looper code:** where is it and what is its license?
 5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
@@ -74,6 +73,23 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 ## Contract requests from A2
 
 All adopted in contracts 0.6.0 (ADR-013).
+
+## Hardware (Steve, 2026-12-06)
+
+- **Steve has a Sandbox pedal** (shows up as a USB drive; drag-and-drop programming). Backend priority 1 (mass
+  storage) is therefore the first real target. The HID/ICP backends wait until someone has that hardware.
+- Facts from Sandbox firmware 4.6 `code.py` (MIT, read locally):
+  - `output.hex` must be lower-case and is read when the program starts; an empty one means "don't run".
+  - `0.hex`–`F.hex` may be any case. They are flashed at **every** start and never deleted, so the app must
+    delete a slot file once it reports success (flash wear).
+  - Status light: blue = uploading to RAM, red blinking = running from RAM, purple = flashing a slot,
+    green = slot flashed.
+  - The firmware also emulates an FT260 USB-to-I2C bridge over HID. The official tools may therefore be able to
+    talk to it directly (Audition without replugging); UNVERIFIED.
+- Restart on file write is CircuitPython's default behaviour and is not disabled in `boot.py`/`code.py`.
+  **UNVERIFIED** on Steve's pedal, so the instructions say to replug if nothing happens.
+- Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
+  official assembler; 4.00 pulses/s in the emulator).
 
 ## Platform decisions
 
