@@ -36,7 +36,7 @@ a fixture test; files newer than the app are opened read-only with a warning. Pe
 are migrated by `GraphNode.typeVersion` through a `migrate` hook on the `BlockDef`. Audio clips are never
 embedded; snapshots and UI layout are.
 
-## ADR-004 — Use of third-party FXCore code (Proposed; needs Steve)
+## ADR-004 — Use of third-party FXCore code (Resolved by ADR-012: Sandbox port not used)
 
 `ftxnoize/FXCore` has no license, so it is a local test fixture only. `Sandbox-FXCore` is MIT, **but** its
 assembler, emulator and simulator files carry a notice that they are ports of Experimental Noize's proprietary
@@ -103,3 +103,18 @@ unwiring restores the last constant. The inspector then shows "Controlled by <so
 from the binding, so no stored label is needed (A3's label proposal is declined). `PortDef.optional` marks
 inputs that may stay unwired, so the UI doesn't flag them. Brief §4.2 sugar bindings (pot/switch/tap/lfo)
 draw the same way with a ghost source chip.
+
+## ADR-012 — The official assembler is the golden reference, run locally (Accepted)
+
+Steve supplied the official FXCore tools 2026.1. `FXCoreCmdAsm` is a portable .NET 8 program that runs on Linux
+via `dotnet`, so we generate golden `.hex`/`.lst` files ourselves, without guessing or a third-party oracle.
+They live in `docs/reference/golden/` (gitignored), because they are derived from unlicensed fixtures and a
+proprietary tool. Parity tests run wherever `FXCORE_REFERENCE_DIR` holds them and skip with a clear message
+elsewhere (including GitHub CI). A local `scripts/golden.sh` regenerates them when someone has the tools. We
+never commit or redistribute the tools. **This resolves ADR-004:** the Sandbox assembler/emulator port is no
+longer needed for anything and we do not use it. The hex layout and SFR packing are taken from
+"Communicating with the FXCore" and checked byte-for-byte against the golden files; where the two disagree,
+the official assembler's output wins and the disagreement is logged. Backend order changes: an **official
+toolchain shim** (`FXCoreCmdAsm -re / -ee / -x`) comes first for the dev board and ICP, because it already
+speaks the documented protocol over HID. A native FT260 backend waits until we have FTDI's own documentation of
+the bridge.

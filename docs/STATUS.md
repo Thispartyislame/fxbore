@@ -13,6 +13,7 @@
 
 ## Done
 
+- Official tools 2026.1 + Communicating with the FXCore received. Official assembler runs on Linux (.NET 8); golden files for all 20 examples generated (ADR-012). Protocol facts in `docs/FXCORE_FACTS.md`.
 - Instruction Set v1.2 received (local: `docs/reference/FXCore-Instruction-Set-2025.pdf`). A1 resumed on encoder + disassembler.
 - **A3 merged**: editor shell (palette, React Flow canvas, inspector, bottom dock), Immer-patch undo/redo store, port-type-checked wiring with plain-language refusals, two-way code↔block highlighting, chip-usage meters with "Time per sample" first, virtual pedal transport, welcome dialog, Tauri CLI. Runs on fakes behind `apps/desktop/src/services.ts`. 21 tests + Playwright smoke. Screenshot: `apps/desktop/docs/screenshot-m0.png`. Contracts 0.5.0 (ADR-011).
 - **A1 merged**: `.fxc` lexer/parser/expression evaluator (all 20 `Complete_FXC` programs parse with zero diagnostics), ISA table of 54 mnemonics (names and arity only, `encoding: null`), datasheet facts with page citations, Intel HEX reader/writer, golden-parity harness (20 cases skipped until golden `.hex` exist), toolchain/compile/emulator stubs. 110 tests. Main total: 257 passed, 20 skipped.
@@ -38,57 +39,24 @@
 
 ## Questions for Steve (batched)
 
-**Documents needed in `docs/reference/`** (rule zero; nothing below gets guessed):
+**Answered by documents (thank you):** datasheet DS_V1, Instruction Set v1.2, Communicating with the FXCore,
+official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.hex`/`.lst` for all 20
+`Complete_FXC` programs were generated locally with the official assembler (ADR-012). Default I2C address
+0x30 is confirmed. The Sandbox licensing question (old Q7) is moot: we don't use that code.
 
-1. ~~FXCore datasheet~~ **Received (DS_V1).** Facts extracted to `docs/FXCORE_FACTS.md`.
-2. ~~"FXCore Instruction Set"~~ **Received (v1.2, Sept 2025)**: 72 encodings, semantics, full SFR table,
-   reserved words, directives. **Still missing from it:** clock cost (INSCLKs) per instruction, the `.hex`
-   file/header layout and how presets are packed. The official assembler's listing reports clock usage and
-   checksums, so a few **listing files + `.hex` outputs from FXCore Asm** (Q5) would cover both.
-3. **FXCore assembler user guide:** directive syntax (`.rn`, `.equ`, `.mem`, `.sreg`, `.creg`, `.mreg`…),
-   expression grammar and operator precedence, number formats, how presets are packed into the header, and the
-   SFR numbers the datasheet leaves out (NOISE, SAMPLECNT, BOOTSTAT, PRGDBRLD, OFLORLD, TAPSTKRLD, TAPDBRLD,
-   SWDBRLD). Application note AN-4 "Using the Tap Tempo" too, if you have it.
-4. **"Communicating with the FXCore"** (the datasheet's name for the I2C protocol doc): PROG mode, device address (the datasheet says it's set by pins; is `0x30` the Sandbox/eval-board default?), command words for download/execute/
-   write-to-flash/RETURN_0, section order and lengths, checksums, timing, and whether **read-back of a slot**
-   is possible.
-5. **Golden outputs:** the `.hex` that official FXCore Asm writes for each of the 21 programs in
-   `Complete_FXC/` (and the assembler version used). Without these, parity tests run only against a
-   provisional oracle (see Q7).
-6. **Emulator reference:** any hardware captures (input WAV + output WAV per program/pot setting), or access to
-   the official simulator, for emulator parity.
+**Still open:**
 
-**Decisions only you can make:**
-
-7. **Sandbox assembler licensing.** Sandbox-FXCore is MIT, but its assembler, emulator, simulator and
-   `FXCoreProgrammer.js` are ports of Experimental Noize's proprietary `fxcoreasmlite`, licensed for
-   distribution as part of _that_ application. Can we (a) reuse them, (b) run them locally as a black-box
-   oracle for provisional golden files (current plan), or (c) not touch them? Do you have a contact at
-   Experimental Noize who could grant us the same permission?
-8. **Is `gs.experimentalnoize.com` fair game** to study for UX (not code)?
-9. **Sandbox audition behaviour.** The brief says an empty `OUTPUT.HEX` returns the pedal to normal. The
-   Sandbox firmware README says hex files are read only **at boot**, and stopping a RAM program needs
-   `RETURN_0` over its FT260-emulating HID bridge. Which firmware do your pedals run, and is "Audition" allowed to
-   use the HID bridge path?
-10. **Hardware on hand:** which of Sandbox pedal / FT260 eval board / FXCORE-ICP / MCP2221 do you have, so we know
-    what can be tested for real and in what order?
-11. **Target OS for M1 hardware testing** (Windows, macOS, Linux)?
-12. **FV-1 Studio looper code** (brief §4.4): where is it, and what is its license?
-13. **Product decisions:** app name/trademark check for "FXCore Studio", whether we want telemetry-free
-    builds only (assumed yes), and minimum OS versions.
-
-14. **Sandbox firmware version** on your pedals? A4 read `firmware/disk-hid/src/code.py` v4.6: it matches
-    `output.hex` only in lower case, so we write lower-case names (ADR-010).
-15. **Flash wear:** does the firmware delete or rename a slot file (`0.hex`…) after flashing it? If not, the
-    slot is re-flashed on every boot, against a ~10,000-cycle flash endurance (DS_V1 p.5). If so, we'll need a
-    "remove slot files after flashing" step.
-16. Is a host-written `output.hex` ignored until the pedal is power-cycled, and if so is that acceptable for
-    Audition, or should Audition use the HID bridge?
-
-17. **Assembler details** (A1): is the source case-sensitive, what do the `#` and `!` operators mean in
-    expressions, how are `.sreg`/`.creg`/`.mreg` values rounded and packed into the header, and how is `.mem`
-    laid out in delay memory?
-18. **ACC64 halves:** the datasheet diagram labels them ACC64U and ACC64L, but are those the assembler's names?
+1. **Clock cost per instruction (INSCLKs).** It's in no document, and the 2026.1 assembler prints "Estimated
+   core usage: NOT IMPLEMENTED YET". Does Experimental Noize publish a table, or can you ask them? Until then
+   the "Time per sample" meter shows "unknown".
+2. **Sandbox firmware:** version on your pedals; does it delete or rename slot files after flashing (flash
+   wear, ~10k cycles); is power-cycling acceptable for Audition, or should Audition use the HID bridge?
+3. **Hardware on hand:** Sandbox / dev board / FXCORE-ICP / MCP2221? Which OS for first hardware tests?
+   (The official assembler can drive the dev board and ICP; it needs .NET 8.)
+4. **FV-1 Studio looper code:** where is it and what is its license?
+5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
+   versions.
+6. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
 
 ## Resolved between agents
 
