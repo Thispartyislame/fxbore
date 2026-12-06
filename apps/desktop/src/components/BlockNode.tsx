@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { ParamDef, PortDef, PortType } from '@fxstudio/contracts';
+import { portsOf } from '@fxstudio/graph';
 import { inHandle, outHandle, type BlockFlowNode } from '../lib/flow.ts';
 import { formatValue } from '../lib/format.ts';
 
@@ -39,7 +40,9 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
   if (!def) {
     return <div className="block block-missing">Missing block: {node.type}</div>;
   }
-  const rows = Math.max(def.inputs.length, def.outputs.length);
+  // ADR-011: bindable number params are drawn as extra control inputs with the param's id.
+  const { inputs, outputs } = portsOf(node, def);
+  const rows = Math.max(inputs.length, outputs.length);
   return (
     <div
       className={`block cat-${def.category}${selected ? ' is-selected' : ''}`}
@@ -53,8 +56,8 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
       </div>
       <div className="block-ports">
         {Array.from({ length: rows }, (_, i) => {
-          const inp = def.inputs[i];
-          const out = def.outputs[i];
+          const inp = inputs[i];
+          const out = outputs[i];
           return (
             <div className="port-pair" key={i}>
               <div className="port-cell">{inp && <Port port={inp} dir="in" />}</div>
@@ -68,7 +71,7 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
           {def.params.map((p) => {
             const b = node.params[p.id];
             const text =
-              b?.kind === 'const' ? paramSummary(p, b.value) : (b?.kind ?? paramSummary(p, p.default));
+              b?.kind === 'const' ? paramSummary(p, b.value) : b ? 'controlled' : paramSummary(p, p.default);
             return (
               <li key={p.id}>
                 <span>{p.label}</span>

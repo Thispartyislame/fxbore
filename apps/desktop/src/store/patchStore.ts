@@ -169,7 +169,8 @@ export function createPatchStore(
         const g = get().graph;
         const reason = deps.validate(g, from, to);
         if (reason) return reason;
-        commit('Connect', (d) => mutate.connect(d, from, to));
+        // Into a param port (ADR-011) this stores a `wire` binding instead of an edge.
+        commit('Connect', (d) => mutate.connect(d, from, to, deps.defs));
         return null;
       },
 

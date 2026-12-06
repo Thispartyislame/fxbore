@@ -5,6 +5,7 @@ import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from '../lib/format.ts';
 import { RESOURCE_INFO } from '../lib/resources.ts';
 import { LessonCard } from './LessonCard.tsx';
+import { edgeIdFor } from '@fxstudio/graph';
 
 const SLIDER_STEPS = 1000;
 
@@ -47,8 +48,34 @@ function NumberParam({ node, p, value }: { node: GraphNode; p: ParamDef; value: 
 
 function ParamControl({ node, p }: { node: GraphNode; p: ParamDef }) {
   const b = node.params[p.id];
+  const graph = usePatch((s) => s.graph);
+  if (b?.kind === 'wire') {
+    // ADR-011: a wire into the param's port replaces the slider until it's unwired.
+    const src = graph.nodes.find((n) => n.id === b.from.node);
+    const title = src?.label ?? (src && blocks.get(src.type)?.title) ?? b.from.node;
+    const to = { node: node.id, port: p.id };
+    return (
+      <span className="param-bound" data-testid={`bound-${p.id}`}>
+        Controlled by {title}
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => patchStore.getState().removeElements([], [edgeIdFor(b.from, to)])}
+          title="Remove the wire and get the slider back"
+        >
+          Unwire
+        </button>
+      </span>
+    );
+  }
   if (b && b.kind !== 'const') {
-    return <span className="param-bound">Controlled by {b.kind}</span>;
+    const words: Record<string, string> = {
+      pot: 'a knob',
+      switch: 'a switch',
+      tap: 'tap tempo',
+      lfo: 'an LFO',
+    };
+    return <span className="param-bound">Controlled by {words[b.kind] ?? b.kind}</span>;
   }
   const value = b?.kind === 'const' ? b.value : p.default;
   if (p.kind === 'number') return <NumberParam node={node} p={p} value={Number(value)} />;

@@ -94,6 +94,18 @@
   pointer-events: none;
 }
 
+/* ---------- Bound params (ADR-011) ---------- */
+.param-bound {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.btn-small {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 /* ---------- Menus ---------- */
 .menu {
   position: relative;

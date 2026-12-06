@@ -123,4 +123,27 @@ describe('patch store', () => {
     s().addNode('io.input', { x: 0, y: 0 });
     expect(s().future).toHaveLength(0);
   });
+
+  it('wiring into a param port binds the param and unwiring restores the constant (ADR-011)', () => {
+    const { s } = setup();
+    const pot = s().addNode('control.pot', { x: 0, y: 0 });
+    const g = s().addNode('util.gain', { x: 0, y: 0 });
+    s().setParam(g, 'amount', -12);
+    expect(s().connect({ node: pot, port: 'out' }, { node: g, port: 'amount' })).toBeNull();
+    expect(s().graph.edges).toHaveLength(0);
+    expect(s().graph.nodes[1]!.params.amount).toMatchObject({
+      kind: 'wire',
+      from: { node: pot, port: 'out' },
+    });
+    // A second wire into the same param is refused.
+    const pot2 = s().addNode('control.pot', { x: 0, y: 0 });
+    expect(s().connect({ node: pot2, port: 'out' }, { node: g, port: 'amount' })).not.toBeNull();
+    s().removeElements([], [`${pot}.out->${g}.amount`]);
+    expect(s().graph.nodes[1]!.params.amount).toEqual({ kind: 'const', value: -12 });
+    s().undo();
+    expect(s().graph.nodes[1]!.params.amount?.kind).toBe('wire');
+    // Deleting the source block also restores the constant.
+    s().removeElements([pot]);
+    expect(s().graph.nodes.find((n) => n.id === g)!.params.amount).toEqual({ kind: 'const', value: -12 });
+  });
 });

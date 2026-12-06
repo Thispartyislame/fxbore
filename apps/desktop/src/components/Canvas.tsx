@@ -187,8 +187,6 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
         snapGrid={[GRID, GRID]}
         deleteKeyCode={['Delete', 'Backspace']}
         multiSelectionKeyCode={['Meta', 'Control']}
-        fitView
-        fitViewOptions={{ maxZoom: 1.2, padding: 0.3 }}
         minZoom={0.2}
         maxZoom={2.5}
         colorMode={theme}
