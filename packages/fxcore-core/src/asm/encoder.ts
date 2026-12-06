@@ -21,7 +21,7 @@ import type { AsmAst, Expr, InstructionStmt, PresetDirective } from './ast.ts';
 import { evaluate, isSymbolic } from './expr.ts';
 import type { Resolver } from './expr.ts';
 import { isCoreRegister, isMreg } from './names.ts';
-import { convertNumeric, s31Bits } from './operands.ts';
+import { convertNumeric, FRACTION_MAX, s31Bits } from './operands.ts';
 
 export interface MemBlock {
   name: string;
@@ -408,13 +408,15 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
       default: {
         const v = numeric(e, line, M);
         if (v === undefined) return undefined;
-        if (e.kind === 'number' && !Number.isInteger(v) && kind !== 's15' && kind !== 's7') {
-          // Official FXCoreCmdAsm: "Invalid range for a decimal value" (probe e01_int_fraction).
+        if (kind !== 's15' && kind !== 's7' && isBareDecimal(e) && !(v >= -1 && v <= FRACTION_MAX)) {
+          // FXCoreCmdAsm range-checks a bare decimal literal as a fraction in every field, then
+          // truncates it: `andi r0, 0.99` -> 0, `-1.0` -> 0xFFFF, `1.7` is an error, `(1.5)` and
+          // `2.5*2` are fine (probes p31_decimal_literals, e01, e34, e35).
           diagnostics.push(
             err(
               'ASM_OPERAND_RANGE',
-              `${String(v)} is not allowed for ${M}: this operand must be a whole number.`,
-              `A decimal literal is rejected for a ${kind} operand; computed expressions are truncated (probe e01_int_fraction).`,
+              `${String(v)} is not allowed for ${M}: this operand needs a whole number, such as ${Math.trunc(v)}.`,
+              `A bare decimal literal must lie in -1.0 .. 1 - 2^-31 (it is then truncated); write a whole number instead (probe e01_int_fraction).`,
               line,
             ),
           );
@@ -508,6 +510,13 @@ export function encodeProgram(ast: AsmAst): EncodeResult {
 
   diagnostics.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
   return { words: Uint32Array.from(words), listing, presets, memory, diagnostics };
+}
+
+/** A decimal literal written directly as the operand (`0.5`, `-1.0`), not inside parentheses. */
+function isBareDecimal(e: Expr): boolean {
+  if (e.paren) return false;
+  if (e.kind === 'number') return e.text.includes('.');
+  return e.kind === 'unary' && isBareDecimal(e.operand);
 }
 
 function describe(e: Expr): string {

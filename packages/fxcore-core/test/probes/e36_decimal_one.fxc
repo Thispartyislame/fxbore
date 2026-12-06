@@ -1,0 +1,2 @@
+; probe (official: error): 1.0 written in an integer field
+andi r0, 1.0

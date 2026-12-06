@@ -104,7 +104,7 @@ export const NUMERIC_FORMATS: Readonly<Partial<Record<OperandKind, NumericFormat
     kind: 'pitchsel',
     width: 6,
     min: 0,
-    max: 0x3d,
+    max: 0x3f,
     describe: 'a ramp choice built from RMP0/RMP1, L512-L4096 and XF0-XF3',
     source: 'IS v1.2 p.37, p.42',
   },
@@ -155,15 +155,6 @@ export function convertNumeric(kind: OperandKind, value: number, mnemonic: strin
     case 'simm16':
     case 'imm16':
       return { ok: true, bits: v & 0xffff };
-    case 'pitchsel':
-      if (v & 0x02) {
-        return {
-          ok: false,
-          message: `This PITCH setting is not valid: combine one of RMP0/RMP1, one of L512-L4096 and one of XF0-XF3.`,
-          detail: `Selector 0x${v.toString(16)} sets bit 1, which is fixed at 0 in the PITCH encoding (IS v1.2 p.37).`,
-        };
-      }
-      return { ok: true, bits: v };
     default:
       return { ok: true, bits: v };
   }

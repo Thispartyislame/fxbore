@@ -1,0 +1,2 @@
+; probe (official: error): CHR selector above 4 bits
+chr 16, 0

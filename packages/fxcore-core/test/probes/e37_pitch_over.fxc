@@ -1,0 +1,2 @@
+; probe (official: error): PITCH selector above 6 bits
+pitch 0x40, 0

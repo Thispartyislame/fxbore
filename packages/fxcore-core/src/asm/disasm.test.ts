@@ -51,7 +51,7 @@ function randomField(kind: OperandKind, rnd: (n: number) => number, maxOffset: n
     case 'chrsel':
       return rnd(16);
     case 'pitchsel':
-      return rnd(0x40) & ~0x02;
+      return rnd(0x40);
     case 'setsel':
       return rnd(0x40);
   }

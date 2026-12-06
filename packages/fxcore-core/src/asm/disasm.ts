@@ -78,8 +78,8 @@ function decodeOperand(kind: OperandKind, v: number, pc: number, labels: Set<num
     case 'chrsel':
       return `LFO${(v >> 1) & 3}|${v & 1 ? 'COS' : 'SIN'}|${v & 8 ? 'NEG' : 'POS'}`;
     case 'pitchsel':
-      if (v & 2) return undefined;
-      return `RMP${v & 1}|L${512 << ((v >> 2) & 3)}|XF${(v >> 4) & 3}`;
+      // Bit 1 is unused by the IS (p.37) but the official assembler encodes it as written (probe p32).
+      return `RMP${v & 1}|L${512 << ((v >> 2) & 3)}|XF${(v >> 4) & 3}${v & 2 ? '|2' : ''}`;
     case 'setsel':
       return `USER${(v >> 5) & 1}|${v & 31}`;
   }
