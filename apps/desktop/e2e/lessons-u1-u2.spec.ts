@@ -129,7 +129,7 @@ test('u1-l3 When louder breaks', async ({ page }) => {
   await expect(next(page)).toBeEnabled();
   const peak = await settledPeak(page);
   const clip = await page.getByRole('meter', { name: 'Output level' }).getAttribute('class');
-  console.log(`u1-l3: Amount +12 dB on the default test tone -> peak ${peak} dBFS, meter "${clip}"`);
+  console.log(`u1-l3: Amount +12 dB on the default guitar riff -> peak ${peak} dBFS, meter "${clip}"`);
   await next(page).click();
 
   await stepIs(page, 'why');

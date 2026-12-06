@@ -14,6 +14,7 @@ import {
   loopMaxDb,
   openApp,
   peakDb,
+  peaksOver,
   sample,
   setNumber,
 } from './helpers.ts';
@@ -200,8 +201,12 @@ test('the Simulator plays the built-in guitar riff by default, through the real 
   expect(riff).toBeLessThan(-5.8);
   // Switching sound while playing is heard straight away: the -12 dBFS test tone.
   await page.getByTestId('source').selectOption('test:sine');
-  await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeLessThan(-11.5);
-  expect(await peakDb(page)).toBeGreaterThan(-12.5);
+  // (The riff has quiet moments, so wait for a steady -12 dBFS, then check it stays there.)
+  await expect.poll(async () => Math.abs((await peakDb(page)) + 12) < 0.5, { timeout: 5000 }).toBe(true);
+  await page.waitForTimeout(300);
+  const steady = await peaksOver(page.getByTestId('out-meter'), 1000);
+  expect(Math.min(...steady)).toBeGreaterThan(-12.5);
+  expect(Math.max(...steady)).toBeLessThan(-11.5);
 });
 
 test('blocks without a sound demo say why', async ({ page }) => {
