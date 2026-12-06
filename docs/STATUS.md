@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A1 encoder verified independently** (not yet merged): 20/20 golden `.hex` byte-identical (Orchestrator's own script). Differential fuzz vs official assembler, 400 random programs: 222/222 identical when both accept, but **59 false accepts** (preset width, SFR read/write direction, duplicate presets) and **2 false rejects** (ADDI ±40000). A1 is fixing them and adding a permanent fuzz test; merge after 0 mismatches.
 - Official tools 2026.1 + Communicating with the FXCore received. Official assembler runs on Linux (.NET 8); golden files for all 20 examples generated (ADR-012). Protocol facts in `docs/FXCORE_FACTS.md`.
 - Instruction Set v1.2 received (local: `docs/reference/FXCore-Instruction-Set-2025.pdf`). A1 resumed on encoder + disassembler.
 - **A3 merged**: editor shell (palette, React Flow canvas, inspector, bottom dock), Immer-patch undo/redo store, port-type-checked wiring with plain-language refusals, two-way code↔block highlighting, chip-usage meters with "Time per sample" first, virtual pedal transport, welcome dialog, Tauri CLI. Runs on fakes behind `apps/desktop/src/services.ts`. 21 tests + Playwright smoke. Screenshot: `apps/desktop/docs/screenshot-m0.png`. Contracts 0.5.0 (ADR-011).
