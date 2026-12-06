@@ -66,7 +66,10 @@ describe('format', () => {
 
 describe('palette', () => {
   it('groups by category in order and searches docs', () => {
-    expect(filterPalette(BLOCKS, '').map((g) => g.category)).toEqual(['io', 'control']);
+    const cats = filterPalette(BLOCKS, '').map((g) => g.category);
+    expect(cats[0]).toBe('io');
+    expect(cats).toContain('control');
+    expect(new Set(cats).size).toBe(cats.length);
     const vol = filterPalette(BLOCKS, 'volume knob');
     expect(vol.flatMap((g) => g.blocks.map((b) => b.type))).toContain('util.gain');
     expect(filterPalette(BLOCKS, 'zzz')).toEqual([]);
@@ -90,7 +93,10 @@ describe('resources', () => {
   });
   it('lists the top consumers', () => {
     const { report } = compilePatch(wiredGraph());
-    expect(topConsumers(report, 'instructions')[0]?.nodeId).toBe('gain-1');
+    const top = topConsumers(report, 'instructions');
+    const max = Math.max(...Object.values(report.byNode).map((u) => u.instructions ?? 0));
+    expect(top[0]?.amount).toBe(max);
+    expect(top.map((t) => t.amount)).toEqual([...top.map((t) => t.amount)].sort((a, b) => b - a));
   });
 });
 

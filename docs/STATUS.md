@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A2 merged** (contracts 0.3–0.5 adoption, IS v1.2 codegen audit with page citations, 9 M2 blocks with docs, sugar bindings → hidden control nodes, header presets). **Verified by the Orchestrator:** every codegen case (24: each block with defaults and with all params bound, plus 3 pot tapers) was given concrete registers/LFO0/`.mem` and run through the official assembler: **24/24 accepted**, and our assembler's output is **byte-identical on all 24**. Instruction semantics hand-checked against IS v1.2 (WRDLD/INTERP delay addressing, CHR depth in R15[30:16], SLS saturation, one-pole k = 0.2303 at 2 kHz). Two A3 tests that hard-coded the old block set were rewritten to test behaviour. Main: 521 tests, 5 Playwright.
 - **A1 merged** (encoder, `.hex`, disassembler): 20/20 golden byte-identical; differential fuzz vs the official assembler 0 mismatches (A1: 4 seeds × 1000; Orchestrator's independent generator: seeds 7 and 99 × 400). 69 probe programs back every rule. Main: 413 tests.
 - **A3 merged**: real graph/blocks/lowering in the editor, Save/Open, lesson engine (all GoalCheck kinds, hint ladder, reset/skip, progress), first-launch branches, ADR-011 UI. 5 Playwright tests incl. completing u1-l1 by its own steps. Lesson u1-l1 wording fixed; authoring conventions in CURRICULUM.md.
 - Official tools 2026.1 + Communicating with the FXCore received. Official assembler runs on Linux (.NET 8); golden files for all 20 examples generated (ADR-012). Protocol facts in `docs/FXCORE_FACTS.md`.
@@ -34,7 +35,7 @@
 | Agent               | Last merged | Next tasks (not started)                                                                                                                      | Blocked by                         |
 | ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | A1 DSP & Toolchain  | `9816812`   | Idle. Next: emulator (functional; clock costs unknown), allocator + `compile(ir)` so the editor shows real assembly                           | clock cost per instruction (Q1)    |
-| A2 Graph & Blocks   | `2286f74`   | **Running:** contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets (ADR-011 part merged)                          | —                                  |
+| A2 Graph & Blocks   | `abc26fb`   | **Running:** contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets (ADR-011 part merged)                          | —                                  |
 | A3 Editor UI        | `5dc7e2c`   | Idle. Next: "Time per sample" must show **unknown**, not "<1%" (fake estimate breaks the no-guesses rule); then real compile once A1 ships it | —                                  |
 | A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                            | Q9, Q14–Q16; real emulator from A1 |
 
@@ -58,6 +59,19 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
 6. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
+
+## Open UNVERIFIED items from A2 (need hardware or Steve)
+
+- Polarity of `SWITCH` bits (pressed = 1?) and what `TAPTEMPO` reads before the first taps (units assumed: samples).
+- LFO rate coefficients assume 48 kHz (2π·f/fs, DS_V1 p.13); they must be recomputed when the sample rate changes.
+- A bound filter cutoff is linear in the coefficient, not in Hz; smoothing is ignored on non-pot bindings.
+- **CHR uses R15** (IS p.37): A1's allocator must never hand R15 to a wire while a chorus is in the program.
+
+## Contract requests pending (A2 → Orchestrator)
+
+`CodegenContext.preset(target, value, format)`; optional `restore` on wire `ParamBinding`; `connect(g, from, to, defs?, id?)`;
+`loadProject(json, defs?)`; defined LFO/delay sub-symbol conventions (`.S/.C/.F`, bare LFO = CHR selector, delay sym = head
+address; all confirmed accepted by the official assembler) or new `Operand` kinds. `insclks` not in `BlockDef.cost` (unknown, Q1).
 
 ## Resolved between agents
 
