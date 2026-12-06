@@ -108,6 +108,171 @@ pub fn is_within_volumes(path: &Path, volumes: &[Volume]) -> bool {
     volumes.iter().any(|v| is_within(path, Path::new(&v.path)))
 }
 
+/// True if `name` is a file the Sandbox firmware acts on: `output.hex` (exact, lower case) or a slot file
+/// `0.hex`..`F.hex` (any case).
+///
+/// Source: Sandbox-FXCore `firmware/disk-hid/src/code.py` v4.6 (MIT), `find_valid_hex_files()`:
+/// `filename == "output.hex"` is compared exactly; slot names are compared with `filename.upper()` against
+/// `f"{i:X}.hex".upper()` for i in 0..16.
+pub fn is_sandbox_program_name(name: &str) -> bool {
+    if name == "output.hex" {
+        return true;
+    }
+    let b = name.as_bytes();
+    b.len() == 5 && b[0].is_ascii_hexdigit() && name[1..].eq_ignore_ascii_case(".hex")
+}
+
+/// Why a path was refused by [`check_sandbox_program_path`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PathRefusal {
+    /// Not directly inside the root of one of the detected removable volumes (or contains `..`).
+    NotOnVolumeRoot,
+    /// A file name the Sandbox firmware would not act on (e.g. `code.py`, `OUTPUT.HEX`).
+    NotAProgramFile,
+}
+
+impl std::fmt::Display for PathRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            PathRefusal::NotOnVolumeRoot => "not in the top folder of a removable drive",
+            PathRefusal::NotAProgramFile => {
+                "only output.hex and 0.hex..F.hex may be written or removed on a pedal drive"
+            }
+        })
+    }
+}
+
+/// Writes and removals on a pedal's drive are limited to the program files the firmware reads, in the drive's
+/// top folder. The webview can therefore never replace `code.py`/`boot.py` (the pedal's firmware) or touch
+/// any other file on a removable drive, even if a script in the page misbehaves.
+pub fn check_sandbox_program_path(path: &Path, volumes: &[Volume]) -> Result<(), PathRefusal> {
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(PathRefusal::NotOnVolumeRoot);
+    }
+    let parent = path.parent().ok_or(PathRefusal::NotOnVolumeRoot)?;
+    if !volumes.iter().any(|v| Path::new(&v.path) == parent) {
+        return Err(PathRefusal::NotOnVolumeRoot);
+    }
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or(PathRefusal::NotAProgramFile)?;
+    if is_sandbox_program_name(name) {
+        Ok(())
+    } else {
+        Err(PathRefusal::NotAProgramFile)
+    }
+}
+
+/// True if `path` is the root of one of `volumes` (lexical, like [`is_within`]).
+pub fn is_volume_root(path: &Path, volumes: &[Volume]) -> bool {
+    !path.components().any(|c| matches!(c, Component::ParentDir))
+        && volumes.iter().any(|v| Path::new(&v.path) == path)
+}
+
+/// Names of the regular files directly in `dir`, sorted. Sub-folders are skipped.
+pub fn list_file_names(dir: &Path) -> io::Result<Vec<String>> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            out.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Remove a file. Returns `Ok(false)` if it was already gone, so a retried removal is not an error.
+pub fn remove_file_if_exists(path: &Path) -> io::Result<bool> {
+    match fs::remove_file(path) {
+        Ok(()) => {
+            if let Some(dir) = path.parent() {
+                sync_dir(dir);
+            }
+            Ok(true)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Check a file-type extension passed to the save dialog: 1..16 ASCII letters or digits, no dot. Returned in
+/// lower case.
+pub fn normalize_extension(ext: &str) -> Result<String, String> {
+    let ok = !ext.is_empty() && ext.len() <= 16 && ext.bytes().all(|b| b.is_ascii_alphanumeric());
+    if ok {
+        Ok(ext.to_ascii_lowercase())
+    } else {
+        Err(format!("bad file extension {ext:?}"))
+    }
+}
+
+/// Names Windows reserves for devices, with or without an extension (Win32 "Naming Files, Paths, and
+/// Namespaces").
+const WINDOWS_RESERVED: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Longest suggested base name, in characters (well under every OS's 255-byte component limit).
+pub const MAX_BASE_CHARS: usize = 100;
+
+fn trim_spaces_and_dots(s: &str) -> String {
+    s.trim_matches(|c: char| c == ' ' || c == '.').to_string()
+}
+
+/// The file name pre-filled in the save dialog: `name` made safe on Windows and macOS, ending in `.ext`.
+/// Removes path separators, characters Windows forbids (`<>:"/\|?*`) and control characters; trims spaces
+/// and dots from both ends (Windows drops trailing ones); avoids reserved device names; never empty.
+pub fn suggested_file_name(name: &str, ext: &str) -> String {
+    let ext = ext.to_ascii_lowercase();
+    let cleaned: String = name
+        .chars()
+        .filter(|c| !c.is_control() && !"<>:\"/\\|?*".contains(*c))
+        .collect();
+    let mut base = trim_spaces_and_dots(&cleaned);
+    let dotted = format!(".{ext}");
+    if base.len() > dotted.len()
+        && base.is_char_boundary(base.len() - dotted.len())
+        && base[base.len() - dotted.len()..].eq_ignore_ascii_case(&dotted)
+    {
+        base.truncate(base.len() - dotted.len());
+        base = trim_spaces_and_dots(&base);
+    }
+    if base.chars().count() > MAX_BASE_CHARS {
+        let cut: String = base.chars().take(MAX_BASE_CHARS).collect();
+        base = trim_spaces_and_dots(&cut);
+    }
+    if base.is_empty() {
+        base = "pedal".into();
+    }
+    let stem = base.split('.').next().unwrap_or("").to_ascii_uppercase();
+    if WINDOWS_RESERVED.contains(&stem.as_str()) {
+        base.push('_');
+    }
+    format!("{base}.{ext}")
+}
+
+/// The path to write after the user picked `chosen` in a save dialog for files of type `ext`. If the name
+/// doesn't already end in `.ext` (any case), `.ext` is appended, not substituted: "Bright.v2" becomes
+/// "Bright.v2.fxc". (The Windows and macOS dialogs normally add it themselves; GTK's does not.)
+pub fn enforce_extension(chosen: &Path, ext: &str) -> Result<PathBuf, String> {
+    let name = chosen
+        .file_name()
+        .ok_or_else(|| "the chosen path has no file name".to_string())?;
+    let has = chosen
+        .extension()
+        .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(ext));
+    if has {
+        return Ok(chosen.to_path_buf());
+    }
+    let mut new_name = name.to_os_string();
+    new_name.push(".");
+    new_name.push(ext);
+    Ok(chosen.with_file_name(new_name))
+}
+
 /// Removable / external volumes currently mounted. Best effort per platform; the TypeScript backend decides
 /// which of them is a Sandbox (by marker file and label).
 pub fn list_volumes() -> Vec<Volume> {
@@ -485,6 +650,173 @@ mod tests {
     }
 
     #[test]
+    fn sandbox_program_names_match_the_firmware() {
+        for ok in [
+            "output.hex",
+            "0.hex",
+            "9.hex",
+            "A.hex",
+            "F.hex",
+            "a.hex",
+            "f.HEX",
+            "3.Hex",
+        ] {
+            assert!(is_sandbox_program_name(ok), "{ok}");
+        }
+        for bad in [
+            "OUTPUT.HEX",
+            "Output.hex",
+            "G.hex",
+            "10.hex",
+            ".hex",
+            "0.hx",
+            "0.hex.txt",
+            "code.py",
+            "boot.py",
+            "hardware_id.json",
+            "",
+            "0hex",
+            "é.hex",
+        ] {
+            assert!(!is_sandbox_program_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn program_paths_must_sit_in_a_volume_root() {
+        let vols = vec![
+            Volume {
+                path: "/media/u/SANDBOX-FX".into(),
+                label: None,
+            },
+            Volume {
+                path: "/Volumes/SANDBOX-FX 1/".into(),
+                label: None,
+            },
+        ];
+        let check = |p: &str| check_sandbox_program_path(Path::new(p), &vols);
+        assert_eq!(check("/media/u/SANDBOX-FX/output.hex"), Ok(()));
+        assert_eq!(check("/media/u/SANDBOX-FX/C.hex"), Ok(()));
+        assert_eq!(check("/Volumes/SANDBOX-FX 1/7.hex"), Ok(()));
+        assert_eq!(
+            check("/media/u/SANDBOX-FX/code.py"),
+            Err(PathRefusal::NotAProgramFile)
+        );
+        assert_eq!(
+            check("/media/u/SANDBOX-FX/OUTPUT.HEX"),
+            Err(PathRefusal::NotAProgramFile)
+        );
+        assert_eq!(
+            check("/media/u/SANDBOX-FX/lib/output.hex"),
+            Err(PathRefusal::NotOnVolumeRoot)
+        );
+        assert_eq!(
+            check("/media/u/SANDBOX-FX/lib/../output.hex"),
+            Err(PathRefusal::NotOnVolumeRoot)
+        );
+        assert_eq!(check("/tmp/output.hex"), Err(PathRefusal::NotOnVolumeRoot));
+        assert_eq!(check("output.hex"), Err(PathRefusal::NotOnVolumeRoot));
+        assert_eq!(check("/"), Err(PathRefusal::NotOnVolumeRoot));
+        assert!(is_volume_root(Path::new("/media/u/SANDBOX-FX/"), &vols));
+        assert!(!is_volume_root(Path::new("/media/u"), &vols));
+        assert!(!is_volume_root(
+            Path::new("/media/u/SANDBOX-FX/../SANDBOX-FX"),
+            &vols
+        ));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn program_paths_on_windows_drive_roots() {
+        let vols = vec![Volume {
+            path: "E:\\".into(),
+            label: None,
+        }];
+        let check = |p: &str| check_sandbox_program_path(Path::new(p), &vols);
+        assert_eq!(check("E:\\output.hex"), Ok(()));
+        assert_eq!(check("E:\\B.hex"), Ok(()));
+        assert_eq!(check("E:output.hex"), Err(PathRefusal::NotOnVolumeRoot));
+        assert_eq!(
+            check("E:\\lib\\output.hex"),
+            Err(PathRefusal::NotOnVolumeRoot)
+        );
+        assert_eq!(check("E:\\boot.py"), Err(PathRefusal::NotAProgramFile));
+        assert!(is_volume_root(Path::new("E:\\"), &vols));
+    }
+
+    #[test]
+    fn lists_and_removes_files() {
+        let dir = scratch("listremove");
+        fs::write(dir.join("3.hex"), ":00000001FF\n").unwrap();
+        fs::write(dir.join("code.py"), "").unwrap();
+        fs::create_dir(dir.join("lib")).unwrap();
+        assert_eq!(list_file_names(&dir).unwrap(), vec!["3.hex", "code.py"]);
+        assert!(remove_file_if_exists(&dir.join("3.hex")).unwrap());
+        assert!(!remove_file_if_exists(&dir.join("3.hex")).unwrap());
+        assert_eq!(list_file_names(&dir).unwrap(), vec!["code.py"]);
+        assert!(remove_file_if_exists(&dir.join("lib")).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn extensions_are_checked() {
+        assert_eq!(normalize_extension("fxc"), Ok("fxc".into()));
+        assert_eq!(normalize_extension("FXStudio"), Ok("fxstudio".into()));
+        let long = "x".repeat(17);
+        for bad in ["", ".hex", "h/x", "a b", long.as_str(), "hé"] {
+            assert!(normalize_extension(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn suggested_names_are_safe_everywhere() {
+        assert_eq!(suggested_file_name("My pedal", "fxc"), "My pedal.fxc");
+        assert_eq!(suggested_file_name("My pedal.FXC", "fxc"), "My pedal.fxc");
+        assert_eq!(
+            suggested_file_name("a/b\\c:d*e?f\"g<h>i|j", "hex"),
+            "abcdefghij.hex"
+        );
+        assert_eq!(suggested_file_name("  ..trail.. ", "hex"), "trail.hex");
+        assert_eq!(suggested_file_name("", "fxstudio"), "pedal.fxstudio");
+        assert_eq!(suggested_file_name("???", "hex"), "pedal.hex");
+        assert_eq!(suggested_file_name("tab\there\n", "hex"), "tabhere.hex");
+        assert_eq!(suggested_file_name("con", "fxc"), "con_.fxc");
+        assert_eq!(
+            suggested_file_name("LPT1.backup", "fxc"),
+            "LPT1.backup_.fxc"
+        );
+        assert_eq!(suggested_file_name("Écho délai", "fxc"), "Écho délai.fxc");
+        let long = suggested_file_name(&"é".repeat(300), "fxc");
+        assert_eq!(long.chars().count(), MAX_BASE_CHARS + 4);
+    }
+
+    #[test]
+    fn extension_is_appended_when_missing() {
+        let e = |p: &str, x: &str| enforce_extension(Path::new(p), x).unwrap();
+        assert_eq!(
+            e("/home/s/Bright.fxc", "fxc"),
+            PathBuf::from("/home/s/Bright.fxc")
+        );
+        assert_eq!(
+            e("/home/s/Bright.FXC", "fxc"),
+            PathBuf::from("/home/s/Bright.FXC")
+        );
+        assert_eq!(
+            e("/home/s/Bright", "fxc"),
+            PathBuf::from("/home/s/Bright.fxc")
+        );
+        assert_eq!(
+            e("/home/s/Bright.v2", "fxc"),
+            PathBuf::from("/home/s/Bright.v2.fxc")
+        );
+        assert_eq!(
+            e("/home/s/out.hex", "fxc"),
+            PathBuf::from("/home/s/out.hex.fxc")
+        );
+        assert!(enforce_extension(Path::new("/"), "fxc").is_err());
+    }
+
+    #[test]
     fn parses_linux_mountinfo() {
         let text = "\
 22 27 0:21 / /proc rw,relatime - proc proc rw
@@ -662,6 +994,25 @@ map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)
             .filter(|n| n.contains("fxstudio-tmp"))
             .collect();
         assert!(leftovers.is_empty(), "{leftovers:?}");
+
+        // The flash flow on a real FAT volume: write slot file 3.hex, see it listed, remove it after the user
+        // confirms, and check the commands' path rules accept exactly these names here.
+        let root = Path::new(&want);
+        let slot = root.join("3.hex");
+        assert_eq!(check_sandbox_program_path(&slot, &vols), Ok(()));
+        assert_eq!(check_sandbox_program_path(&target, &vols), Ok(()));
+        assert_eq!(
+            check_sandbox_program_path(&root.join("code.py"), &vols),
+            Err(PathRefusal::NotAProgramFile)
+        );
+        assert!(is_volume_root(root, &vols));
+        write_file_atomic(&slot, b":00000001FF\r\n").unwrap();
+        let names = list_file_names(root).unwrap();
+        assert!(names.iter().any(|n| n == "3.hex"), "{names:?}");
+        assert!(remove_file_if_exists(&slot).unwrap());
+        assert!(!remove_file_if_exists(&slot).unwrap());
+        assert!(!list_file_names(root).unwrap().iter().any(|n| n == "3.hex"));
+
         fs::remove_file(&target).unwrap();
     }
 }
