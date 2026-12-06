@@ -1,6 +1,6 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.6.0 · **Updated:** 2026-12-06
+**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
 
 ## M0 exit check
 
@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A1 merged `compile(ir)` + functional emulator.** Allocator (register reuse by live range, R15 kept free for CHR, spill to MREGs), presets, ADR-013 sub-symbols, beginner overflow messages, `ResourceReport.byNode`. A1's own check: 88/88 programs accepted by the official assembler, byte-identical. **Orchestrator's independent check:** 400 random graphs (seed 4242) from the real block library → 332 compiled (68 correctly refused: delay memory or LFOs full), **332/332 accepted by FXCoreCmdAsm and byte-identical**; 3 spill graphs (20–30 filters, with chorus) identical and R15 untouched; emulator vs an independent float model of 20 cascaded filters: max error 1.7e-5. Contracts 0.7.0 (ADR-014). Main: 612 tests.
 - **A2 merged** (contracts 0.3–0.5 adoption, IS v1.2 codegen audit with page citations, 9 M2 blocks with docs, sugar bindings → hidden control nodes, header presets). **Verified by the Orchestrator:** every codegen case (24: each block with defaults and with all params bound, plus 3 pot tapers) was given concrete registers/LFO0/`.mem` and run through the official assembler: **24/24 accepted**, and our assembler's output is **byte-identical on all 24**. Instruction semantics hand-checked against IS v1.2 (WRDLD/INTERP delay addressing, CHR depth in R15[30:16], SLS saturation, one-pole k = 0.2303 at 2 kHz). Two A3 tests that hard-coded the old block set were rewritten to test behaviour. Main: 521 tests, 5 Playwright.
 - **A1 merged** (encoder, `.hex`, disassembler): 20/20 golden byte-identical; differential fuzz vs the official assembler 0 mismatches (A1: 4 seeds × 1000; Orchestrator's independent generator: seeds 7 and 99 × 400). 69 probe programs back every rule. Main: 413 tests.
 - **A3 merged**: real graph/blocks/lowering in the editor, Save/Open, lesson engine (all GoalCheck kinds, hint ladder, reset/skip, progress), first-launch branches, ADR-011 UI. 5 Playwright tests incl. completing u1-l1 by its own steps. Lesson u1-l1 wording fixed; authoring conventions in CURRICULUM.md.
@@ -32,12 +33,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                      | Blocked by                         |
-| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| A1 DSP & Toolchain  | `9816812`   | Idle. Next: emulator (functional; clock costs unknown), allocator + `compile(ir)` so the editor shows real assembly                           | clock cost per instruction (Q1)    |
-| A2 Graph & Blocks   | `abc26fb`   | **Running:** contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets (ADR-011 part merged)                          | —                                  |
-| A3 Editor UI        | `5dc7e2c`   | Idle. Next: "Time per sample" must show **unknown**, not "<1%" (fake estimate breaks the no-guesses rule); then real compile once A1 ships it | —                                  |
-| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                            | Q9, Q14–Q16; real emulator from A1 |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                                           | Blocked by                                            |
+| ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| A1 DSP & Toolchain  | `8aea8df`   | Idle. Next: set `unknown: ['insclks']` (ADR-014), `IRInstance.title` in comments; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH)                                                                           | Q1 clock costs; hardware captures for emulator parity |
+| A2 Graph & Blocks   | `abc26fb`   | Idle. Next: drop `presetOf` cast; set `IRInstance.title`; reject non-integer values for `step: 1` params (pot/switch index) in validation; remaining M2 blocks                                                     | —                                                     |
+| A3 Editor UI        | `5dc7e2c`   | **Next (ready):** switch the editor to real `compile` + emulator: real code pane, real meters ("Time per sample" shows **unknown** via `report.unknown`), `hiddenOwner()` for origins, real sound in the simulator | —                                                     |
+| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                                                                                                 | Q2, Q3                                                |
 
 ## Questions for Steve (batched)
 

@@ -57,6 +57,8 @@ export type IRLine =
 export interface IRInstance {
   nodeId: NodeId;
   blockType: BlockType;
+  /** The block's user-facing title, for comments in generated code (ADR-014). */
+  title?: string;
   resources: ResourceRequest[];
   code: IRLine[];
 }
@@ -64,11 +66,21 @@ export interface IRInstance {
 export interface IRPreset {
   sym: SymbolName;
   value: number;
-  format: string;
+  /** `'S.31'`: a fraction in -1..1 (written with a decimal point); `'int'`: raw register bits. Others are errors (ADR-014). */
+  format: 'S.31' | 'int';
 }
 
 export interface ResourceReport {
   used: Record<ResourceKind, number>;
   available: Record<ResourceKind, number>;
+  /**
+   * Keyed by IR node id. Hidden control nodes created by lowering appear as `owner#param`; consumers map them
+   * back with `hiddenOwner()` from `@fxstudio/graph` (ADR-014). The same holds for `AsmLine.origin.nodeId`.
+   */
   byNode: Record<NodeId, Partial<Record<ResourceKind, number>>>;
+  /**
+   * Kinds whose usage cannot be computed (no documented cost), e.g. `'insclks'` until the per-instruction clock
+   * table exists (ADR-008). The UI shows "unknown" for these and ignores their `used`/`byNode` numbers.
+   */
+  unknown?: ResourceKind[];
 }

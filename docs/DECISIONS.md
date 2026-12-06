@@ -131,3 +131,16 @@ are `LFOn_S`/`_C`/`_F`; for a ramp, `S.R`/`S.F`; a delay `S` is the address of i
 these by giving all 24 A2 codegen cases concrete resources and assembling them with FXCoreCmdAsm 2026.1: 24/24
 accepted, and our assembler's output was byte-identical. Because CHR reads its depth from R15, the allocator must
 not give R15 to a wire in a program that uses CHR. Block `cost` still has no `insclks` (unknown, STATUS Q1).
+
+## ADR-014 — Unknown resource usage, block titles in IR, preset formats (Accepted, contracts 0.7.0)
+
+Proposed by A1 with `compile(ir)`. (1) No document gives the clock cost of each instruction (ADR-008), so a number
+would be a guess. `ResourceReport.unknown?: ResourceKind[]` lists kinds whose usage cannot be computed; the UI shows
+"unknown" for them and ignores their numbers (A1 currently also sets `used.insclks = NaN`). (2) `IRInstance.title?`
+lets generated code be commented with the block's title instead of `blockType (nodeId)`. (3) `IRPreset.format` is
+`'S.31' | 'int'`, the only two forms `compile` accepts. (4) `byNode` and `AsmLine.origin.nodeId` use IR node ids;
+hidden control nodes appear as `owner#param` and the UI maps them with `hiddenOwner()`. (5) `compile` takes an
+optional `opts.delayStyle: 'mem' | 'address'`; both give identical bytes (checked with the official assembler).
+Verification before merge: the Orchestrator compiled 332 random graphs from the real block library (seed 4242)
+plus three register-spill graphs; all were accepted by FXCoreCmdAsm 2026.1 and byte-identical with our assembler,
+and the emulator matched an independent float model of a 20-filter chain within 1.7e-5.
