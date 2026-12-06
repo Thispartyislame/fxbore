@@ -108,6 +108,7 @@ test('the simulator plays the real program, follows edits, and goes silent when 
 }) => {
   await buildInputGainOutput(page);
   await page.getByTestId('tab-sim').click();
+  await page.getByTestId('source').selectOption('test:sine'); // the -12 dBFS test tone
   const status = page.getByTestId('sim-status');
   await expect(status).toHaveText('Press Play to hear your patch run on a simulated FXCore chip.');
 
@@ -145,6 +146,7 @@ test('turning a virtual knob changes what the emulator plays', async ({ page }) 
   await dropBlock(page, 'control.pot', 120, 340);
   await wire(page, port(page, 'pot-1', 'out', 'out'), port(page, 'gain-1', 'in', 'amount'));
   await page.getByTestId('tab-sim').click();
+  await page.getByTestId('source').selectOption('test:sine'); // the -12 dBFS test tone
   await page.getByTestId('play').click();
   await expect(page.getByTestId('sim-status')).toHaveAttribute('data-sim', 'ok');
 

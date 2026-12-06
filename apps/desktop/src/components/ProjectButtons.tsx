@@ -3,10 +3,7 @@ import { useReactFlow } from '@xyflow/react';
 import { loadProject, ProjectLoadError, projectFromGraph, saveProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { useNotice } from '../store/notice.ts';
-
-function safeFileName(name: string): string {
-  return (name.trim() || 'pedal').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.fxstudio';
-}
+import { downloadText, safeBaseName } from '../lib/download.ts';
 
 /** Save/Open `.fxstudio` through the real saveProject/loadProject. Browser download/upload for now. */
 export function ProjectButtons() {
@@ -18,12 +15,7 @@ export function ProjectButtons() {
   const save = () => {
     const g = patchStore.getState().graph;
     const text = saveProject(projectFromGraph(g, getViewport()));
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = safeFileName(g.globals.programName);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(`${safeBaseName(g.globals.programName)}.fxstudio`, text, 'application/json');
   };
 
   const open = async (file: File) => {

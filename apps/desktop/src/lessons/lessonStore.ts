@@ -65,6 +65,11 @@ export interface LessonDeps {
   parsePatch(text: string): PatchGraph;
   storage?: Pick<Storage, 'getItem' | 'setItem'> | undefined;
   play?(source: string): void;
+  /**
+   * True while the simulator is playing the patch. A lesson (or step) that starts while sound is already
+   * playing counts as auditioned: the learner is hearing it, and Play shows "Stop".
+   */
+  isPlaying?(): boolean;
 }
 
 function readProgress(storage: LessonDeps['storage']): Record<string, LessonProgress> {
@@ -132,6 +137,7 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
       if (!a) return;
       const s = a.script.steps[index];
       set({ stepIndex: index, hintLevel: 0, highlight: null, ghost: null, goalMet: false });
+      if (!get().auditioned && deps.isPlaying?.()) set({ auditioned: true });
       if (!s) return;
       if (!(s.textRef in a.sections))
         problem(`Step "${s.id}" points at text "${s.textRef}", which the lesson file doesn't have.`);
@@ -187,7 +193,7 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
         set({
           active: { script, sections: parseSections(markdown), kind },
           aliases: {},
-          auditioned: false,
+          auditioned: deps.isPlaying?.() ?? false,
           finished: false,
           problems: [],
         });

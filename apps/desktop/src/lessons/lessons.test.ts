@@ -158,7 +158,7 @@ describe('lesson content', () => {
   });
 });
 
-function setupEngine(storage = new Map<string, string>()) {
+function setupEngine(storage = new Map<string, string>(), isPlaying?: () => boolean) {
   const patch = createPatchStore({ defs: BLOCKS, validate: (g, f, t) => validateEdge(g, f, t, BLOCKS) });
   const lessons = createLessonStore({
     patch,
@@ -166,6 +166,7 @@ function setupEngine(storage = new Map<string, string>()) {
     patchText: lessonPatchText,
     parsePatch: (t) => loadProject(t).patch,
     storage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => void storage.set(k, v) },
+    ...(isPlaying ? { isPlaying } : {}),
   });
   return { patch, lessons, L: () => lessons.getState(), storage };
 }
@@ -222,6 +223,25 @@ describe('lesson engine on u1-l1', () => {
     expect(L().goalMet).toBe(false);
     L().skip();
     expect(script.steps[L().stepIndex]!.id).toBe('reconnect');
+  });
+
+  it('sound already playing when a lesson starts counts as auditioned (Play shows Stop)', () => {
+    let playing = true;
+    const { L } = setupEngine(new Map(), () => playing);
+    L().start(script, md);
+    expect(script.steps[0]!.goal).toEqual({ kind: 'auditioned' });
+    expect(L().auditioned).toBe(true);
+    expect(L().goalMet).toBe(true);
+
+    // Not playing at the start: the "press Play" goal waits...
+    playing = false;
+    L().start(script, md);
+    expect(L().auditioned).toBe(false);
+    expect(L().goalMet).toBe(false);
+    // ...and a later step entered while playing counts too.
+    playing = true;
+    L().skip();
+    expect(L().auditioned).toBe(true);
   });
 
   it('reports a missing patch instead of guessing', () => {

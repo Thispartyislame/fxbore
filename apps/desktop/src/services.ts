@@ -43,6 +43,8 @@ import {
 
 export type { LoadResult };
 export { ProjectLoadError } from '@fxstudio/graph';
+/** Pure graph builders, for patches the app makes itself (e.g. a block's "Hear it" demo). */
+export { createGraph, connect as connectPorts, portsOf } from '@fxstudio/graph';
 
 export const chipLimits: ChipLimits = FXCORE_LIMITS;
 
@@ -206,6 +208,26 @@ export function asmText(asm: AsmProgram): string {
   return asm.lines.map((l) => l.text).join('\n') + '\n';
 }
 
+/**
+ * The files "Export" writes for a compile result, or null if the patch can't be built into a program.
+ * `.fxc` is exactly the code pane's text (the official FXCore assembler accepts it); `.hex` is the assembled
+ * program as Intel HEX, byte-identical to what the official assembler writes for that source (ADR-012).
+ */
+export function exportFiles(r: CompileResult): { fxc: string; hex: string } | null {
+  if (!r.image) return null;
+  return { fxc: asmText(r.asm), hex: toolchain.toHex(r.image) };
+}
+
+/** Read an Intel HEX file back into a program image (used to check exports). */
+export function imageFromHex(hex: string): ProgramImage {
+  return toolchain.fromHex(hex);
+}
+
+/** Assemble `.fxc` text with our assembler (used to check exports). */
+export function assembleText(fxc: string, name: string): ProgramImage | null {
+  return toolchain.assemble(fxc, { name }).image ?? null;
+}
+
 /** A program with no instructions: every output stays at zero. What the simulator plays when it can't run. */
 let silent: ProgramImage | null = null;
 export function silentImage(): ProgramImage {
@@ -244,20 +266,48 @@ export function loadProject(json: string): LoadResult {
   return loadProjectWithInfo(json);
 }
 
-let engine: AudioEngine | null = null;
+/** An audio engine plus the AudioContext it owns. */
+export interface SimEngineHandle {
+  engine: AudioEngine;
+  /** The rate the AudioContext (and so the emulator inside it) really runs at. */
+  readonly sampleRate: number;
+  /** Stops the engine and closes its AudioContext. */
+  close(): Promise<void>;
+}
+
+/** A new engine whose AudioContext runs at `sampleRate`. Browser only (dynamic import). */
+export async function createSimEngine(sampleRate: number): Promise<SimEngineHandle> {
+  const mod = await import('./audio/engine.ts');
+  return mod.createSimEngine(sampleRate);
+}
+
+let current: SimEngineHandle | null = null;
+let queue: Promise<unknown> = Promise.resolve();
 /**
  * The simulator's audio engine: A4's AudioWorklet host running A1's emulator (ADR-010). Created on first use,
  * so importing this module never touches Web Audio (Node tests import it).
+ *
+ * An AudioContext's sample rate is fixed when it is created, and the emulator inside it is built for that
+ * rate. When the patch's sample rate changes, the old context is stopped and closed and a new one is made.
+ * Calls are queued so two quick changes never leave two contexts alive.
  */
-export async function getAudioEngine(sampleRate = 48000): Promise<AudioEngine> {
-  if (!engine) {
-    const { createSimEngine } = await import('./audio/engine.ts');
-    engine ??= createSimEngine(sampleRate);
-  }
-  return engine;
+export function getAudioEngine(sampleRate = 48000): Promise<SimEngineHandle> {
+  const run = async (): Promise<SimEngineHandle> => {
+    if (current && current.sampleRate === sampleRate) return current;
+    if (current) {
+      const old = current;
+      current = null;
+      await old.close();
+    }
+    current = await createSimEngine(sampleRate);
+    return current;
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => undefined);
+  return p;
 }
 
 /** The engine if Play has been pressed at least once, else null (nothing is created). */
 export function currentAudioEngine(): AudioEngine | null {
-  return engine;
+  return current?.engine ?? null;
 }

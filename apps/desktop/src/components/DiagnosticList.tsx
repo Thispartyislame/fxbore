@@ -1,6 +1,7 @@
 import type { Diagnostic } from '@fxstudio/contracts';
 import { patchStore } from '../store/index.ts';
 import { ownerOf } from '../services.ts';
+import { LearnWhy } from './LearnWhy.tsx';
 
 /** Problems in plain words first; the expert detail is one click deeper. */
 export function DiagnosticList({ diagnostics, testId }: { diagnostics: Diagnostic[]; testId: string }) {
@@ -21,6 +22,7 @@ export function DiagnosticList({ diagnostics, testId }: { diagnostics: Diagnosti
                 Show block
               </button>
             )}
+            <LearnWhy lessonRef={d.lessonRef} />
             {d.detail && (
               <details className="diag-detail">
                 <summary>Technical detail</summary>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react
 import {
   Background,
   BackgroundVariant,
-  Controls,
   MiniMap,
   ViewportPortal,
   ReactFlow,
@@ -60,7 +59,8 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
   const graph = usePatch((s) => s.graph);
   const selection = usePatch((s) => s.selection);
   const showNotice = useNotice((s) => s.show);
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow();
+  const [showMap, setShowMap] = useState(true);
   const loadSeq = usePatch((s) => s.loadSeq);
   // Zoom to fit whenever a whole patch is opened (file, lesson, reset).
   useEffect(() => {
@@ -171,45 +171,90 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
   );
 
   return (
-    <div className="canvas-wrap" data-tour="canvas" onDragOver={onDragOver} onDrop={onDrop}>
-      <ReactFlow<BlockFlowNode, Edge>
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onNodeDragStop={onNodeDragStop}
-        onDelete={onDelete}
-        onConnect={onConnect}
-        onConnectEnd={onConnectEnd}
-        isValidConnection={isValidConnection}
-        snapToGrid
-        snapGrid={[GRID, GRID]}
-        deleteKeyCode={['Delete', 'Backspace']}
-        multiSelectionKeyCode={['Meta', 'Control']}
-        minZoom={0.2}
-        maxZoom={2.5}
-        colorMode={theme}
-        defaultEdgeOptions={{ type: 'default' }}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} />
-        <Controls showInteractive={false} />
-        <MiniMap
-          pannable
-          zoomable
-          nodeClassName={(n) => `mm-node cat-${(n as BlockFlowNode).data.def?.category}`}
-        />
-        <GhostBlock />
-      </ReactFlow>
-      {graph.nodes.length === 0 && (
-        <div className="canvas-empty" aria-hidden="true">
-          <p className="canvas-empty-title">Your pedal is empty</p>
-          <p>
-            Drag <strong>Input</strong> and <strong>Output</strong> from the list on the left, then pull a
-            wire from the dot on the right of Input to the dot on the left of Output.
-          </p>
-        </div>
-      )}
-    </div>
+    <>
+      {/*
+      Zoom buttons sit in their own strip above the canvas, not floating over it: floating controls covered
+      the settings of any block placed in the corner under them (screenshot-m1).
+    */}
+      <div className="canvas-toolbar" role="toolbar" aria-label="Canvas view" data-testid="canvas-toolbar">
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => void zoomIn()}
+          title="Zoom in"
+          aria-label="Zoom in"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => void zoomOut()}
+          title="Zoom out"
+          aria-label="Zoom out"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => void fitView({ maxZoom: 1.2, padding: 0.3 })}
+          title="Zoom so every block fits on screen"
+        >
+          Fit all
+        </button>
+        <span className="spacer" />
+        <button
+          type="button"
+          className={`btn btn-small toggle-btn${showMap ? ' is-on' : ''}`}
+          aria-pressed={showMap}
+          onClick={() => setShowMap((v) => !v)}
+          title="Show or hide the small overview map in the corner"
+        >
+          Overview map
+        </button>
+      </div>
+      <div className="canvas-wrap" data-tour="canvas" onDragOver={onDragOver} onDrop={onDrop}>
+        <ReactFlow<BlockFlowNode, Edge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onNodeDragStop={onNodeDragStop}
+          onDelete={onDelete}
+          onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          isValidConnection={isValidConnection}
+          snapToGrid
+          snapGrid={[GRID, GRID]}
+          deleteKeyCode={['Delete', 'Backspace']}
+          multiSelectionKeyCode={['Meta', 'Control']}
+          minZoom={0.2}
+          maxZoom={2.5}
+          colorMode={theme}
+          defaultEdgeOptions={{ type: 'default' }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} />
+          {showMap && (
+            <MiniMap
+              pannable
+              zoomable
+              nodeClassName={(n) => `mm-node cat-${(n as BlockFlowNode).data.def?.category}`}
+            />
+          )}
+          <GhostBlock />
+        </ReactFlow>
+        {graph.nodes.length === 0 && (
+          <div className="canvas-empty" aria-hidden="true">
+            <p className="canvas-empty-title">Your pedal is empty</p>
+            <p>
+              Drag <strong>Input</strong> and <strong>Output</strong> from the list on the left, then pull a
+              wire from the dot on the right of Input to the dot on the left of Output.
+            </p>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
