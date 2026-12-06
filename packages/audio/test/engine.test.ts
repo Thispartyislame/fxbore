@@ -109,9 +109,8 @@ describe('AudioEngine (fake platform)', () => {
     expect(platform.posted).toContainEqual({ type: 'monitor', mode: 'dry' });
   });
 
-  it('clip and looper sources are not available yet', async () => {
+  it('the looper source is not available yet (clips: clips.test.ts)', async () => {
     const { engine } = setup();
-    await expect(engine.setSource({ kind: 'clip', id: 'x' })).rejects.toThrow(/not available/);
     await expect(engine.setSource({ kind: 'looper' })).rejects.toThrow(/not available/);
   });
 });
