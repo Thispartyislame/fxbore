@@ -1,0 +1,38 @@
+import { useEffect } from 'react';
+import { patchStore } from '../store/index.ts';
+
+export type HistoryAction = 'undo' | 'redo' | null;
+
+/** Pure key mapping: Ctrl/Cmd+Z = undo, Shift+Ctrl/Cmd+Z or Ctrl+Y = redo. */
+export function historyActionFor(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey'>,
+): HistoryAction {
+  if (!(e.ctrlKey || e.metaKey)) return null;
+  const k = e.key.toLowerCase();
+  if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
+  if (k === 'y' && e.ctrlKey && !e.shiftKey) return 'redo';
+  return null;
+}
+
+/** Text fields keep their own native undo. */
+function isTextField(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA') return true;
+  if (t.tagName !== 'INPUT') return false;
+  const type = (t as HTMLInputElement).type;
+  return !['range', 'checkbox', 'radio', 'button'].includes(type);
+}
+
+export function useUndoShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const a = historyActionFor(e);
+      if (!a || isTextField(e.target)) return;
+      e.preventDefault();
+      if (a === 'undo') patchStore.getState().undo();
+      else patchStore.getState().redo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
