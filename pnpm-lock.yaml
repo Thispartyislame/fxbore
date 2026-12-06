@@ -123,6 +123,10 @@ importers:
       immer:
         specifier: ^11.2.14
         version: 11.2.14
+    devDependencies:
+      '@fxstudio/fxcore-core':
+        specifier: workspace:*
+        version: link:../fxcore-core
 
   packages/programmers:
     dependencies:

@@ -117,6 +117,12 @@ describe('specific codegen', () => {
     expect(lines).toMatchSnapshot();
   });
 
+  it('control.pot log taper over the full range writes its output (regression: it used to write nothing)', () => {
+    const lines = runCodegen(controlPot, { taper: 'log' });
+    expect(ops(lines)).toEqual(['cpy_cs', 'multrr', 'cpy_cc']);
+    expect(lines).toContainEqual({ op: 'cpy_cc', args: [{ sym: 'n::out.out' }, { phys: 'ACC32' }] });
+  });
+
   it('control.pot invert of the full range never needs +1.0', () => {
     const lines = runCodegen(controlPot, { invert: true });
     expect(ops(lines)).toEqual(['cpy_cs', 'multri', 'addsi', 'cpy_cc']);

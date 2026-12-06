@@ -39,7 +39,7 @@ export function s15(x: number): number {
  */
 export function emitScale(emit: Emit, src: Operand, factor: number): void {
   if (factor === 1) {
-    emit('cpy_cc', ACC, src);
+    if (!('phys' in src && src.phys === 'ACC32')) emit('cpy_cc', ACC, src);
     return;
   }
   if (factor >= S15_MIN && factor < 1) {
@@ -89,7 +89,8 @@ export function emitShape(emit: Emit, src: Operand, dst: Operand, shape: Shape):
     offset = b;
     scale = a - b;
   }
-  if (base === src && offset === 0 && scale === 1) return false;
+  // Identity only if no taper instruction was emitted (src may itself be ACC32, so compare by taper, not operand).
+  if (shape.taper === 'linear' && offset === 0 && scale === 1) return false;
   emitScale(emit, base, scale);
   if (offset !== 0) emit('addsi', ACC, { imm: s15(offset) });
   emit('cpy_cc', dst, ACC);
