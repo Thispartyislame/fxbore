@@ -1,4 +1,4 @@
-# Contracts v0.5.0
+# Contracts v0.6.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump
@@ -36,18 +36,19 @@ consumes each type, and the rules around them. Changing a contract means: Orches
 
 ## Function surfaces (to be exported by each package)
 
-| Package                 | Export                        | Signature                                                                                                        |
-| ----------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `@fxstudio/fxcore-core` | `toolchain`                   | `Toolchain`                                                                                                      |
-|                         | `compile`                     | `(ir: IR) => { asm: AsmProgram; report: ResourceReport; diagnostics: Diagnostic[] }`                             |
-|                         | `createEmulator`              | `(sampleRate: number) => Emulator`                                                                               |
-|                         | `FXCORE_LIMITS`               | `ChipLimits`                                                                                                     |
-| `@fxstudio/graph`       | `lower`                       | `(g: PatchGraph, defs: ReadonlyMap<BlockType, BlockDef>) => { ir: IR; diagnostics: Diagnostic[] }`               |
-|                         | `validateEdge`                | `(g, from: PortRef, to: PortRef, defs) => Diagnostic \| null`                                                    |
-|                         | `loadProject` / `saveProject` | `(json: string) => ProjectFile` (runs migrations) / `(p: ProjectFile) => string` (stable key order)              |
-| `@fxstudio/blocks`      | `BLOCKS`                      | `ReadonlyMap<BlockType, BlockDef>`                                                                               |
-| `@fxstudio/audio`       | `createAudioEngine`           | `(ctx: AudioContext, factory: EmulatorFactory, opts?) => AudioEngine`                                            |
-| `@fxstudio/programmers` | `BACKENDS`                    | `ProgrammerBackend[]` in priority order; `createBackends({ fs, hexSerializer })` builds them with platform ports |
+| Package                 | Export                        | Signature                                                                                                                 |
+| ----------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `@fxstudio/fxcore-core` | `toolchain`                   | `Toolchain`                                                                                                               |
+|                         | `compile`                     | `(ir: IR) => { asm: AsmProgram; report: ResourceReport; diagnostics: Diagnostic[] }`                                      |
+|                         | `createEmulator`              | `(sampleRate: number) => Emulator`                                                                                        |
+|                         | `FXCORE_LIMITS`               | `ChipLimits`                                                                                                              |
+| `@fxstudio/graph`       | `lower`                       | `(g: PatchGraph, defs: ReadonlyMap<BlockType, BlockDef>) => { ir: IR; diagnostics: Diagnostic[] }`                        |
+|                         | `connect`                     | `(g, from: PortRef, to: PortRef, defs?, id?) => …` — wiring into a param port stores a `wire` binding (ADR-011, ADR-013)  |
+|                         | `validateEdge`                | `(g, from: PortRef, to: PortRef, defs) => Diagnostic \| null`                                                             |
+|                         | `loadProject` / `saveProject` | `(json: string, defs?) => ProjectFile` (runs file and block migrations) / `(p: ProjectFile) => string` (stable key order) |
+| `@fxstudio/blocks`      | `BLOCKS`                      | `ReadonlyMap<BlockType, BlockDef>`                                                                                        |
+| `@fxstudio/audio`       | `createAudioEngine`           | `(ctx: AudioContext, factory: EmulatorFactory, opts?) => AudioEngine`                                                     |
+| `@fxstudio/programmers` | `BACKENDS`                    | `ProgrammerBackend[]` in priority order; `createBackends({ fs, hexSerializer })` builds them with platform ports          |
 
 ## Rules
 
@@ -56,7 +57,8 @@ consumes each type, and the rules around them. Changing a contract means: Orches
    in the pipeline.
 2. **Engineering units at the edges.** `ParamBinding` and `Operand.imm` are in engineering units (Hz, ms, dB, 0..1).
    Only A1 converts to fixed-point.
-3. **Symbols.** IR symbol names are `${nodeId}::${local}`. Only A1 assigns physical registers.
+3. **Symbols.** IR symbol names are `${nodeId}::${local}`. Only A1 assigns physical registers. LFO and delay
+   sub-symbols (`.S`, `.C`, `.F`, `.COS`, `.R`) follow the table in `ir.ts` (ADR-013).
 4. **No hardware facts outside A1** except the I/O protocols A4 implements, and those must cite a document.
 5. **Fakes.** Until A1 ships real implementations, other agents code against the interfaces with local fakes kept
    in their own `test/` folders. Never import another agent's internals; import only the package root.

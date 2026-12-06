@@ -118,3 +118,16 @@ the official assembler's output wins and the disagreement is logged. Backend ord
 toolchain shim** (`FXCoreCmdAsm -re / -ee / -x`) comes first for the dev board and ICP, because it already
 speaks the documented protocol over HID. A native FT260 backend waits until we have FTDI's own documentation of
 the bridge.
+
+## ADR-013 — Codegen presets, wire restore, resource sub-symbols (Accepted, contracts 0.6.0)
+
+Proposed by A2 after the IS v1.2 codegen audit. (1) `CodegenContext.preset(target, value, format)` lets a block
+put a constant into the program header (brief §4.2) instead of spending instructions; A2 already used it through a
+cast, now it is part of the contract. (2) The `wire` `ParamBinding` carries an optional `restore`, the constant put
+back when the wire is removed (ADR-011). (3) `connect(g, from, to, defs?, id?)` and `loadProject(json, defs?)` take
+the block defs so they can tell param ports from edges and run per-block migrations. (4) Resource sub-symbols are
+fixed, documented in `ir.ts`: for a sine LFO `S`, bare `S` in CHR is `LFOn|SIN`, `S.COS` is `LFOn|COS`, `S.S`/`S.C`/`S.F`
+are `LFOn_S`/`_C`/`_F`; for a ramp, `S.R`/`S.F`; a delay `S` is the address of its head. The Orchestrator checked
+these by giving all 24 A2 codegen cases concrete resources and assembling them with FXCoreCmdAsm 2026.1: 24/24
+accepted, and our assembler's output was byte-identical. Because CHR reads its depth from R15, the allocator must
+not give R15 to a wire in a program that uses CHR. Block `cost` still has no `insclks` (unknown, STATUS Q1).

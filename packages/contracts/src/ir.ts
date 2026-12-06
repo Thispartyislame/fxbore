@@ -16,7 +16,16 @@ export interface IR {
   presets: IRPreset[];
 }
 
-/** Symbol names are global: `${nodeId}::${local}`. The allocator maps them to physical resources. */
+/**
+ * Symbol names are global: `${nodeId}::${local}`. The allocator maps them to physical resources.
+ *
+ * Sub-symbols of a resource `S` (ADR-013; each form was assembled by the official FXCoreCmdAsm 2026.1):
+ * - `sineLfo`: `S` as an operand of CHR = `LFOn|SIN`; `S.COS` = `LFOn|COS`; `S.S` / `S.C` / `S.F` = SFRs
+ *   `LFOn_S` / `LFOn_C` / `LFOn_F` (IS v1.2 p.37, p.41).
+ * - `rampLfo`: `S.R` / `S.F` = SFRs `RAMPn_R` / `RAMPn_F` (IS v1.2 p.41).
+ * - `delay`: `S` = the address of the head of the block (IS v1.2 p.28, p.37).
+ * The allocator never assigns R15 as a wire register in a program that uses CHR (IS v1.2 p.37).
+ */
 export type SymbolName = string;
 
 export type ResourceClass = 'coreReg' | 'mreg' | 'delay' | 'sineLfo' | 'rampLfo';

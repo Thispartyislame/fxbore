@@ -29,7 +29,8 @@ export type ParamBinding =
   | { kind: 'switch'; index: 0 | 1 | 2 | 3 | 4; off: number; on: number }
   | ({ kind: 'tap' } & BindingShape)
   | ({ kind: 'lfo'; shape: 'sine' | 'triangle' | 'square' | 'ramp'; rateHz: number } & BindingShape)
-  | ({ kind: 'wire'; from: PortRef } & BindingShape);
+  /** `restore`: the constant to put back when the wire is removed (ADR-011, ADR-013). */
+  | ({ kind: 'wire'; from: PortRef; restore?: number | string | boolean } & BindingShape);
 
 export interface GraphNode {
   id: NodeId;

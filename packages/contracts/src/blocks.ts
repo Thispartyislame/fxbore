@@ -64,6 +64,11 @@ export interface CodegenContext {
   emit(op: string, ...args: Operand[]): void;
   comment(text: string): void;
   raw(text: string): void;
+  /**
+   * Request a program-header preset (.SREG/.CREG/.MREG) for a symbol or settable SFR, instead of spending
+   * instructions on a constant. `value` is in engineering units of `format` (ADR-013).
+   */
+  preset(target: Operand, value: number, format: string): void;
   sampleRate: number;
 }
 

@@ -1,6 +1,6 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.5.0 · **Updated:** 2026-12-06
+**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.6.0 · **Updated:** 2026-12-06
 
 ## M0 exit check
 
@@ -67,11 +67,9 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 - A bound filter cutoff is linear in the coefficient, not in Hz; smoothing is ignored on non-pot bindings.
 - **CHR uses R15** (IS p.37): A1's allocator must never hand R15 to a wire while a chorus is in the program.
 
-## Contract requests pending (A2 → Orchestrator)
+## Contract requests from A2
 
-`CodegenContext.preset(target, value, format)`; optional `restore` on wire `ParamBinding`; `connect(g, from, to, defs?, id?)`;
-`loadProject(json, defs?)`; defined LFO/delay sub-symbol conventions (`.S/.C/.F`, bare LFO = CHR selector, delay sym = head
-address; all confirmed accepted by the official assembler) or new `Operand` kinds. `insclks` not in `BlockDef.cost` (unknown, Q1).
+All adopted in contracts 0.6.0 (ADR-013).
 
 ## Resolved between agents
 
