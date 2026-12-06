@@ -28,7 +28,8 @@ describe('official Complete_FXC examples parse cleanly', () => {
     for (const file of files) {
       for (const s of parseFxc(readFixture(file)).ast.statements) {
         if (s.kind !== 'instruction') continue;
-        if (!lookupIsa(s.mnemonic)) missing.add(s.mnemonic);
+        // Fails if a fixture mnemonic is unknown or has no encoding (IS v1.2 task 1).
+        if (!lookupIsa(s.mnemonic)?.encoding) missing.add(s.mnemonic);
         const set = arity.get(s.mnemonic) ?? new Set<number>();
         set.add(s.operands.length);
         arity.set(s.mnemonic, set);

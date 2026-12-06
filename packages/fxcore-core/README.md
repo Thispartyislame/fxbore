@@ -1,52 +1,62 @@
 # @fxstudio/fxcore-core
 
-A1's package: the FXCore ISA model, assembler, encoder, emulator and allocator. Pure TypeScript with no
-DOM or Node APIs in `src/`.
+A1's package: the FXCore ISA model, assembler, encoder, disassembler, `.hex` container, emulator and
+allocator. Pure TypeScript with no DOM or Node APIs in `src/`.
 
 ## Status
 
-| Part                                                               | State                                                            |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Lexer, parser, expression evaluator, symbol table (`src/asm`)      | works; every `Complete_FXC` example parses with zero diagnostics |
-| Datasheet facts (`src/chip/datasheet.ts`, `src/chip/limits.ts`)    | verified against DS_V1, page cited per fact                      |
-| ISA table (`src/isa`)                                              | mnemonic names and operand counts only, `encoding: null`         |
-| Intel HEX reader/writer (`src/hex`)                                | works (generic format only)                                      |
-| Golden harness (`src/golden`, `test/golden.test.ts`)               | plumbing works; parity cases are `todo` until the encoder exists |
-| `toolchain.assemble`                                               | returns source diagnostics + `ASM_ENCODER_UNAVAILABLE`, no image |
-| `toolchain.toHex` / `fromHex` / `disassemble`, `compile`, emulator | stubs that throw or return a clear diagnostic                    |
+| Part                                                     | State                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Lexer, parser, expressions, symbols (`src/asm`)          | matches the official assembler on all golden files and probes                                                      |
+| ISA table (`src/isa`)                                    | 72 instructions with opcode, operand kinds and fields (IS v1.2), all verified                                      |
+| Encoder, `toolchain.assemble`                            | words, listing, presets, four image sections, digest                                                               |
+| `.hex` container (`src/hex/image.ts`), `toHex`/`fromHex` | byte-identical to FXCoreCmdAsm 2026.1: **20/20 golden files, 18/18 probe outputs**; 16/16 rejected probes rejected |
+| Disassembler, `toolchain.disassemble`                    | round-trips random words of all 72 instructions                                                                    |
+| `compile`, emulator                                      | stubs (clock cost per instruction is still unknown)                                                                |
 
-Tests that need the local reference material read `FXCORE_REFERENCE_DIR` (default
-`/home/user/docs/reference`) and skip with a message when it is missing.
+Tests that need local reference material read `FXCORE_REFERENCE_DIR` (default `/home/user/docs/reference`)
+and skip with a message when it is missing. `test/golden.test.ts` compares the official examples;
+`test/probes.test.ts` runs our own probe programs in `test/probes/`. Their official outputs stay in
+`$FXCORE_REFERENCE_DIR/probes` (not committed, ADR-004). A probe whose first line says `official: error` was
+rejected by the official assembler, and ours must reject it too.
 
-## Verified facts (FXCore datasheet, DS_V1)
+## Rules confirmed by golden files or probes
 
-Instruction slots 1024 (p.7); about 3500 INSCLKs per sample at 48 kHz (p.7); CREGs R0–R15 + ACC32 + FLAGS with
-5-bit encodings 0–15, 16, 17 (p.10); 128 MREGs (p.11); 32768 × 16-bit delay words (p.1, p.12); 4 sine/cos LFOs,
-2 ramps (p.13); 6 pots (p.21); 5 switches (p.18); 2 user outputs (p.20); 16 program slots (p.7); SFR numbers 0–45
-(pp.13, 15, 17, 18, 21); bit fields of FLAGS (p.11), BOOTSTAT (p.12), PIN and SWITCH (p.19); formats S.31, S.63,
-S3.60 (p.10, p.13); LFO, ramp and pitch-shift coefficient formulas (pp.13–14); pot raw bits 30..19, 5-bit
-POTn_K smoothing (pp.21–22).
+- Instruction word: opcode byte in bits 31:24, R field 23:16, M field 15:0 (IS v1.2 p.10).
+- Jump OFFSET = target − pc − 1. Jumping to a label after the last instruction is an error (e02).
+- S.15/S.7 fields: `floor(trunc(v·(2³¹−1)) / 2^(31−N))`. Accepted range −1.0 … 1 − 2⁻³¹, so 1.0 is an error
+  (p02, p11, p15, e04, e06, e10, e14).
+- Integer fields: a decimal literal such as `1.7` is an error (e01), but a computed value is truncated
+  (`0.1*32767` → 0x0CCC, `-7/2` → −3) (p13). Imm16 takes −32768…65535 (e11).
+- Presets: a bare integer literal (`5`, `-1`, `0x10`) or a symbol defined from one is stored raw. Any other
+  value, including `(7)` and `4/2`, is an S.31 fraction `trunc(v·(2³¹−1))`, allowed from −1.0 to 1 − 2⁻³¹.
+  `-0x10` is an error (p03, p12, p16, e03, e05, e12, e13, e15, e16).
+- `.mem` blocks are placed in declaration order from 0, SIZE+1 words each. `name#` = base + size and
+  `name!` = size (golden files, p08).
+- Names, mnemonics and directives are case-insensitive, and redefining a name in another case is an error
+  (p07, e08).
+- Only OFLRLD is accepted. OFLORLD (the datasheet spelling) is an error (p05, e00).
+- No exponent notation (e03, e07). Binary `0b101` works (p17).
+- Expression precedence, from loosest to tightest: shifts < `&`/`|` (one level) < `+ -` < `* /` < `^` (power,
+  left to right) < unary minus. `round` rounds halves to even (p17–p20).
+- SET packs `USERn|bit` as `n<<5 | bit`. `USER0|32` is accepted and encodes as USER1|0 (p14).
+- `.hex` layout: MREG (always 128 words) at 0x0000, CREG at 0x0800, SFR at 0x1000, program at 0x1800. Each
+  region is followed by a little-endian 16-bit sum of its bytes. Records hold 64 bytes, in upper case, with LF
+  line endings. SFR word packing is documented in `src/hex/image.ts`.
+- `TAPLVL` = 0x0001, although it is not in the IS reserved-word list.
 
-## UNVERIFIED facts and the document that would settle each
+## Still UNVERIFIED
 
-| #   | Fact / assumption                                                                                                                                     | Where it lives                    | Resolved by                                |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------ |
-| 1   | Every opcode, instruction encoding and operand field                                                                                                  | `isa/table.ts` (`encoding: null`) | FXCore Instruction Set document            |
-| 2   | Operand count per mnemonic (observed from examples) and operand kinds (all `unknown`)                                                                 | `isa/table.ts`                    | FXCore Instruction Set document            |
-| 3   | INSCLK cost per instruction; saturation and rounding behaviour                                                                                        | not modelled                      | FXCore Instruction Set document            |
-| 4   | INSCLK budget at rates other than 48 kHz (we scale 3500 × 48000 / rate)                                                                               | `chip/limits.ts`                  | Instruction Set doc or Steve               |
-| 5   | Operator precedence and associativity (`\|` < `&` < shifts < `+ -` < `* /` < unary < `^`), `^` = power                                                | `asm/expr.ts`                     | Assembler user guide (expression grammar)  |
-| 6   | Bitwise ops truncate toward zero on unbounded integers (no 32-bit wrap)                                                                               | `asm/expr.ts`                     | Assembler user guide                       |
-| 7   | `round()` rounds half away from zero; function list is only `pi`, `tan`, `round`                                                                      | `asm/expr.ts`                     | Assembler user guide                       |
-| 8   | Names, mnemonics and directives are case-insensitive                                                                                                  | `asm/parser.ts`                   | Assembler user guide                       |
-| 9   | Optional comma between a directive's name and value; label may share a line with an instruction                                                       | `asm/parser.ts`                   | Assembler user guide                       |
-| 10  | Binary `0b…` and exponent `1e-3` literals accepted (not seen in examples)                                                                             | `asm/lexer.ts`                    | Assembler user guide                       |
-| 11  | Meaning of `name#` (end of `.mem` block?) and `name!` (its length?)                                                                                   | `asm/ast.ts`                      | Assembler user guide / Instruction Set doc |
-| 12  | Directive set is only `.rn .equ .mem .sreg .creg .mreg`                                                                                               | `asm/parser.ts`                   | Assembler user guide                       |
-| 13  | Assembler constants seen in examples but not in the datasheet: `taplvl`, `user0/1`, `lfo0/1`, `rmp0/1`, `sin`, `cos`, `neg`, `l4096` (values unknown) | `asm/names.ts`                    | Instruction Set doc / assembler guide      |
-| 14  | How `.equ`/preset values (engineering numbers) are converted and rounded into register bits                                                           | not implemented                   | Assembler user guide (header packing)      |
-| 15  | Delay-memory allocation order for `.mem` blocks                                                                                                       | not implemented                   | Assembler user guide                       |
-| 16  | `.hex` layout: sections, addresses, record length, line endings FXCore Asm writes                                                                     | `hex/intelHex.ts` is generic only | Communicating with the FXCore + golden hex |
-| 17  | Names `ACC64U`/`ACC64L` for the two halves of ACC64 (datasheet only says it is addressable as two regs)                                               | not recognised                    | FXCore Instruction Set document            |
-| 18  | SFR numbers of NOISE, SAMPLECNT, BOOTSTAT and the `.sreg`-only reload registers                                                                       | `chip/datasheet.ts` (`null`)      | FXCore Instruction Set document            |
-| 19  | Whether `multri` (and other immediates) accept values ≥ 1.0; examples only use values below 1                                                         | not checked                       | FXCore Instruction Set document            |
+| Fact                                                                   | Where            | Settled by                 |
+| ---------------------------------------------------------------------- | ---------------- | -------------------------- |
+| INSCLK cost per instruction, and the budget at rates other than 48 kHz | `chip/limits.ts` | Steve / Experimental Noize |
+| Bitwise ops on values beyond 32 bits (we do not wrap)                  | `asm/expr.ts`    | a probe                    |
+| Presets through symbols defined from expressions (`.equ k 4/2`)        | `asm/encoder.ts` | a probe                    |
+| Whether `1.0` written in an integer field is an error                  | `asm/encoder.ts` | a probe                    |
+
+## IS v1.2 errata noticed
+
+- ADDSI's "Use:" line says ADDS (p.15). MACHID's says MACID (p.20).
+- The WRDLD example leaves out the register (p.28).
+- "CREGN" is used but never defined in the notation table.
+- TAPLVL is accepted by the assembler but is not in the reserved-word list (pp.41–43).

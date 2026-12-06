@@ -1,0 +1,17 @@
+; probe: expression operators, precedence and functions
+wrdld r0, 4|2&1
+wrdld r1, 1<<2+1
+wrdld r2, 2^3^2
+wrdld r3, -2^2
+wrdld r4, 0b101
+wrdld r5, round(2.5)
+wrdld r6, -8>>1
+wrdld r7, floor(-2.5)
+wrdld r8, 10/4*4
+wrdld r9, 6-2-1
+wrdld r10, 16/4/2
+wrdld r11, round(-2.5)
+wrdld r12, truncate(-2.7)
+wrdld r13, ceiling(2.1)
+wrdld r14, 1|2+4
+wrdld r15, 0x0F0F & 0x00FF

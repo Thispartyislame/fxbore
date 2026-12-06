@@ -7,7 +7,7 @@ import type { Diagnostic } from '@fxstudio/contracts';
 import { SFRS } from '../chip/datasheet.ts';
 import type { OperandKind } from '../isa/schema.ts';
 import { lookupOpcode } from '../isa/table.ts';
-import { fractionBits } from './operands.ts';
+import { FRACTION_MAX, fractionBits } from './operands.ts';
 
 /** Bits each operand kind occupies, LSB aligned within its field. */
 export const OPERAND_WIDTH: Readonly<Record<OperandKind, number>> = {
@@ -38,7 +38,7 @@ export function fractionText(raw: number, fracBits: number): string {
   const mid = (signed(raw, fracBits + 1) * step + step / 2) / (2 ** 31 - 1);
   for (let digits = 1; digits <= 17; digits++) {
     const v = Number(mid.toPrecision(digits));
-    if (fractionBits(v, fracBits) === raw) return String(v);
+    if (v >= -1 && v <= FRACTION_MAX && fractionBits(v, fracBits) === raw) return String(v);
   }
   return String(mid);
 }
@@ -72,9 +72,9 @@ function decodeOperand(kind: OperandKind, v: number, pc: number, labels: Set<num
     case 's7':
       return fractionText(v, 7);
     case 'offset':
-      if (v === 0) return undefined;
-      labels.add(pc + v);
-      return `L_${pc + v}`;
+      // OFFSET = target - pc - 1 (golden listings; probe p13_jumps: `jmp` to the next line is 0).
+      labels.add(pc + 1 + v);
+      return `L_${pc + 1 + v}`;
     case 'chrsel':
       return `LFO${(v >> 1) & 3}|${v & 1 ? 'COS' : 'SIN'}|${v & 8 ? 'NEG' : 'POS'}`;
     case 'pitchsel':

@@ -1,25 +1,23 @@
 /**
  * Expression parser and evaluator for FXCore assembly operands and directive values.
  *
- * Operators are exactly those used in the official examples. Precedence and
- * associativity are UNVERIFIED (no assembler guide yet); this table is our best reading
- * of the examples, from loosest to tightest:
+ * IS v1.2 p.52 lists the operators (+ - * / ^ << >> | & and parentheses), says << and >> are
+ * arithmetic shifts and ^ is power, but gives no precedence. The table below, loosest to tightest,
+ * is what the official FXCoreCmdAsm does (probes p17_expressions, p18_precedence,
+ * p19_shift_bitwise, p20_add_bitwise):
  *
- *   |            bitwise OR                  (e.g. `sw0|sw1`, `lfo0|sin|neg`)
- *   &            bitwise AND                 (e.g. `a0h&0xffff`)
- *   << >>        shifts                      (e.g. `a0h>>16`)
- *   + -          add, subtract               (e.g. `2^31 - 1`, `tdel+2201`)
- *   * /          multiply, divide
- *   unary - +    negate                      (e.g. `-thresh`)
- *   ^            power, right-associative    (e.g. `2^31`, `(hpdw0)^2`; `^` is NOT xor in the examples)
- *   postfix # !  delay-memory markers        (e.g. `ap1#`, `delay!`)
+ *   << >>        shifts, left to right        (`1<<2|1` = 8, `8>>1<<2` = 16)
+ *   & |          AND and OR, one level, left to right (`4|2&1` = 0, `1&3|4` = 5)
+ *   + -          add, subtract                (`2|2+2` = 6, `4+3&1` = 1)
+ *   * /          multiply, divide (real)      (`10/4*4` = 10)
+ *   ^            power, left to right         (`2^3^2` = 64, `2*3^2` = 18)
+ *   unary - +    negate                       (`-2^2` = 4)
+ *   postfix # !  delay-memory markers         (`ap1#`, `delay!`)
  *   primary      number, name, f(args), ( expr )
  *
- * IS v1.2 p.52 lists the operators (+ - * / ^ << >> | & and parentheses), says << and >> are
- * arithmetic shifts and ^ is power, but gives no precedence table: the order above is UNVERIFIED.
  * Arithmetic is IEEE double. Bitwise operators and shifts truncate toward zero to an integer and
- * work on unbounded integers (BigInt), so >> is arithmetic; whether the assembler wraps to 32 or
- * 64 bits is UNVERIFIED.
+ * work on unbounded integers (BigInt), so >> is arithmetic (`-8>>1` = -4, probe p17); whether the
+ * assembler wraps to 32 or 64 bits is UNVERIFIED. round() rounds half to even (probes p17, p18).
  */
 import type { Diagnostic } from '@fxstudio/contracts';
 import type { BinaryOp, Expr, Span } from './ast.ts';
@@ -55,7 +53,13 @@ export class ExprSyntaxError extends Error {
 
 const span = (t: Token): Span => ({ line: t.line, col: t.col });
 
-const BINARY_LEVELS: readonly (readonly BinaryOp[])[] = [['|'], ['&'], ['<<', '>>'], ['+', '-'], ['*', '/']];
+const BINARY_LEVELS: readonly (readonly BinaryOp[])[] = [
+  ['<<', '>>'],
+  ['&', '|'],
+  ['+', '-'],
+  ['*', '/'],
+  ['^'],
+];
 
 /** Parse one expression. Throws ExprSyntaxError on malformed input. */
 export function parseExpr(cur: TokenCursor): Expr {
@@ -81,18 +85,7 @@ function parseUnary(cur: TokenCursor): Expr {
     cur.next();
     return { kind: 'unary', op: t.text, operand: parseUnary(cur), span: span(t) };
   }
-  return parsePower(cur);
-}
-
-function parsePower(cur: TokenCursor): Expr {
-  const base = parsePostfix(cur);
-  if (cur.isOp('^')) {
-    cur.next();
-    // Right-associative; the exponent may carry a sign (`2^-1`).
-    const exponent = parseUnary(cur);
-    return { kind: 'binary', op: '^', left: base, right: exponent, span: base.span };
-  }
-  return base;
+  return parsePostfix(cur);
 }
 
 function parsePostfix(cur: TokenCursor): Expr {
@@ -180,8 +173,17 @@ export const EXPR_FUNCTIONS: Readonly<Record<string, { arity: number; fn: (...a:
   log2: { arity: 1, fn: (x) => Math.log2(x) },
   floor: { arity: 1, fn: (x) => Math.floor(x) },
   ceiling: { arity: 1, fn: (x) => Math.ceil(x) },
-  // "math rounding rules": we round halves away from zero. UNVERIFIED tie-breaking.
-  round: { arity: 1, fn: (x) => Math.sign(x) * Math.round(Math.abs(x)) },
+  // Halves go to the even neighbour: round(2.5) = 2, round(3.5) = 4, round(-2.5) = -2 (probes p17, p18).
+  round: {
+    arity: 1,
+    fn: (x) => {
+      const f = Math.floor(x);
+      const d = x - f;
+      if (d < 0.5) return f;
+      if (d > 0.5) return f + 1;
+      return f % 2 === 0 ? f : f + 1;
+    },
+  },
   truncate: { arity: 1, fn: (x) => Math.trunc(x) },
   abs: { arity: 1, fn: (x) => Math.abs(x) },
   fact: {
