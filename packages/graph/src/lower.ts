@@ -21,8 +21,8 @@ import { validateGraph } from './validate.ts';
  * Graph -> IR lowering (CONTRACTS.md, ADR-005).
  *
  * Conventions decided here (documented for A1):
- * - Every output port gets a symbol `${nodeId}::out.${port}` (core register, `persistent` because
- *   downstream instances read it after the producer's code ends).
+ * - Every output port gets a symbol `${nodeId}::out.${port}` (core register, lifetime `wire`: live from the
+ *   producer until its last consumer in the same sample, ADR-009).
  * - An unconnected input reads a zero register `${nodeId}::in.${port}.zero`, preset to 0.
  * - `param(id)` for a constant folds to `{ imm }` in engineering units, clamped to the param range.
  *   Params with unit `dB` are handed to codegen as a linear amplitude ratio (10^(dB/20)), both when constant
@@ -181,7 +181,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       if (!resources.some((x) => x.sym === r.sym)) resources.push(r);
     };
     for (const p of w.def.outputs) {
-      addRes({ sym: outSym(id, p.id), cls: 'coreReg', lifetime: 'persistent' });
+      addRes({ sym: outSym(id, p.id), cls: 'coreReg', lifetime: 'wire' });
     }
     const paramDef = (pid: string): ParamDef => {
       const p = w.def.params.find((x) => x.id === pid);

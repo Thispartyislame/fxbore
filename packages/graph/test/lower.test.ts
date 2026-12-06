@@ -57,7 +57,7 @@ describe('lower', () => {
     const { ir } = lower(m1Patch(), DEFS);
     const pot = ir.instances[0]!;
     expect(pot.blockType).toBe('control.pot');
-    expect(pot.resources).toEqual([{ sym: 'gain#amount::out.out', cls: 'coreReg', lifetime: 'persistent' }]);
+    expect(pot.resources).toEqual([{ sym: 'gain#amount::out.out', cls: 'coreReg', lifetime: 'wire' }]);
     expect(pot.code).toContainEqual({ op: 'cpy_cs', args: [{ phys: 'ACC32' }, { phys: 'POT0_SMTH' }] });
     expect(pot.code).toContainEqual({ op: 'addsi', args: [{ phys: 'ACC32' }, { imm: dbToRatio(-40) }] });
     const gain = ir.instances[2]!;
