@@ -1,4 +1,4 @@
-# Contracts v0.2.0
+# Contracts v0.3.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump

@@ -1,0 +1,196 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`lower > M1 patch: IR snapshot 1`] = `
+{
+  "instances": [
+    {
+      "blockType": "control.pot",
+      "code": [
+        {
+          "comment": "Pot 0: log taper, 0.01 to 1.9952623149688795",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "POT0_SMTH",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 1.9852623149688795,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain#amount::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "gain#amount",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "gain#amount::out.out",
+        },
+      ],
+    },
+    {
+      "blockType": "io.input",
+      "code": [
+        {
+          "comment": "Input: read left and right audio in",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.l",
+            },
+            {
+              "phys": "IN0",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.r",
+            },
+            {
+              "phys": "IN1",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+      ],
+      "nodeId": "in",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "in::out.l",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "in::out.r",
+        },
+      ],
+    },
+    {
+      "blockType": "util.gain",
+      "code": [
+        {
+          "comment": "Gain: out = in * amount",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.l",
+            },
+            {
+              "sym": "gain#amount::out.out",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+      ],
+      "nodeId": "gain",
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "gain::out.out",
+        },
+      ],
+    },
+    {
+      "blockType": "io.output",
+      "code": [
+        {
+          "comment": "Output: write left and right audio out",
+        },
+        {
+          "args": [
+            {
+              "phys": "OUT0",
+            },
+            {
+              "sym": "gain::out.out",
+            },
+          ],
+          "op": "cpy_sc",
+        },
+        {
+          "args": [
+            {
+              "phys": "OUT1",
+            },
+            {
+              "sym": "in::out.r",
+            },
+          ],
+          "op": "cpy_sc",
+        },
+      ],
+      "nodeId": "out",
+      "resources": [],
+    },
+  ],
+  "irVersion": 1,
+  "name": "First sound",
+  "presets": [],
+  "sampleRate": 48000,
+}
+`;

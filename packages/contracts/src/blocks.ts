@@ -1,5 +1,5 @@
 import type { BlockType, LessonId } from './common.ts';
-import type { PortType } from './graph.ts';
+import type { ParamBinding, PortType } from './graph.ts';
 import type { ResourceKind } from './chip.ts';
 import type { Operand, ResourceRequest } from './ir.ts';
 
@@ -78,4 +78,8 @@ export interface BlockDef {
   codegen(ctx: CodegenContext): void;
   docs: BlockDocs;
   ui?: { icon?: string; accent?: string };
+  /** true for blocks holding state across samples (delays, filters' memory): a feedback loop through one is legal. */
+  breaksCycles?: boolean;
+  /** Upgrade a node's params saved with an older `version` (ADR-003, ADR-009). */
+  migrate?(params: Record<string, ParamBinding>, fromVersion: number): Record<string, ParamBinding>;
 }

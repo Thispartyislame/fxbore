@@ -1,0 +1,202 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`project file > migrates the v0 fixture to the current schema 1`] = `
+"{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "e1",
+        "to": {
+          "node": "gain",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "gain",
+          "port": "out"
+        },
+        "id": "e2",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      },
+      {
+        "from": {
+          "node": "in",
+          "port": "r"
+        },
+        "id": "e3",
+        "to": {
+          "node": "out",
+          "port": "r"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Old Boost",
+      "sampleRate": 48000
+    },
+    "id": "legacy",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 40
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "gain",
+        "params": {
+          "amount": {
+            "kind": "const",
+            "value": 6
+          }
+        },
+        "position": {
+          "x": 200,
+          "y": 40
+        },
+        "type": "util.gain",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 400,
+          "y": 40
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
+"
+`;
+
+exports[`project file > saves with sorted keys, 2-space indent and a trailing newline 1`] = `
+"{
+  "appVersion": "0.1.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in.l->gain.in",
+        "to": {
+          "node": "gain",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "gain",
+          "port": "out"
+        },
+        "id": "gain.out->out.l",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      },
+      {
+        "from": {
+          "node": "in",
+          "port": "r"
+        },
+        "id": "in.r->out.r",
+        "to": {
+          "node": "out",
+          "port": "r"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "First sound",
+      "sampleRate": 48000
+    },
+    "id": "m1",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "gain",
+        "params": {
+          "amount": {
+            "curve": "log",
+            "index": 0,
+            "invert": false,
+            "kind": "pot",
+            "max": 6,
+            "min": -40,
+            "smoothingMs": 10
+          }
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "util.gain",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
+"
+`;

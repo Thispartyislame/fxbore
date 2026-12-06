@@ -11,6 +11,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fxstudio/contracts": "workspace:*"
+    "@fxstudio/contracts": "workspace:*",
+    "immer": "^11.2.14"
+  },
+  "devDependencies": {
+    "@fxstudio/blocks": "workspace:*"
   }
 }

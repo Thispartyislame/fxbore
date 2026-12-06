@@ -1,0 +1,128 @@
+/**
+ * Platform file-system access for mass-storage backends. Injected so backends are testable with an in-memory
+ * fake (`MemoryFileSystem`) and backed in the app by Tauri commands (`createTauriFileSystemPort`).
+ */
+
+export interface VolumeInfo {
+  /** Mount point / drive root, e.g. "/media/steve/SANDBOX-FX" or "E:\\". */
+  path: string;
+  /** File-system volume label, if the OS reports one. */
+  label?: string;
+}
+
+export interface FileSystemPort {
+  /** Mounted removable volumes. Implementations may also return fixed volumes; backends filter. */
+  listVolumes(): Promise<VolumeInfo[]>;
+  readText(path: string): Promise<string>;
+  /** Write via temp file + fsync + rename, so a half-written program is never left on the drive. */
+  writeFileAtomic(path: string, contents: string): Promise<void>;
+  exists(path: string): Promise<boolean>;
+}
+
+/** Join a volume root and a file name using the root's separator style (Windows or POSIX). */
+export function joinPath(root: string, name: string): string {
+  const sep = root.includes('\\') && !root.includes('/') ? '\\' : '/';
+  return root.endsWith(sep) ? root + name : root + sep + name;
+}
+
+/** Signature of Tauri's `invoke` (from `@tauri-apps/api/core`), injected to avoid a hard dependency. */
+export type InvokeFn = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+
+/** `FileSystemPort` backed by the commands in `apps/desktop/src-tauri/src/lib.rs`. */
+export function createTauriFileSystemPort(invoke: InvokeFn): FileSystemPort {
+  return {
+    listVolumes: () => invoke<VolumeInfo[]>('list_volumes'),
+    readText: (path) => invoke<string>('read_text_file', { path }),
+    writeFileAtomic: (path, contents) => invoke<void>('write_file_atomic', { path, contents }),
+    exists: (path) => invoke<boolean>('path_exists', { path }),
+  };
+}
+
+/** Port used when no platform is available (plain browser, tests): no volumes, every access fails. */
+export const NULL_FILE_SYSTEM: FileSystemPort = {
+  listVolumes: async () => [],
+  readText: async (path) => {
+    throw new Error(`No file system available (reading ${path})`);
+  },
+  writeFileAtomic: async (path) => {
+    throw new Error(`No file system available (writing ${path})`);
+  },
+  exists: async () => false,
+};
+
+/**
+ * Picks the Tauri-backed port when running inside the desktop shell, otherwise `NULL_FILE_SYSTEM`.
+ * Resolved on every call so module load order doesn't matter.
+ */
+export function createDefaultFileSystemPort(): FileSystemPort {
+  const resolve = (): FileSystemPort => {
+    const internals = (globalThis as { __TAURI_INTERNALS__?: { invoke?: InvokeFn } }).__TAURI_INTERNALS__;
+    return internals?.invoke ? createTauriFileSystemPort(internals.invoke) : NULL_FILE_SYSTEM;
+  };
+  return {
+    listVolumes: () => resolve().listVolumes(),
+    readText: (p) => resolve().readText(p),
+    writeFileAtomic: (p, c) => resolve().writeFileAtomic(p, c),
+    exists: (p) => resolve().exists(p),
+  };
+}
+
+/**
+ * In-memory `FileSystemPort` for tests and for the browser-only dev build. Paths are matched
+ * case-insensitively, like FAT, which is what the Sandbox's CIRCUITPY drive uses.
+ */
+export class MemoryFileSystem implements FileSystemPort {
+  readonly volumes: VolumeInfo[] = [];
+  /** Keyed by lower-cased path; value keeps the name as written. */
+  private readonly files = new Map<string, { path: string; contents: string }>();
+  /** Every completed write, in order, for assertions. */
+  readonly writes: { path: string; contents: string }[] = [];
+  /** When set, the next write throws this error (simulates an unplugged drive). */
+  failNextWrite: Error | null = null;
+
+  addVolume(volume: VolumeInfo, files: Record<string, string> = {}): this {
+    this.volumes.push(volume);
+    for (const [name, contents] of Object.entries(files)) this.set(joinPath(volume.path, name), contents);
+    return this;
+  }
+
+  set(path: string, contents: string): void {
+    this.files.set(path.toLowerCase(), { path, contents });
+  }
+
+  get(path: string): string | undefined {
+    return this.files.get(path.toLowerCase())?.contents;
+  }
+
+  /** Stored file name (with original case) for a path, if present. */
+  storedName(path: string): string | undefined {
+    return this.files.get(path.toLowerCase())?.path;
+  }
+
+  async listVolumes(): Promise<VolumeInfo[]> {
+    return this.volumes.map((v) => ({ ...v }));
+  }
+
+  async readText(path: string): Promise<string> {
+    const f = this.files.get(path.toLowerCase());
+    if (!f) throw new Error(`ENOENT: ${path}`);
+    return f.contents;
+  }
+
+  async writeFileAtomic(path: string, contents: string): Promise<void> {
+    if (this.failNextWrite) {
+      const e = this.failNextWrite;
+      this.failNextWrite = null;
+      throw e;
+    }
+    // FAT keeps the original name's case when overwriting an existing entry; mimic a fresh write instead,
+    // which is what our temp-file + rename does.
+    this.set(path, contents);
+    this.writes.push({ path, contents });
+  }
+
+  async exists(path: string): Promise<boolean> {
+    const key = path.toLowerCase();
+    return this.files.has(key) || this.volumes.some((v) => v.path.toLowerCase() === key);
+  }
+}
