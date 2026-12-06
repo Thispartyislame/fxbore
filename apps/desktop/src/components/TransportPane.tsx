@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AudioEngine, ControlState, Meter, TestSignal } from '@fxstudio/contracts';
-import { getAudioEngine, simImage, type CompileResult } from '../services.ts';
+import { getAudioEngine, simImage, type CompileResult, type SimEngineHandle } from '../services.ts';
+import { usePlayer } from '../store/player.ts';
 import { useCompiled, usePatch } from '../store/index.ts';
 import { Knob } from './Knob.tsx';
 import { lessonStore } from '../lessons/index.ts';
@@ -42,7 +43,8 @@ function statusText(running: boolean, compiled: CompileResult, error: string | n
 export function TransportPane() {
   const compiled = useCompiled();
   const sampleRate = usePatch((s) => s.graph.globals.sampleRate);
-  const [engine, setEngine] = useState<AudioEngine | null>(null);
+  const [handle, setHandle] = useState<SimEngineHandle | null>(null);
+  const engine: AudioEngine | null = handle?.engine ?? null;
   const [running, setRunning] = useState(false);
   const [source, setSource] = useState<TestSignal>('sine');
   const [controls, setControls] = useState<ControlState>(initialControls);
@@ -84,15 +86,49 @@ export function TransportPane() {
     return () => clearTimeout(t);
   }, [engine, running, compiled]);
 
+  /** Get the engine for the patch's sample rate (a new AudioContext if the rate changed), load and start. */
+  const startAt = async (rate: number) => {
+    usePlayer.getState().claim('patch');
+    const h = await getAudioEngine(rate);
+    setHandle(h);
+    const e = h.engine;
+    e.setControls(controls);
+    e.setMonitor('wet');
+    await loadInto(e, latest.current, true);
+    await e.setSource({ kind: 'test', signal: source });
+    await e.start();
+    setRunning(true);
+  };
+
+  // A "Hear it" demo took the engine: the patch is no longer playing.
+  const owner = usePlayer((s) => s.owner);
+  useEffect(() => {
+    if (running && owner !== 'patch') {
+      setRunning(false);
+      setMeter(null);
+    }
+  }, [owner, running]);
+
+  // The AudioContext's rate is fixed when it is made: when the patch's sample rate changes, rebuild it.
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  useEffect(() => {
+    if (!handle || handle.sampleRate === sampleRate) return;
+    if (runningRef.current) {
+      startAt(sampleRate).catch((err: unknown) =>
+        setError(
+          `The simulator couldn't switch to ${sampleRate} Hz on this computer. (${err instanceof Error ? err.message : String(err)})`,
+        ),
+      );
+    } else {
+      // Not playing: close the old context now; the next Play makes one at the new rate.
+      void getAudioEngine(sampleRate).then(setHandle);
+    }
+  }, [handle, sampleRate]);
+
   const play = async () => {
     try {
-      const e = engine ?? (await getAudioEngine(sampleRate));
-      setEngine(e);
-      e.setControls(controls);
-      await loadInto(e, latest.current, true);
-      await e.setSource({ kind: 'test', signal: source });
-      await e.start();
-      setRunning(true);
+      await startAt(sampleRate);
       lessonStore.getState().markAuditioned();
     } catch (err) {
       setError(
@@ -102,6 +138,7 @@ export function TransportPane() {
   };
   const stop = async () => {
     await engine?.stop();
+    usePlayer.getState().release('patch');
     setRunning(false);
     setMeter(null);
   };
@@ -161,6 +198,7 @@ export function TransportPane() {
           data-testid="sim-status"
           data-sim={error ? 'error' : compiled.sim.ok ? 'ok' : compiled.sim.reason}
           data-loaded={running ? (loadedDigest ?? '') : ''}
+          data-rate={handle ? String(handle.sampleRate) : ''}
           title={!error && !compiled.sim.ok ? compiled.sim.detail : undefined}
         >
           {statusText(running, compiled, error)}

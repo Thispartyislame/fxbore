@@ -5,6 +5,7 @@ import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { formatValue, fromSlider, toSlider, unitLabel } from '../lib/format.ts';
 import { RESOURCE_INFO } from '../lib/resources.ts';
 import { LessonCard } from './LessonCard.tsx';
+import { HearIt } from './HearIt.tsx';
 import { edgeIdFor } from '@fxstudio/graph';
 
 const SLIDER_STEPS = 1000;
@@ -203,6 +204,7 @@ export function Inspector() {
           <p className="one-liner" data-testid="one-liner">
             {def.docs.oneLiner}
           </p>
+          <HearIt def={def} node={node} />
           <LearnMore def={def} nodeId={node.id} />
         </header>
         {def.params.length === 0 ? (

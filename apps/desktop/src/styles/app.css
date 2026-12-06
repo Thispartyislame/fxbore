@@ -117,6 +117,8 @@ code {
   grid-area: canvas;
   position: relative;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .inspector {
   grid-area: inspector;
@@ -196,6 +198,11 @@ code {
 .btn-primary:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
+}
+.btn-small {
+  padding: 2px 8px;
+  font-size: 12.5px;
+  min-width: 28px;
 }
 .toggle-btn.is-on {
   border-color: var(--accent);
@@ -280,9 +287,18 @@ code {
 }
 
 /* ---------- Canvas ---------- */
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
 .canvas-wrap {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 .react-flow {
   --xy-background-color: var(--bg);
@@ -968,4 +984,74 @@ p.meter-warn {
 .budget-chip.meter-unknown strong {
   color: var(--text-dim);
   font-style: italic;
+}
+
+/* ---------- Code pane export ---------- */
+.code-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.code-head .pane-hint {
+  flex: 1;
+}
+.code-export {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ---------- Hear it ---------- */
+.hear-it {
+  margin: 8px 0 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.hear-it-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.seg {
+  padding: 4px 10px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.seg + .seg {
+  border-left: 1px solid var(--border);
+}
+.seg.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.seg:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hear-it-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.hear-it-note,
+.hear-it-none {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.hear-it-note.is-problem {
+  color: var(--warn);
 }

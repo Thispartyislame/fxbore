@@ -2,9 +2,21 @@ import { useEffect, useMemo, useRef } from 'react';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { linesForNodes } from '../lib/code.ts';
 import { DiagnosticList } from './DiagnosticList.tsx';
+import { exportFiles } from '../services.ts';
+import { downloadText, safeBaseName } from '../lib/download.ts';
 
 export function CodePane() {
-  const { asm, diagnostics } = useCompiled();
+  const compiled = useCompiled();
+  const { asm, diagnostics } = compiled;
+  const programName = usePatch((s) => s.graph.globals.programName);
+  const files = useMemo(() => exportFiles(compiled), [compiled]);
+  const why = files
+    ? undefined
+    : "Fix the problems listed below first: this patch can't be built into a chip program yet.";
+  const save = (ext: 'fxc' | 'hex') => {
+    if (!files) return;
+    downloadText(`${safeBaseName(programName)}.${ext}`, files[ext]);
+  };
   const selected = usePatch((s) => s.selection.nodes);
   const hl = useMemo(() => new Set(linesForNodes(asm, selected)), [asm, selected]);
   const listRef = useRef<HTMLOListElement>(null);
@@ -19,10 +31,34 @@ export function CodePane() {
 
   return (
     <div className="code-pane">
-      <p className="pane-hint">
-        This is the program the chip will run, generated from your blocks. Click a line to find the block that
-        made it.
-      </p>
+      <div className="code-head">
+        <p className="pane-hint">
+          This is the program the chip will run, generated from your blocks. Click a line to find the block
+          that made it.
+        </p>
+        <div className="code-export" role="group" aria-label="Export">
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={!files}
+            onClick={() => save('fxc')}
+            title={why ?? 'Save this code as an .fxc file. The official FXCore assembler can open it.'}
+            data-testid="export-fxc"
+          >
+            Export .fxc
+          </button>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={!files}
+            onClick={() => save('hex')}
+            title={why ?? 'Save the finished chip program as a .hex file, ready to put on a pedal.'}
+            data-testid="export-hex"
+          >
+            Export .hex
+          </button>
+        </div>
+      </div>
       <DiagnosticList diagnostics={diagnostics} testId="diagnostics" />
       <ol className="code" ref={listRef} aria-label="Generated assembly" data-testid="code">
         {asm.lines.map((l, i) => {
