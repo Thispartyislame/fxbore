@@ -28,14 +28,14 @@
   ADR-005 determinism, ADR-006 programmer interface.
 - Local reference material: `ftxnoize/FXCore` and `Sandbox-FXCore` cloned into `docs/reference/` (gitignored).
 
-## Agents (all idle; next tasks queued)
+## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                     | Blocked by                                                   |
-| ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| A1 DSP & Toolchain  | `92a732f`   | encoder, allocator (`wire` reuse), emulator, disassembler                                                                                                                                    | Q2 Instruction Set doc, Q3 assembler guide, Q5 golden `.hex` |
-| A2 Graph & Blocks   | `2286f74`   | adopt 0.3.0/0.5.0 (`wire`, `breaksCycles`, `migrate`, `optional`, ADR-011 ports=params); `S.31` instead of `'auto'`; no `multri` > 1.0; header presets for constants; M2 block params + docs | —                                                            |
-| A3 Editor UI        | `414861c`   | ADR-011 wiring = param binding; swap `services.ts` to real `@fxstudio/graph` + `@fxstudio/blocks`; lesson engine + first-launch branches (M2) running `content/lessons/u1-l1`                | —                                                            |
-| A4 Hardware & Audio | `a5db6d8`   | zip bank export, worklet URL in Vite, symlink-safe path check, "remove slot files" action                                                                                                    | Q9, Q14–Q16; real emulator from A1                           |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                | Blocked by                                                   |
+| ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A1 DSP & Toolchain  | `92a732f`   | **Running:** encoder, real `.hex` output, 20/20 byte parity vs golden files, probe-verified rules, disassembler                         | Q2 Instruction Set doc, Q3 assembler guide, Q5 golden `.hex` |
+| A2 Graph & Blocks   | `2286f74`   | **Running:** ADR-011 `portsOf`/connect (first), contracts 0.3/0.5 adoption, codegen audit vs IS v1.2, 9 M2 blocks, header presets       | —                                                            |
+| A3 Editor UI        | `414861c`   | **Running:** real graph/blocks in services.ts, Save/Open, lesson engine + first-launch flow, u1-l1 Playwright test; ADR-011 UI after A2 | —                                                            |
+| A4 Hardware & Audio | `a5db6d8`   | Idle. Proposed next: official-toolchain shim backend (needs Steve's go-ahead + hardware to verify)                                      | Q9, Q14–Q16; real emulator from A1                           |
 
 ## Questions for Steve (batched)
 
