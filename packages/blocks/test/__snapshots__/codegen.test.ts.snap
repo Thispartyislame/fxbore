@@ -1,0 +1,310 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`block codegen snapshots > control.pot antilog taper 1`] = `
+[
+  {
+    "comment": "Pot 2: antilog taper, 0.1 to 0.9",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "phys": "POT2_SMTH",
+      },
+    ],
+    "op": "cpy_cs",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": -1,
+      },
+    ],
+    "op": "addsi",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "multrr",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": -0.8,
+      },
+    ],
+    "op": "multri",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": 0.9,
+      },
+    ],
+    "op": "addsi",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.out",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "cpy_cc",
+  },
+]
+`;
+
+exports[`block codegen snapshots > control.pot linear taper 1`] = `
+[
+  {
+    "comment": "Pot 2: linear taper, 0.1 to 0.9",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "phys": "POT2_SMTH",
+      },
+    ],
+    "op": "cpy_cs",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": 0.8,
+      },
+    ],
+    "op": "multri",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": 0.1,
+      },
+    ],
+    "op": "addsi",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.out",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "cpy_cc",
+  },
+]
+`;
+
+exports[`block codegen snapshots > control.pot log taper 1`] = `
+[
+  {
+    "comment": "Pot 2: log taper, 0.1 to 0.9",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "phys": "POT2_SMTH",
+      },
+    ],
+    "op": "cpy_cs",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "multrr",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": 0.8,
+      },
+    ],
+    "op": "multri",
+  },
+  {
+    "args": [
+      {
+        "phys": "ACC32",
+      },
+      {
+        "imm": 0.1,
+      },
+    ],
+    "op": "addsi",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.out",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "cpy_cc",
+  },
+]
+`;
+
+exports[`block codegen snapshots > io.input reads both channels 1`] = `
+[
+  {
+    "comment": "Input: read left and right audio in",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.l",
+      },
+      {
+        "phys": "IN0",
+      },
+    ],
+    "op": "cpy_cs",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.r",
+      },
+      {
+        "phys": "IN1",
+      },
+    ],
+    "op": "cpy_cs",
+  },
+]
+`;
+
+exports[`block codegen snapshots > io.output writes both channels 1`] = `
+[
+  {
+    "comment": "Output: write left and right audio out",
+  },
+  {
+    "args": [
+      {
+        "phys": "OUT0",
+      },
+      {
+        "sym": "n::in.l",
+      },
+    ],
+    "op": "cpy_sc",
+  },
+  {
+    "args": [
+      {
+        "phys": "OUT1",
+      },
+      {
+        "sym": "n::in.r",
+      },
+    ],
+    "op": "cpy_sc",
+  },
+]
+`;
+
+exports[`block codegen snapshots > util.gain with a bound amount multiplies two registers 1`] = `
+[
+  {
+    "comment": "Gain: out = in * amount",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::in.in",
+      },
+      {
+        "sym": "n::param.amount",
+      },
+    ],
+    "op": "multrr",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.out",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "cpy_cc",
+  },
+]
+`;
+
+exports[`block codegen snapshots > util.gain with a constant amount uses an immediate 1`] = `
+[
+  {
+    "comment": "Gain: out = in * amount",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::in.in",
+      },
+      {
+        "imm": 0.5,
+      },
+    ],
+    "op": "multri",
+  },
+  {
+    "args": [
+      {
+        "sym": "n::out.out",
+      },
+      {
+        "phys": "ACC32",
+      },
+    ],
+    "op": "cpy_cc",
+  },
+]
+`;
