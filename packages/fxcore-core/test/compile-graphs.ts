@@ -40,6 +40,9 @@ export function lowerGraph(g: PatchGraph): IR {
     throw new Error(
       `lowering ${g.globals.programName}: ${errors.map((d) => d.detail ?? d.message).join('; ')}`,
     );
+  // Until lowering sets `IRInstance.title` itself (ADR-014, A2), give every instance its block's title so
+  // titled section comments go through the official assembler too.
+  for (const i of ir.instances) i.title ??= BLOCKS.get(i.blockType)?.title ?? i.blockType;
   return ir;
 }
 
