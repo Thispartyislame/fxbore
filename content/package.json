@@ -14,6 +14,7 @@
     "@fxstudio/contracts": "workspace:*",
     "@fxstudio/blocks": "workspace:*",
     "@fxstudio/graph": "workspace:*",
-    "@fxstudio/fxcore-core": "workspace:*"
+    "@fxstudio/fxcore-core": "workspace:*",
+    "@fxstudio/audio": "workspace:*"
   }
 }

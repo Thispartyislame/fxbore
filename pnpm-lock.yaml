@@ -87,6 +87,9 @@ importers:
 
   content:
     dependencies:
+      '@fxstudio/audio':
+        specifier: workspace:*
+        version: link:../packages/audio
       '@fxstudio/blocks':
         specifier: workspace:*
         version: link:../packages/blocks

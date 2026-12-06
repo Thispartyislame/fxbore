@@ -11,6 +11,7 @@ import type { GoalCheck, LessonScript, PatchGraph, ProjectFile } from '@fxstudio
 import { BLOCKS } from '@fxstudio/blocks';
 import { loadProjectWithInfo, lower, saveProject, validateGraph } from '@fxstudio/graph';
 import { compile, createEmulator, toolchain } from '@fxstudio/fxcore-core';
+import { renderClip } from '@fxstudio/audio';
 import { CONTENT_PATCHES } from '../src/patches.ts';
 
 const DIR = fileURLToPath(new URL('../lessons/', import.meta.url));
@@ -306,5 +307,15 @@ describe('what the lessons promise is what the emulator plays', () => {
     expect(thd(clean, 220, 4800)).toBeLessThan(0.05);
     expect(thd(hot, 220, 4800)).toBeGreaterThan(0.15);
     expect(db(rms(lvl, 4800) / rms(hot, 4800))).toBeCloseTo(-6, 0); // level default is -6 dB, lesson sets -12
+  });
+  it('u1-l3 with the stock guitar loop: at 0 dB nothing hits the ceiling; at +9 dB the loud notes clip', () => {
+    const riff = renderClip('guitar-riff', FS)[0]!;
+    const atCeiling = (o: Float32Array) => o.filter((v) => Math.abs(v) > 0.999).length;
+    const flat = render(patch('patches/u1-gain.fxstudio'), riff).out;
+    expect(atCeiling(flat)).toBe(0);
+    const nine = patch('patches/u1-gain-loud.fxstudio');
+    const node = nine.nodes.find((n) => n.id === 'gain')!;
+    node.params.amount = { kind: 'const', value: 9 }; // the lesson's threshold, not the +12 "show me" value
+    expect(atCeiling(render(nine, riff).out)).toBeGreaterThan(100);
   });
 });
