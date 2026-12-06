@@ -88,18 +88,44 @@ export const SFRS: readonly SfrInfo[] = [
   sfr('RAMP1_R', 43, 'R', 13),
   sfr('MAXTEMPO', 44, 'RW', 17),
   sfr('TAPTEMPO', 45, 'R', 17),
-  // Named in the datasheet without an SFR number.
-  sfr('NOISE', null, 'R', 22),
-  sfr('SAMPLECNT', null, 'R', 22),
-  sfr('BOOTSTAT', null, 'R', 12),
-  sfr('PRGDBRLD', null, null, 8, true),
-  sfr('OFLORLD', null, null, 16, true),
-  sfr('TAPSTKRLD', null, null, 17, true),
-  sfr('TAPDBRLD', null, null, 17, true),
-  sfr('SWDBRLD', null, null, 18, true),
+  // Numbers 46-48 are given in IS v1.2 p.41 (the datasheet names them without numbers).
+  { ...sfr('SAMPLECNT', 46, 'R', 22), source: 'IS v1.2 p.41; DS_V1 p.22' },
+  { ...sfr('NOISE', 47, 'R', 22), source: 'IS v1.2 p.41; DS_V1 p.22' },
+  { ...sfr('BOOTSTAT', 48, 'R', 12), source: 'IS v1.2 p.41; DS_V1 p.12' },
+  // Header-only configuration registers: settable with .sreg, not readable or writable by code
+  // (IS v1.2 p.41). They have no SFR number.
+  { ...sfr('TAPSTKRLD', null, null, 17, true), source: 'IS v1.2 p.41; DS_V1 p.17' },
+  { ...sfr('TAPDBRLD', null, null, 17, true), source: 'IS v1.2 p.41; DS_V1 p.17' },
+  { ...sfr('SWDBRLD', null, null, 18, true), source: 'IS v1.2 p.41; DS_V1 p.18' },
+  { ...sfr('PRGDBRLD', null, null, 8, true), source: 'IS v1.2 p.41; DS_V1 p.8' },
+  // The IS reserved-word list (the assembler's names) spells it OFLRLD; the datasheet (p.16) says
+  // OFLORLD. We accept OFLRLD; OFLORLD is an alias that gets a warning (see SFR_ALIASES).
+  { ...sfr('OFLRLD', null, null, 16, true), source: 'IS v1.2 p.41; DS_V1 p.16 (spelled OFLORLD)' },
 ];
 
 export const SFR_BY_NAME: ReadonlyMap<string, SfrInfo> = new Map(SFRS.map((s) => [s.name.toLowerCase(), s]));
+
+/** SFRs that a `.sreg` directive may preset ("Settable" column, IS v1.2 pp.40-41). */
+const SREG_SETTABLE = new Set([
+  ...[0, 1, 2, 3, 4, 5].map((n) => `pot${n}_k`),
+  ...[0, 1, 2, 3].map((n) => `lfo${n}_f`),
+  'ramp0_f',
+  'ramp1_f',
+  'maxtempo',
+  'taptempo',
+  'tapstkrld',
+  'tapdbrld',
+  'swdbrld',
+  'prgdbrld',
+  'oflrld',
+]);
+
+export function isSregSettable(name: string): boolean {
+  return SREG_SETTABLE.has(name.toLowerCase());
+}
+
+/** Alternate spellings: alias (lower case) -> canonical SFR name. */
+export const SFR_ALIASES: ReadonlyMap<string, string> = new Map([['oflorld', 'OFLRLD']]);
 
 // ---------------------------------------------------------------------------------------------
 // Bit fields

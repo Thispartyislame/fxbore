@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { diffHex, discoverGoldenCases } from '../src/golden/harness.ts';
-import { isIsaVerified } from '../src/isa/table.ts';
 import { toolchain } from '../src/toolchain.ts';
 import { HAVE_FIXTURES, nodeFs, REFERENCE_DIR, SKIP_REASON } from './reference.ts';
 
@@ -23,12 +22,6 @@ describe('golden parity (FXCore Asm byte-identical)', () => {
   for (const c of cases) {
     if (!c.expectedHexPath) {
       it.skip(`${c.name}: no expected .hex in golden/ or golden-provisional/ (awaiting official FXCore Asm outputs)`, () => {});
-      continue;
-    }
-    if (!isIsaVerified()) {
-      it.todo(
-        `${c.name} [${c.provenance}]: encoder disabled until the FXCore Instruction Set document arrives`,
-      );
       continue;
     }
     it(`${c.name} [${c.provenance}]`, () => {

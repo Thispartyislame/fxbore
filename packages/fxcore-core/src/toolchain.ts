@@ -1,45 +1,40 @@
 /**
- * Public toolchain surface (contracts `Toolchain`).
- *
- * The front end (lexer, parser, symbol table, diagnostics) is real. Encoding is disabled:
- * instruction encodings, opcodes and the .hex section layout are in the "FXCore Instruction Set"
- * document and the assembler guide, which we do not have yet (rule zero). `assemble` therefore
- * returns source diagnostics plus ASM_ENCODER_UNAVAILABLE, and never an image.
+ * Public toolchain surface (contracts `Toolchain`): FXCore assembly source -> instruction words
+ * (FX Core Instruction Set v1.2) -> official .hex container (see hex/image.ts).
  */
-import type { AssembleResult, Diagnostic, ProgramImage, Toolchain } from '@fxstudio/contracts';
+import type { AssembleResult, ProgramImage, Toolchain } from '@fxstudio/contracts';
+import { disassembleWords } from './asm/disasm.ts';
+import { encodeProgram } from './asm/encoder.ts';
 import { parseFxc } from './asm/parser.ts';
-import { isIsaVerified } from './isa/table.ts';
-
-export const ENCODER_UNAVAILABLE: Diagnostic = {
-  severity: 'error',
-  code: 'ASM_ENCODER_UNAVAILABLE',
-  message:
-    'Your program was read and checked, but FXCore Studio cannot turn it into chip code yet. You can still edit it and export the .fxc file.',
-  detail:
-    'Instruction encodings come from the "FXCore Instruction Set" document, which the project does not have yet. ' +
-    'Until every ISA table entry is verified, the encoder is disabled and no ProgramImage is produced.',
-};
-
-const unavailable = (what: string): Error =>
-  new Error(
-    `${what} is not available yet: it needs the FXCore instruction encodings and program image layout ` +
-      '(FXCore Instruction Set document / assembler guide), which have not been provided.',
-  );
+import { buildSections, hexToImage, sectionsDigest, sectionsToHex } from './hex/image.ts';
 
 export const toolchain: Toolchain = {
-  assemble(source: string): AssembleResult {
-    const { diagnostics } = parseFxc(source);
-    const hasErrors = diagnostics.some((d) => d.severity === 'error');
-    if (!hasErrors && !isIsaVerified()) diagnostics.push({ ...ENCODER_UNAVAILABLE });
-    return { listing: [], diagnostics };
+  assemble(source: string, opts?: { name?: string }): AssembleResult {
+    const parsed = parseFxc(source);
+    const diagnostics = [...parsed.diagnostics];
+    if (diagnostics.some((d) => d.severity === 'error')) return { listing: [], diagnostics };
+    const enc = encodeProgram(parsed.ast);
+    diagnostics.push(...enc.diagnostics);
+    diagnostics.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
+    if (diagnostics.some((d) => d.severity === 'error')) return { listing: enc.listing, diagnostics };
+    const sections = buildSections(enc.words, enc.presets);
+    const image: ProgramImage = {
+      imageVersion: 1,
+      name: opts?.name ?? 'program',
+      instructions: enc.words,
+      presets: enc.presets,
+      sections,
+      digest: sectionsDigest(sections),
+    };
+    return { image, listing: enc.listing, diagnostics };
   },
-  disassemble(_image: ProgramImage): string {
-    throw unavailable('Disassembly');
+  disassemble(image: ProgramImage): string {
+    return disassembleWords(image.instructions).text;
   },
-  toHex(_image: ProgramImage): string {
-    throw unavailable('FXCore .hex export');
+  toHex(image: ProgramImage): string {
+    return sectionsToHex(image.sections);
   },
-  fromHex(_hex: string): ProgramImage {
-    throw unavailable('FXCore .hex import');
+  fromHex(hex: string): ProgramImage {
+    return hexToImage(hex);
   },
 };

@@ -20,10 +20,10 @@ describe('datasheet facts (DS_V1)', () => {
     ]);
   });
 
-  it('SFR numbers are unique and cover 0..45', () => {
+  it('SFR numbers are unique and cover 0..48', () => {
     const nums = SFRS.map((s) => s.number).filter((n): n is number => n !== null);
     expect(new Set(nums).size).toBe(nums.length);
-    expect([...nums].sort((a, b) => a - b)).toEqual(Array.from({ length: 46 }, (_, i) => i));
+    expect([...nums].sort((a, b) => a - b)).toEqual(Array.from({ length: 49 }, (_, i) => i));
     expect(SFR_BY_NAME.get('pot3_smth')?.number).toBe(25);
     expect(SFR_BY_NAME.get('lfo2_c')?.number).toBe(39);
     expect(SFR_BY_NAME.get('taptempo')?.number).toBe(45);
@@ -32,7 +32,7 @@ describe('datasheet facts (DS_V1)', () => {
 
   it('every fact carries a DS_V1 page', () => {
     for (const x of [...CORE_REGISTERS, ...SFRS, ...REGISTER_BITS, ...FIXED_FORMATS]) {
-      expect(x.source).toMatch(/^DS_V1 p\.\d/);
+      expect(x.source).toMatch(/^(DS_V1|IS v1\.2) p\.\d/);
       expect(x.verified).toBe(true);
     }
   });

@@ -1,14 +1,12 @@
 /**
- * Names the front end recognises without a user definition.
- *
- * 1. Datasheet names (verified, DS_V1): core registers R0-R15, ACC32, FLAGS; MREGs MR0-MR127;
- *    every SFR named in the datasheet; bit-field names of FLAGS/PIN/SWITCH/BOOTSTAT.
- * 2. Names observed in the official example programs that the datasheet does not define as
- *    registers (UNVERIFIED: names only, no values): mask/selector constants such as `sw0`,
- *    `newtt`, `user0`, `lfo0|sin`, `rmp0|l4096`, `neg`. Their numeric values belong to the
- *    assembler and are NOT recorded here.
+ * Names the front end recognises without a user definition:
+ * - core registers R0-R15, ACC32, FLAGS and MREGs MR0-MR127 (IS v1.2 p.9, p.40; DS_V1 p.10);
+ * - SFRs (IS v1.2 pp.40-41; DS_V1), including the alias OFLORLD for OFLRLD;
+ * - reserved words with values (IS v1.2 pp.41-43), e.g. LFO0, SIN, NEG, L4096, USER1, SW0, NEWTT;
+ * - datasheet bit-field names without an IS value (e.g. TAPDB): recognised, but they have no value.
  */
-import { CORE_REGISTERS, REGISTER_BITS, SFR_BY_NAME } from '../chip/datasheet.ts';
+import { CORE_REGISTERS, REGISTER_BITS, SFR_ALIASES, SFR_BY_NAME } from '../chip/datasheet.ts';
+import { RESERVED_WORDS } from '../isa/reserved.ts';
 import { FXCORE_LIMITS } from '../chip/limits.ts';
 
 const CORE_RE = /^r(\d+)$/i;
@@ -26,9 +24,10 @@ export function isMreg(name: string): boolean {
   return !!m && Number(m[1]) < FXCORE_LIMITS.mregs.value;
 }
 
-/** Special function register named in the datasheet. */
+/** Special function register (canonical name or alias). */
 export function isSfr(name: string): boolean {
-  return SFR_BY_NAME.has(name.toLowerCase());
+  const lower = name.toLowerCase();
+  return SFR_BY_NAME.has(lower) || SFR_ALIASES.has(lower);
 }
 
 /** CREG names from the datasheet (R0-R15, ACC32, FLAGS), lower case. */
@@ -39,34 +38,16 @@ const BIT_NAMES: ReadonlySet<string> = new Set(
   REGISTER_BITS.flatMap((r) => r.fields.map((f) => f.name.toLowerCase())),
 );
 
-/**
- * Names used in the official examples that are not datasheet registers or bit names.
- * UNVERIFIED: assembler-defined constants/selectors; values unknown.
- */
-export const OBSERVED_ASSEMBLER_NAMES: ReadonlySet<string> = new Set([
-  'taplvl',
-  'user0',
-  'user1',
-  'lfo0',
-  'lfo1',
-  'rmp0',
-  'rmp1',
-  'sin',
-  'cos',
-  'neg',
-  'l4096',
-]);
-
-export type NameClass = 'creg' | 'mreg' | 'sfr' | 'bit' | 'assembler';
+export type NameClass = 'creg' | 'mreg' | 'sfr' | 'reserved' | 'bit';
 
 /** Classify a predefined name, or undefined if it is not predefined. */
 export function classifyName(name: string): NameClass | undefined {
   const lower = name.toLowerCase();
   if (CREG_NAMES.has(lower)) return 'creg';
   if (isMreg(lower)) return 'mreg';
-  if (SFR_BY_NAME.has(lower)) return 'sfr';
+  if (isSfr(lower)) return 'sfr';
+  if (RESERVED_WORDS.has(lower)) return 'reserved';
   if (BIT_NAMES.has(lower)) return 'bit';
-  if (OBSERVED_ASSEMBLER_NAMES.has(lower)) return 'assembler';
   return undefined;
 }
 

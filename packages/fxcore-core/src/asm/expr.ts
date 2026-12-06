@@ -15,9 +15,11 @@
  *   postfix # !  delay-memory markers        (e.g. `ap1#`, `delay!`)
  *   primary      number, name, f(args), ( expr )
  *
- * Arithmetic is IEEE double. Bitwise operators truncate toward zero to an integer and
- * work on unbounded integers (BigInt); whether the official assembler truncates, rounds,
- * or wraps to 32 bits is UNVERIFIED.
+ * IS v1.2 p.52 lists the operators (+ - * / ^ << >> | & and parentheses), says << and >> are
+ * arithmetic shifts and ^ is power, but gives no precedence table: the order above is UNVERIFIED.
+ * Arithmetic is IEEE double. Bitwise operators and shifts truncate toward zero to an integer and
+ * work on unbounded integers (BigInt), so >> is arithmetic; whether the assembler wraps to 32 or
+ * 64 bits is UNVERIFIED.
  */
 import type { Diagnostic } from '@fxstudio/contracts';
 import type { BinaryOp, Expr, Span } from './ast.ts';
@@ -166,12 +168,31 @@ export const isSymbolic = (v: EvalValue): v is Symbolic => typeof v !== 'number'
  */
 export type Resolver = (name: string, span: Span) => EvalValue | undefined;
 
-/** Built-in functions seen in the official examples. Semantics UNVERIFIED. */
+/** Equation-solver functions listed in IS v1.2 p.52. */
 export const EXPR_FUNCTIONS: Readonly<Record<string, { arity: number; fn: (...a: number[]) => number }>> = {
   pi: { arity: 0, fn: () => Math.PI },
+  sin: { arity: 1, fn: (x) => Math.sin(x) },
+  cos: { arity: 1, fn: (x) => Math.cos(x) },
   tan: { arity: 1, fn: (x) => Math.tan(x) },
-  // UNVERIFIED: half-away-from-zero; the official assembler may use banker's rounding.
+  ln: { arity: 1, fn: (x) => Math.log(x) },
+  exp: { arity: 1, fn: (x) => Math.exp(x) },
+  log10: { arity: 1, fn: (x) => Math.log10(x) },
+  log2: { arity: 1, fn: (x) => Math.log2(x) },
+  floor: { arity: 1, fn: (x) => Math.floor(x) },
+  ceiling: { arity: 1, fn: (x) => Math.ceil(x) },
+  // "math rounding rules": we round halves away from zero. UNVERIFIED tie-breaking.
   round: { arity: 1, fn: (x) => Math.sign(x) * Math.round(Math.abs(x)) },
+  truncate: { arity: 1, fn: (x) => Math.trunc(x) },
+  abs: { arity: 1, fn: (x) => Math.abs(x) },
+  fact: {
+    arity: 1,
+    fn: (x) => {
+      if (!Number.isInteger(x) || x < 0) return NaN;
+      let r = 1;
+      for (let i = 2; i <= x; i++) r *= i;
+      return r;
+    },
+  },
 };
 
 function toInt(x: number): bigint {
