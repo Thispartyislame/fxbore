@@ -1055,3 +1055,18 @@ p.meter-warn {
 .hear-it-note.is-problem {
   color: var(--warn);
 }
+
+/* ---------- Learn why ---------- */
+.learn-why {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.learn-why-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text);
+}

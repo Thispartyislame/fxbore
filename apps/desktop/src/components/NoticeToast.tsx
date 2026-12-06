@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNotice } from '../store/notice.ts';
+import { LearnWhy } from './LearnWhy.tsx';
 
 export function NoticeToast() {
   const notice = useNotice((s) => s.current);
@@ -15,6 +16,7 @@ export function NoticeToast() {
       {notice && (
         <div className={`toast toast-${notice.severity}`} data-testid="notice">
           <p>{notice.message}</p>
+          <LearnWhy lessonRef={notice.lessonRef} onOpen={dismiss} />
           {notice.detail && (
             <details>
               <summary>Technical detail</summary>

@@ -7,11 +7,13 @@ export interface Notice {
   message: string;
   detail?: string;
   severity: Diagnostic['severity'];
+  /** The lesson that explains this problem ("Learn why"). */
+  lessonRef?: string;
 }
 
 interface NoticeState {
   current: Notice | null;
-  show(d: Pick<Diagnostic, 'message' | 'detail' | 'severity'>): void;
+  show(d: Pick<Diagnostic, 'message' | 'detail' | 'severity' | 'lessonRef'>): void;
   dismiss(): void;
 }
 
@@ -22,6 +24,7 @@ export const useNotice = create<NoticeState>()((set) => ({
   show(d) {
     const n: Notice = { id: ++seq, message: d.message, severity: d.severity };
     if (d.detail) n.detail = d.detail;
+    if (d.lessonRef) n.lessonRef = d.lessonRef;
     set({ current: n });
   },
   dismiss() {
