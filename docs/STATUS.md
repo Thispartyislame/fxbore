@@ -1,8 +1,10 @@
 # Status
 
-**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.1.0 · **Updated:** 2026-12-06
+**Milestone:** M0 — Skeleton & truth · **Contracts:** v0.2.0 · **Updated:** 2026-12-06
 
 ## Done
+
+- Datasheet DS_V1 received; verified facts in `docs/FXCORE_FACTS.md`; contracts 0.2.0 adds the INSCLK budget (ADR-008).
 
 - Monorepo scaffold (pnpm workspaces, TS strict, ESLint, Prettier, Vitest, CI workflow). `pnpm check` is green.
 - `packages/contracts` (all cross-agent interfaces as code) + `docs/CONTRACTS.md`.
@@ -23,14 +25,15 @@
 
 **Documents needed in `docs/reference/`** (rule zero; nothing below gets guessed):
 
-1. **FXCore datasheet** (latest rev): register map, core/MREG/special-function registers, fixed-point formats,
-   LFO details, delay memory size, sample-rate/I2S config, instruction count limit, control input ranges
-   (pot resolution, switch/tap behaviour), user output behaviour.
-2. **FXCore programmer's / instruction manual:** every mnemonic, operand types and ranges, encoding fields,
-   cycle behaviour, saturation/rounding rules, what is undefined.
+1. ~~FXCore datasheet~~ **Received (DS_V1).** Facts extracted to `docs/FXCORE_FACTS.md`.
+2. **"FXCore Instruction Set"** document (the datasheet refers to it by name): every mnemonic, operand
+   types and ranges, encoding fields, **INSCLK cost per instruction**, saturation/rounding rules. This is now
+   the single biggest blocker: A1 can't encode anything without it.
 3. **FXCore assembler user guide:** directive syntax (`.rn`, `.equ`, `.mem`, `.sreg`, `.creg`, `.mreg`…),
-   expression grammar and operator precedence, number formats, how presets are packed into the header.
-4. **I2C programming protocol:** device address (is `0x30` right?), command words for download/execute/
+   expression grammar and operator precedence, number formats, how presets are packed into the header, and the
+   SFR numbers the datasheet leaves out (NOISE, SAMPLECNT, BOOTSTAT, PRGDBRLD, OFLORLD, TAPSTKRLD, TAPDBRLD,
+   SWDBRLD). Application note AN-4 "Using the Tap Tempo" too, if you have it.
+4. **"Communicating with the FXCore"** (the datasheet's name for the I2C protocol doc): PROG mode, device address (the datasheet says it's set by pins; is `0x30` the Sandbox/eval-board default?), command words for download/execute/
    write-to-flash/RETURN_0, section order and lengths, checksums, timing, and whether **read-back of a slot**
    is possible.
 5. **Golden outputs:** the `.hex` that official FXCore Asm writes for each of the 21 programs in

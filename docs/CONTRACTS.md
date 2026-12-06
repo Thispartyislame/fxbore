@@ -1,4 +1,4 @@
-# Contracts v0.1.1
+# Contracts v0.2.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump
@@ -26,7 +26,7 @@ consumes each type, and the rules around them. Changing a contract means: Orches
 | `PatchGraph`, `GraphNode`, `GraphEdge`, `ParamBinding`, `ProjectFile`, `Snapshot` | `graph.ts`   | A2                     | A3, A4 (save/load)                                  | `pot`/`switch`/`tap`/`lfo` bindings are sugar; lowering expands them into hidden control nodes |
 | `BlockDef`, `ParamDef`, `PortDef`, `BlockDocs`, `CodegenContext`                  | `blocks.ts`  | A2                     | A3 (palette, inspector, docs), A1 (reviews codegen) | a block without complete `docs` fails CI                                                       |
 | `IR`, `IRInstance`, `IRLine`, `Operand`, `ResourceRequest`                        | `ir.ts`      | A2 (`lower(graph)`)    | A1 (`compile(ir)`)                                  | must be structured-clone safe; deterministic order                                             |
-| `ResourceReport`                                                                  | `ir.ts`      | A1                     | A3                                                  | instructions, core regs, MREGs, delay words, sine/ramp LFOs                                    |
+| `ResourceReport`                                                                  | `ir.ts`      | A1                     | A3                                                  | instructions, INSCLKs (ADR-008), core regs, MREGs, delay words, sine/ramp LFOs                 |
 | `AsmProgram`, `AsmLine`                                                           | `image.ts`   | A1                     | A3 (code pane), A4 (`.fxc` export)                  | each line carries `origin` for block highlighting                                              |
 | `ProgramImage`, `AssembleResult`, `Toolchain`                                     | `image.ts`   | A1                     | A4                                                  | `sections` are byte-exact; `digest` is SHA-256                                                 |
 | `Emulator`, `ControlState`                                                        | `audio.ts`   | A1                     | A4 (AudioWorklet)                                   | no allocation inside `process()`                                                               |

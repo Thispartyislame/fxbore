@@ -11,7 +11,13 @@ export interface Fact<T> {
 }
 
 export interface ChipLimits {
+  /** Instruction slots per program (DS_V1 p.7: 1024). */
   instructions: Fact<number>;
+  /**
+   * Execution clocks available per sample at the given rate. The real budget: instructions cost >= 1 INSCLK
+   * each (DS_V1 p.7: ~3500 at 48 kHz). Per-instruction costs come from the instruction-set document.
+   */
+  insclksPerSample(sampleRate: number): Fact<number>;
   coreRegisters: Fact<number>;
   mregs: Fact<number>;
   delayMemoryWords: Fact<number>;
@@ -23,7 +29,8 @@ export interface ChipLimits {
   programSlots: Fact<number>;
 }
 
-export type ResourceKind = 'instructions' | 'coreRegs' | 'mregs' | 'delayWords' | 'sineLfos' | 'rampLfos';
+export type ResourceKind =
+  'instructions' | 'insclks' | 'coreRegs' | 'mregs' | 'delayWords' | 'sineLfos' | 'rampLfos';
 
 /** Named fixed-point format. Names and bit layouts come from the datasheet (ADR-002). */
 export interface FixedFormat {

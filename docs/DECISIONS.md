@@ -14,13 +14,15 @@ for real time we port its hot loop to Rust→WASM behind the same `Emulator` int
 brief:** a seventh package, `packages/contracts`, owned by the Orchestrator, holds the cross-agent interfaces as
 code so CONTRACTS.md cannot drift from what compiles.
 
-## ADR-002 — Fixed-point conventions (Proposed; blocked on datasheet)
+## ADR-002 — Fixed-point conventions (Accepted in part; see FXCORE_FACTS.md)
 
 All graph, IR and UI values are engineering units in IEEE double precision. Conversion to the chip's
 fixed-point formats happens in exactly one place: `fxcore-core`'s operand encoder, driven by a table of
 `FixedFormat` records (`name`, `signed`, `intBits`, `fracBits`, `wordBits`, `verified`). Format names follow
 the `S<int>.<frac>` notation the community uses (the delay example in the official repo divides by `2^31 − 1`,
-which suggests 32-bit S.31 registers, but that is **UNVERIFIED**). Rounding is round-half-to-even and
+which suggests 32-bit S.31 registers; **confirmed** by datasheet DS_V1: registers, LFOs and audio I/O are
+S.31, the MAC is S.63 or S3.60, delay memory holds 16-bit words taken from the top of ACC32, and pots are 12-bit
+values in bits 30..19). Rounding is round-half-to-even and
 saturating unless the datasheet says the assembler does otherwise; parity with FXCore Asm overrides this ADR.
 The inspector's "raw value" toggle shows the encoded bits and the format name from the same table.
 
@@ -64,3 +66,11 @@ FT260-compatible HID bridge instead.
 
 Lesson steps such as "delete this wire and listen to the silence" need a negative goal. We add
 `{ kind: 'not'; check: GoalCheck }`. Additive; no consumer breaks.
+
+## ADR-008 — Execution-clock budget is a first-class resource (Accepted, contracts 0.2.0)
+
+Datasheet DS_V1 p.7: a program may hold 1024 instructions, but instructions take one or more INSCLKs and only
+about 3500 INSCLKs fit in a sample period at 48 kHz (more at lower rates). Running out of time, not slots, is
+the limit users will actually hit. We add `'insclks'` to `ResourceKind` and `ChipLimits.insclksPerSample(rate)`.
+The meters show both, and the beginner wording is "time per sample". Per-instruction costs come from the
+instruction-set document; until then A1 reports INSCLKs as unknown rather than estimated.
