@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A1 merged:** ADR-014 (`report.unknown = ['insclks']`, block titles in generated code), emulator now covers the 64-bit MAC group, LOG2/EXP2 and the all-pass pairs (BigInt reference tests; PITCH still refused), `runProgram` helper, cache-safe official-assembler tests, and the load-sensitive timeout is fixed. Orchestrator re-measured throughput: 29.7× real time (54-instruction pedal), 2.3× (1012 instructions) → ADR-015. Main: 721 tests, 9 Playwright.
 - **A4 merged:** side-effect-free `registerHostProcessor`; 5 synthesized built-in clips (`guitar-riff`, `guitar-chords`, `guitar-note`, `bass-note`, `drum-beat`; peak −6.02 dBFS, bit-identical in V8 and JavaScriptCore); CI now runs check + `cargo test` on **Ubuntu, Windows and macOS** (Orchestrator confirmed on GitHub: run 47660625642, 7/7 jobs green); Sandbox drive detection on Windows and macOS (label `SANDBOX-FX`, cited from the firmware), tested on real FAT32 volumes in CI. Not tried on a pedal. Orchestrator added `.gitattributes` (LF everywhere) and a lesson test that plays the real `guitar-riff` through u1-l3: 0 samples at the ceiling at 0 dB, >100 at +9 dB.
 - **Orchestrator: lessons u1-l2…u1-l4 and unit 2 written** and checked by `content/test/lessons.test.ts` (37 checks: steps, targets, goals, "show me" patches, and every promise measured on the emulator).
 - **A3 merged: the editor runs on the real pipeline** (lower → compile → assemble → emulator in the AudioWorklet). Real code pane with block highlighting, real meters ("Time per sample: unknown"), plain-language compile errors, silence (not dry sound) when a patch can't run. 9 Playwright tests measure real audio levels (−12 dBFS sine through Gain; −12 dB setting → −24 dBFS; LFOs-full → silence). **Orchestrator re-ran all checks and measured the pot→gain patch in the emulator: settled −12.0 dBFS at knob max, −72.2 dBFS at min, matching the generated code** (A3's −40 dBFS was a reading taken mid-fade). Screenshot `apps/desktop/docs/screenshot-m1.png`. Main: 621 tests.
@@ -38,7 +39,7 @@
 
 | Agent               | Last merged | Next tasks (not started)                                                                                                                                     | Blocked by        |
 | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| A1 DSP & Toolchain  | `8aea8df`   | **Running:** ADR-014 `unknown` + block titles in code; emulator gaps (64-bit MAC, LOG2/EXP2, all-pass, PITCH); throughput; `runProgram` test helper          | Q1 clock costs    |
+| A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                                         | Q1, PITCH note    |
 | A2 Graph & Blocks   | `abc26fb`   | **Running:** clean-ups (presetOf, titles, integer params); emulated audio test for every block; DC blocker, SVF, vibrato, flanger, phaser, envelope follower | —                 |
 | A3 Editor UI        | `0467f6c`   | **Running:** zoom overlap, sample-rate rebuild, LED test; "Hear it" demos; .fxc/.hex export; "Learn why" links                                               | —                 |
 | A4 Hardware & Audio | `9131df0`   | Idle. Next (proposed): official-tools shim backend; bump CI actions off Node 20                                                                              | Q2, Q3 (hardware) |
@@ -58,10 +59,15 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 2. **Sandbox firmware version** on your pedal: open `code.py` on the pedal's drive; line 2 says e.g. `# Version 4.6`.
 3. **Sandbox test result** (`test/fixtures/hardware/sandbox-tremolo/README.md`): did the volume pulse, did the
    light turn blue then blink red without replugging, and how many pulses in 10 seconds (40 = 48 kHz)?
-4. **FV-1 Studio looper code:** where is it and what is its license?
-5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
+4. **PITCH:** the application note "Pitch Shifting in FXCore" (IS v1.2 p.37 defers to it). The emulator refuses
+   PITCH until we have it, so pitch-shift blocks wait.
+5. **Emulator details only the chip can answer** (a capture from your pedal will settle them later): LOG2/EXP2
+   rounding and their results for 0; whether the MAC saturates −1×−1 before adding; whether SAT64 shifts in
+   low-word bits; whether the all-pass adds saturate or wrap.
+6. **FV-1 Studio looper code:** where is it and what is its license?
+7. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
-6. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
+8. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
 
 ## Open UNVERIFIED items from A2 (need hardware or Steve)
 
