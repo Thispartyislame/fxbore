@@ -121,7 +121,7 @@ export const controlPot: BlockDef = {
   docs: {
     oneLiner:
       'Reads one of the knobs on the pedal and turns its position into a number other blocks can use.',
-    hearIt: { source: 'guitar-clean-loop' },
+    hearIt: { source: 'guitar-riff' },
     realWorld:
       'Every knob on a pedal is a pot (short for potentiometer). Volume, tone, delay time, speed and depth ' +
       'knobs all work the same way: the knob position becomes a number that controls part of the effect.',

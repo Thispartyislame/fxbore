@@ -71,7 +71,7 @@ export const dynEnvelope: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Turns how loud you play into a control signal, so your picking can move other settings.',
-    hearIt: { source: 'guitar-clean-loop', params: { attack: 5, release: 150, gain: 12 } },
+    hearIt: { source: 'guitar-riff', params: { attack: 5, release: 150, gain: 12 } },
     realWorld:
       'Envelope followers drive auto-wah and envelope filter pedals, the "touch wah" sound of funk guitar and ' +
       'bass. They also sit inside compressors, noise gates and swell effects, anywhere a pedal needs to know ' +

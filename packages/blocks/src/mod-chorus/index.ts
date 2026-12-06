@@ -71,7 +71,7 @@ export const modChorus: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Makes one guitar sound like several playing together, with a gentle shimmer.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 0.8, depth: 6, mix: 50 } },
+    hearIt: { source: 'guitar-chords', params: { rate: 0.8, depth: 6, mix: 50 } },
     realWorld:
       'Chorus is a signature sound of clean guitar in 1980s pop and new wave, and it is used to thicken ' +
       'clean arpeggios, fretless bass and synth-like pads in many styles.',

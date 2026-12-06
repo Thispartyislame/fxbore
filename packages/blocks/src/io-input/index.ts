@@ -16,7 +16,7 @@ export const ioInput: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Brings the sound from your guitar into the patch so the other blocks can work on it.',
-    hearIt: { source: 'guitar-clean-loop' },
+    hearIt: { source: 'guitar-riff' },
     realWorld:
       'Every effect pedal starts with an input jack. Mono pedals use one side only; stereo pedals and studio ' +
       'effects use both left and right. This block is the start of every signal chain you will build.',

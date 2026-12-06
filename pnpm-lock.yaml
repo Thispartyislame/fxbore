@@ -114,6 +114,10 @@ importers:
       '@fxstudio/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@fxstudio/audio':
+        specifier: workspace:*
+        version: link:../audio
 
   packages/contracts: {}
 

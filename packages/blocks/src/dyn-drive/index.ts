@@ -50,7 +50,7 @@ export const dynDrive: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Adds warm, crunchy distortion by squashing the loudest parts of the sound.',
-    hearIt: { source: 'guitar-clean-loop', params: { drive: 18, level: -6 } },
+    hearIt: { source: 'guitar-riff', params: { drive: 18, level: -6 } },
     realWorld:
       'Overdrive and distortion pedals are the most common pedals of all. Light drive is used in blues and ' +
       'country, medium drive in classic rock, and heavy drive in hard rock and metal.',

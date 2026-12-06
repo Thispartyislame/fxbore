@@ -89,7 +89,7 @@ export const modFlanger: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Adds a sweeping jet-plane whoosh by mixing your sound with a slightly late, moving copy.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 0.25, depth: 3, feedback: 60, mix: 50 } },
+    hearIt: { source: 'guitar-chords', params: { rate: 0.25, depth: 3, feedback: 60, mix: 50 } },
     realWorld:
       'Flanging started in recording studios, where two tape machines playing the same song drifted apart by ' +
       'a few milliseconds. As a pedal it is used for the jet-plane sweep in classic and hard rock, on ' +

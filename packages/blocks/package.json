@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "@fxstudio/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@fxstudio/audio": "workspace:*"
   }
 }

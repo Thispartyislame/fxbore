@@ -35,7 +35,7 @@ export const utilMixer: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Blends your untouched sound with the effect sound, so you choose how strong the effect is.',
-    hearIt: { source: 'guitar-clean-loop', params: { mix: 30 } },
+    hearIt: { source: 'guitar-riff', params: { mix: 30 } },
     realWorld:
       'Almost every echo, reverb and modulation pedal has a mix, blend or level knob. Studio engineers often ' +
       'keep the dry signal at full level and blend in just enough effect to add space.',

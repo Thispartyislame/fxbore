@@ -16,7 +16,7 @@ export const ioOutput: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Sends your finished sound out of the pedal to the amp or speakers.',
-    hearIt: { source: 'guitar-clean-loop' },
+    hearIt: { source: 'guitar-riff' },
     realWorld:
       'This is the output jack of a pedal. Whatever arrives here is what the audience hears. Stereo pedals ' +
       'have two outputs so delays and choruses can spread across a wide space.',
