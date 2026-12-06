@@ -1,0 +1,2 @@
+; probe (official: error): SET selector above 6 bits
+set 64, r0

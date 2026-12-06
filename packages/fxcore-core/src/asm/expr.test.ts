@@ -13,11 +13,15 @@ function ev(src: string, vars: Record<string, EvalValue> = {}): { v: EvalValue; 
   return { v, d };
 }
 
-describe('expression parser (precedence UNVERIFIED)', () => {
+describe('expression parser (precedence from probes p17-p20)', () => {
   it.each([
     ['2^31 - 1', '((2 ^ 31) - 1)'],
     ['g*(h)^2', '(g * (h ^ 2))'],
     ['-2*a', '(-2 * a)'],
+    ['-2^2', '(-2 ^ 2)'],
+    ['1<<2|1', '(1 << (2 | 1))'],
+    ['4|2&1', '((4 | 2) & 1)'],
+    ['2|2+2', '(2 | (2 + 2))'],
     ['a>>16', '(a >> 16)'],
     ['a&0xffff', '(a & 0xffff)'],
     ['sw0|sw1', '(sw0 | sw1)'],
@@ -26,9 +30,9 @@ describe('expression parser (precedence UNVERIFIED)', () => {
     ['ap1#', 'ap1#'],
     ['delay!', 'delay!'],
     ['1/TAN(PI()*w0)', '(1 / tan((pi() * w0)))'],
-    ['2^3^2', '(2 ^ (3 ^ 2))'],
+    ['2^3^2', '((2 ^ 3) ^ 2)'],
     ['a+b<<c', '((a + b) << c)'],
-    ['a<<b&c|d', '(((a << b) & c) | d)'],
+    ['a<<b&c|d', '(a << ((b & c) | d))'],
   ])('%s', (src, expected) => {
     expect(formatExpr(parse(src))).toBe(expected);
   });
@@ -38,7 +42,7 @@ describe('expression evaluator', () => {
   it('does arithmetic in doubles with ^ as power', () => {
     expect(ev('(32767/2)/(2^31 - 1)').v).toBeCloseTo(32767 / 2 / (2 ** 31 - 1), 15);
     expect(ev('2^0.5').v).toBeCloseTo(Math.SQRT2, 15);
-    expect(ev('-2^2').v).toBe(-4);
+    expect(ev('-2^2').v).toBe(4);
   });
 
   it('applies bitwise operators to truncated integers (UNVERIFIED)', () => {
@@ -51,8 +55,10 @@ describe('expression evaluator', () => {
   it('supports pi(), tan(), round()', () => {
     expect(ev('pi()').v).toBe(Math.PI);
     expect(ev('TAN(PI()/4)').v).toBeCloseTo(1, 12);
-    expect(ev('round(2.5)').v).toBe(3);
-    expect(ev('round(-2.5)').v).toBe(-3);
+    expect(ev('round(2.5)').v).toBe(2);
+    expect(ev('round(3.5)').v).toBe(4);
+    expect(ev('round(-2.5)').v).toBe(-2);
+    expect(ev('round(2.6)').v).toBe(3);
   });
 
   it('resolves names and propagates symbolic values', () => {

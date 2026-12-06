@@ -1,0 +1,2 @@
+; probe (official: error): negative shift count
+sls r0, -1

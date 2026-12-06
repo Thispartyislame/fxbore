@@ -1,0 +1,12 @@
+; probe: memory symbols
+.mem a 10
+.mem b 20
+.mem c 1
+rddel r0, a
+rddel r0, a#
+rddel r0, a!
+rddel r0, b
+rddel r0, b#
+rddel r0, c
+rddel r0, c#
+rddel r0, b+5

@@ -1,0 +1,13 @@
+; probe: decimal literals in integer fields are range-checked as fractions, then truncated
+.equ x 2.5
+.creg r0 1.5/2
+andi r0, 0.99
+andi r0, -0.5
+andi r0, -1.0
+andi r0, 0.0
+andi r0, (1.5)
+addi r0, -0.99
+rddel r0, 0.5
+wrdld r1, 2.5*2
+wrdld r1, x*2
+multri r0, 1.5/2

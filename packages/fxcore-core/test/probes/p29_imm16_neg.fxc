@@ -1,0 +1,3 @@
+; probe: imm16 accepts -65536..-1 and stores the low 16 bits
+ori r0, -40000
+ori r0, -65536

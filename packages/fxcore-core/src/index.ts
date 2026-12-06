@@ -1,5 +1,5 @@
 // Contract surface (docs/CONTRACTS.md)
-export { toolchain, ENCODER_UNAVAILABLE } from './toolchain.ts';
+export { toolchain } from './toolchain.ts';
 export { compile, availableResources } from './compile.ts';
 export type { CompileResult } from './compile.ts';
 export { createEmulator, EmulatorUnavailableError } from './emulator.ts';
@@ -16,6 +16,8 @@ export {
   lfoFrequencyCoefficient,
   rampFrequencyCoefficient,
   pitchShiftCoefficient,
+  isSregSettable,
+  SFR_ALIASES,
 } from './chip/datasheet.ts';
 export type {
   CoreRegisterInfo,
@@ -36,12 +38,29 @@ export { classifyName, isPredefinedName, isCoreRegister, isMreg, isSfr } from '.
 export type { NameClass } from './asm/names.ts';
 export type * from './asm/ast.ts';
 
+// Encoder, disassembler, operand formats
+export { encodeProgram, allocateMemory, presetRaw } from './asm/encoder.ts';
+export type { EncodeResult, MemBlock } from './asm/encoder.ts';
+export { disassembleWords } from './asm/disasm.ts';
+export { convertNumeric, fractionBits, NUMERIC_FORMATS } from './asm/operands.ts';
+
 // ISA table
-export { ISA_TABLE, lookupIsa, isIsaVerified } from './isa/table.ts';
+export { ISA_TABLE, lookupIsa, lookupOpcode, isIsaVerified } from './isa/table.ts';
+export { RESERVED_WORDS, reservedWordValue } from './isa/reserved.ts';
 export type * from './isa/schema.ts';
 
-// Intel HEX (generic)
+// Intel HEX (generic) and the official FXCore .hex container
 export * from './hex/intelHex.ts';
+export {
+  buildSections,
+  hexToImage,
+  sectionsToHex,
+  sectionsDigest,
+  packSfrWords,
+  unpackSfrWords,
+  SFR_DEFAULTS,
+  REGION_ADDRESS,
+} from './hex/image.ts';
 
 // Golden-test plumbing
 export * from './golden/harness.ts';

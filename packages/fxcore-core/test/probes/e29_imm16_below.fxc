@@ -1,0 +1,2 @@
+; probe (official: error): ORI below -65536
+ori r0, -65537

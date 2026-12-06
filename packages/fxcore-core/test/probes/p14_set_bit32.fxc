@@ -1,0 +1,2 @@
+; probe: SET with bit number 32 is accepted (bits above the field are dropped?)
+set user0|32, r0

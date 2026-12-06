@@ -1,0 +1,2 @@
+; probe (official: error): ADDI below -65536
+addi r0, -100000

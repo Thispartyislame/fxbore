@@ -1,0 +1,10 @@
+; probe: jump to the very next instruction and a computed integer
+jmp next
+next:
+wrdld r0, 7/2
+wrdld r1, -7/2
+wrdld r2, 0.9*10
+jnz r0, last
+cpy_cc r0, r0
+last:
+cpy_cc r1, r1

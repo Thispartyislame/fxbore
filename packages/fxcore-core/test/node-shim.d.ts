@@ -4,4 +4,26 @@ declare module 'node:fs' {
   export function readFileSync(path: string, encoding: 'utf8'): string;
   export function readdirSync(path: string): string[];
   export function existsSync(path: string): boolean;
+  export function writeFileSync(path: string, data: string): void;
+  export function mkdirSync(path: string, opts?: { recursive?: boolean }): void;
 }
+declare module 'node:url' {
+  export function fileURLToPath(url: string): string;
+}
+declare module 'node:child_process' {
+  export function spawnSync(
+    cmd: string,
+    args: readonly string[],
+    opts?: { encoding?: 'utf8' },
+  ): { status: number | null; error?: Error };
+  export function execFile(
+    cmd: string,
+    args: readonly string[],
+    opts: { cwd?: string; timeout?: number },
+    cb: (err: Error | null) => void,
+  ): void;
+}
+interface ImportMeta {
+  readonly url: string;
+}
+declare const console: { log(...args: unknown[]): void };

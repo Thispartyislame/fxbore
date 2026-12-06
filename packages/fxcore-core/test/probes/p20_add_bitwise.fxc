@@ -1,0 +1,7 @@
+; probe: additive versus bitwise operators
+wrdld r0, 4+3&1
+wrdld r1, 2|2+2
+wrdld r2, 2*3&1
+wrdld r3, 3&1*2
+wrdld r4, -3&7
+wrdld r5, 7-2|1

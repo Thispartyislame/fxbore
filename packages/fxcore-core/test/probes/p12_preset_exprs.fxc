@@ -1,0 +1,10 @@
+; probe: preset expressions (integer vs fraction)
+.creg r1 1/2
+.creg r3 1.0/2
+.mreg mr0 -1
+.mreg mr2 -0.5*0.5
+.sreg lfo1_f 0.5
+.sreg ramp0_f 0x1234
+.creg r5 -2147483648
+.creg r6 0.0
+cpy_cc r0, r1

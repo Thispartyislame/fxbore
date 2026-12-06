@@ -1,0 +1,8 @@
+; probe: SFR access that is allowed
+cpy_sc pot0_k, r0
+cpy_cs r1, pot0_k
+cpy_cs r2, taptempo
+cpy_sc lfo1_f, acc32
+cpy_cs r3, maxtempo
+cpy_sc maxtempo, r3
+cpy_cs r4, bootstat

@@ -1,0 +1,2 @@
+; probe (official: error): shift count 32
+sls r0, 32

@@ -1,62 +1,77 @@
 /**
- * ISA table schema. Filled from the FXCore programmer's manual once we have it (rule zero).
- * Until then every entry has `encoding: null` and `verified: false`.
+ * ISA table schema. Facts come from the "FX Core Instruction Set" document v1.2 (Sept 2025), cited
+ * as "IS v1.2 p.N".
+ *
+ * Instruction word (IS v1.2 p.10): bits 31:25 = I field (instruction), bit 24 = 0,
+ * bits 23:16 = R field, bits 15:0 = M field.
  */
 
 /**
- * Operand kinds. These are descriptive labels for how operands LOOK in source, inferred
- * from the official examples; they say nothing about encodings. UNVERIFIED.
+ * Operand kinds, named after the notation table on IS v1.2 p.11.
+ * - `creg`     any core register: R0-R15, ACC32, FLAGS (5 bits)
+ * - `cregna`   core register except FLAGS (destination registers) (5 bits)
+ * - `mreg`     MR0-MR127 (7 bits)
+ * - `sfr`      special function register number (6 bits)
+ * - `simm16`   signed 16-bit integer (-32768..32767)
+ * - `imm16`    unsigned 16-bit integer
+ * - `imm5`     shift count 0..31
+ * - `s15`      signed fraction S.15, -1.0 .. +1.0 - 2^-15 (16 bits)
+ * - `s7`       signed fraction S.7, -1.0 .. +1.0 - 2^-7 (8 bits)
+ * - `addr`     delay-memory address, 15 bits
+ * - `offset`   forward jump offset to a label, 12 bits
+ * - `chrsel`   CHR selector LFOn|SIN/COS|POS/NEG (4 bits)
+ * - `pitchsel` PITCH selector RMPn|Lnnnn|XFn (6 bits)
+ * - `setsel`   SET selector USERn|bit (6 bits)
  */
 export type OperandKind =
-  /** A core register r0..r15 (or an `.rn` alias of one), or acc32. */
-  | 'coreReg'
-  /** A memory-mapped register mr0..mr127 (or alias). */
+  | 'creg'
+  | 'cregna'
   | 'mreg'
-  /** A special-function register name (in0, out0, pot0_smth, flags...). */
   | 'sfr'
-  /** A numeric constant expression. */
-  | 'imm'
-  /** A delay-memory reference: `.mem` name, optionally `+offset` or `#`/`!` suffix. */
-  | 'mem'
-  /** A selector built with `|` (e.g. `lfo0|sin`, `rmp0|l4096`, `user0|0`). */
-  | 'selector'
-  /** A jump target label. */
-  | 'label'
-  /** Not yet known: we only know an operand is present. */
-  | 'unknown';
+  | 'simm16'
+  | 'imm16'
+  | 'imm5'
+  | 's15'
+  | 's7'
+  | 'addr'
+  | 'offset'
+  | 'chrsel'
+  | 'pitchsel'
+  | 'setsel';
 
-/** One bit field of an instruction word. Only ever filled from an official document. */
-export interface EncodingField {
-  name: string;
-  /** Most significant bit position (inclusive). */
-  msb: number;
-  /** Least significant bit position (inclusive). */
-  lsb: number;
-  /** Fixed value for opcode fields; undefined for operand fields. */
-  fixed?: number;
-  /** Which operand (index) supplies this field. */
-  operand?: number;
+/** Which instruction-word field an operand goes into. */
+export type WordField = 'R' | 'M';
+
+export interface OperandSpec {
+  kind: OperandKind;
+  field: WordField;
 }
 
 export interface InstructionEncoding {
-  /** Word width in bits. */
+  /** Word width in bits (32). */
   wordBits: number;
-  fields: EncodingField[];
+  /** Bits 31:24 of the word (I field plus the reserved 0 bit 24). */
+  opcodeByte: number;
+  /** Operands in source order and the field each one fills. Unused fields are 0. */
+  operands: OperandSpec[];
 }
+
+/** How the result behaves on overflow, as stated by the IS. */
+export type Arithmetic = 'saturating' | 'modulo' | 'n/a';
 
 export interface IsaEntry {
   /** Lower-case mnemonic as written in source. */
   mnemonic: string;
-  /** Operand kinds in order. Length = arity. */
+  /** Operand kinds in source order (same order as `encoding.operands`). */
   operands: OperandKind[];
-  /** null until taken from the programmer's manual. Never guessed. */
   encoding: InstructionEncoding | null;
-  /** Cycle / timing notes from the manual. */
+  /** Clock (INSCLK) cost. Not given in IS v1.2: always null. */
   cycles: string | null;
-  /** Short plain-language summary for the code pane. Written by us, not copied. */
+  /** Our own short summary of what the instruction does. */
   summary: string | null;
-  /** true only when every field above comes from an official Experimental Noize document. */
+  arithmetic: Arithmetic;
+  /** true when the encoding and operands come from an official document. */
   verified: boolean;
-  /** Where the facts came from, e.g. "Programmer's manual rev 1.0 §4.3" or "observed in Complete_FXC". */
+  /** e.g. "IS v1.2 p.14". */
   source: string;
 }

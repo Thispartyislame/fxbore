@@ -1,0 +1,2 @@
+; probe (official: error): a bare decimal literal above 1.0 as a delay address
+rddel r0, 1.5

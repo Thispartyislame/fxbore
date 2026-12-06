@@ -1,0 +1,2 @@
+; probe (official: error): S.15 operand below -1.0
+macri r0, -1.0001

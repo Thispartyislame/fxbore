@@ -1,0 +1,4 @@
+; probe: S.31 fractions in the 32-bit tempo registers
+.sreg maxtempo -0.5
+.sreg taptempo 0.25
+cpy_cc r0, r0

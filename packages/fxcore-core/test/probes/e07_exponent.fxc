@@ -1,0 +1,2 @@
+; probe (official: error): exponent notation in an instruction operand
+multri r0, 2.5e-1

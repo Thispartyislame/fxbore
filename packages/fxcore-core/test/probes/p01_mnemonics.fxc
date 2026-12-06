@@ -1,0 +1,21 @@
+; probe: mnemonics not used by the official examples
+slsr r1, r2
+srr r1, r2
+srar r1, r2
+macrr r1, r2
+macri r1, 0.5
+macrd r1, 100
+macid 0.5, 100
+machri r1, 0.25
+machrd r1, 200
+rdacc64u r3
+rdacc64l r4
+ldacc64u r5
+ldacc64l r6
+wrdelx r7, r8
+inv r9
+jzc r10, end
+aprra r1, r2
+aprrb r3, r4
+end:
+cpy_cc r0, r0

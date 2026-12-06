@@ -1,0 +1,2 @@
+; probe: S.15 slightly over the max and S.7 exactly 1.0
+multri r0, 0.99999999

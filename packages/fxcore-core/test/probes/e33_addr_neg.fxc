@@ -1,0 +1,2 @@
+; probe (official: error): negative delay address
+rddel r0, -1

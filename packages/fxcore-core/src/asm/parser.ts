@@ -27,6 +27,7 @@ import { lex } from './lexer.ts';
 import type { Token } from './lexer.ts';
 import { isCoreRegister, isMreg, isPredefinedName, isSfr } from './names.ts';
 import { lookupIsa } from '../isa/table.ts';
+import { reservedWordValue } from '../isa/reserved.ts';
 
 export interface ParseResult {
   ast: AsmAst;
@@ -204,6 +205,8 @@ export function parseFxc(source: string): ParseResult {
       // Registers, memory addresses and labels have no numeric value we can know yet.
       return { symbolic: true, names: [sym.name] };
     }
+    const reserved = reservedWordValue(key);
+    if (reserved !== undefined) return reserved;
     if (isPredefinedName(key)) return { symbolic: true, names: [name] };
     return undefined;
   };

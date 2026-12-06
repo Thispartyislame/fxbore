@@ -1,0 +1,6 @@
+; probe: ADDI immediates outside -32768..32767
+addi acc32, 40000
+addi acc32, -40000
+addi r0, 65535
+addi r0, -32769
+addi r0, -65536

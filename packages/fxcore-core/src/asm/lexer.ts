@@ -7,8 +7,8 @@
  *
  * - Comments: `;` and `//` to end of line, and block comments (`/*` to `*` + `/`, may span lines).
  * - Numbers: decimal integers, decimals (`0.5`, `.2`), hex (`0x7FFF`, `0XFFFF`).
- *   Binary (`0b1010`) and exponent notation (`1e-3`) are accepted but UNVERIFIED
- *   (not seen in the examples).
+ *   Binary (`0b1010`) is accepted but UNVERIFIED. Exponent notation
+ *   (`1e-3`) is an error, as in the official assembler (probes e03_preset_exponent, e07_exponent).
  * - Directives: a `.` immediately followed by a letter, e.g. `.rn`, `.EQU`.
  * - Operators seen in the examples: `+ - * / ^ & | << >> ( ) , :` and the
  *   postfix delay-memory markers `#` and `!`.
@@ -141,15 +141,8 @@ export function lex(source: string): LexResult {
           i++;
           while (i < n && isDigit(at(i))) i++;
         }
-        // UNVERIFIED: exponent notation is not used in the official examples.
-        const e1 = at(i + 1);
-        if (
-          (at(i) === 'e' || at(i) === 'E') &&
-          (isDigit(e1) || ((e1 === '-' || e1 === '+') && isDigit(at(i + 2))))
-        ) {
-          i += 2;
-          while (i < n && isDigit(at(i))) i++;
-        }
+        // No exponent notation: the official assembler rejects `2.5e-1` (probes e03, e07); the
+        // trailing `e...` falls into the "not a valid number" error below.
         value = Number(source.slice(start, i));
       }
       if (isIdentPart(at(i))) {

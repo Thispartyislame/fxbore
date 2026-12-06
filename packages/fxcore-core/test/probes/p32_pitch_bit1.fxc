@@ -1,0 +1,4 @@
+; probe: PITCH selector bit 1 is accepted and encoded as written
+pitch rmp0|l512|xf1|2, 0
+pitch rmp1|2, 0
+pitch 0x3f, 0

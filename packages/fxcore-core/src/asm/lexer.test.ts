@@ -16,8 +16,12 @@ describe('lexer', () => {
   });
 
   it('reads decimal, leading-dot, hex and binary numbers', () => {
-    const nums = lex('12 0.5 .2 0x7FFF 0XFFFF 0b101 1e-3').tokens.filter((t) => t.kind === 'number');
-    expect(nums.map((t) => t.value)).toEqual([12, 0.5, 0.2, 0x7fff, 0xffff, 5, 0.001]);
+    const nums = lex('12 0.5 .2 0x7FFF 0XFFFF 0b101').tokens.filter((t) => t.kind === 'number');
+    expect(nums.map((t) => t.value)).toEqual([12, 0.5, 0.2, 0x7fff, 0xffff, 5]);
+  });
+
+  it('rejects exponent notation like the official assembler (probe e07_exponent)', () => {
+    expect(lex('2.5e-1').diagnostics.map((d) => d.code)).toEqual(['ASM_BAD_NUMBER']);
   });
 
   it('recognises directives, labels and operators', () => {
