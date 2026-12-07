@@ -220,15 +220,25 @@ describe('specific codegen', () => {
   it('stateful blocks break cycles, the rest do not', () => {
     const breakers = [...BLOCKS.values()].filter((d) => d.breaksCycles).map((d) => d.type);
     expect(breakers).toEqual([
+      'dyn.asym',
+      'dyn.compressor',
       'dyn.envelope',
+      'dyn.gate',
       'filter.dcblock',
       'filter.onepole',
+      'filter.shelf',
       'filter.svf',
+      'filter.tilt',
       'mod.chorus',
       'mod.flanger',
       'mod.phaser',
       'mod.vibrato',
+      'time.allpass',
+      'time.comb',
       'time.delay',
+      'time.multitap',
+      'time.pingpong',
+      'time.reverb',
     ]);
   });
 
@@ -236,7 +246,7 @@ describe('specific codegen', () => {
     const keys = [...BLOCKS.keys()];
     expect(keys).toEqual([...keys].sort());
     for (const [k, d] of BLOCKS) expect(d.type).toBe(k);
-    expect(keys).toHaveLength(19);
+    expect(keys).toHaveLength(31);
   });
 
   it('every block codegen is deterministic', () => {

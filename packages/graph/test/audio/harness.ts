@@ -94,7 +94,7 @@ export function run(g: PatchGraph, o: RunOpts): { l: number[]; r: number[] } {
     state = { ...state, ...ev.set };
     changes.push({ at: ev.at, controls: state });
   }
-  const [l, r] = runProgram(image, [inL, inR], changes, o.n, { sampleRate: FS });
+  const [l, r] = runProgram(image, [inL, inR], changes, o.n, { sampleRate: g.globals.sampleRate });
   return { l: [...l], r: [...r] };
 }
 
@@ -109,13 +109,28 @@ export function rms(xs: number[]): number {
 
 export const db = (ratio: number): number => 20 * Math.log10(ratio);
 
-/** Steady-state gain in dB of a block at `hz`, measured over whole periods after a settle time. */
+/** The same patch at another sample rate (`globals.sampleRate`, which lowering hands to every block's codegen). */
+export function atRate(g: PatchGraph, fs: number): PatchGraph {
+  return { ...g, globals: { ...g.globals, sampleRate: fs } };
+}
+
+/** Sine at `hz` for a patch running at `fs`. */
+export const sineAt =
+  (hz: number, amp: number, fs: number) =>
+  (i: number): number =>
+    amp * Math.sin((2 * Math.PI * hz * i) / fs);
+
+/**
+ * Steady-state gain in dB of a block at `hz`, measured over whole periods after a settle time, at the patch's
+ * own sample rate.
+ */
 export function gainDb(g: PatchGraph, hz: number, amp = 0.5): number {
-  const period = FS / hz;
-  const settle = Math.ceil(FS * 0.1);
-  const len = Math.round(period * Math.max(1, Math.round((FS * 0.1) / period)));
-  const { l } = run(g, { n: settle + len, left: sine(hz, amp) });
-  const ref = Array.from({ length: len }, (_, i) => sine(hz, amp)(settle + i));
+  const fs = g.globals.sampleRate;
+  const period = fs / hz;
+  const settle = Math.ceil(fs * 0.1);
+  const len = Math.round(period * Math.max(1, Math.round((fs * 0.1) / period)));
+  const { l } = run(g, { n: settle + len, left: sineAt(hz, amp, fs) });
+  const ref = Array.from({ length: len }, (_, i) => sineAt(hz, amp, fs)(settle + i));
   return db(rms(l.slice(settle)) / rms(ref));
 }
 
