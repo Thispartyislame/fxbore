@@ -20,7 +20,7 @@ test('M3 screenshot', async ({ page }) => {
   await wire(page, port(page, 'delay-1', 'out', 'out'), port(page, 'output-1', 'in', 'l'));
   await wire(page, port(page, 'delay-1', 'out', 'out'), port(page, 'output-1', 'in', 'r'));
   await expect(page.locator('.react-flow__edge')).toHaveCount(4);
-  // Delay time on Knob 1, feedback on Knob 2, tremolo depth on Switch 1.
+  // Delay time on Pot 1, feedback on Pot 2, tremolo depth on Switch 1.
   await page.getByTestId('node-delay-1').click();
   await page.getByTestId('source-time').selectOption('pot');
   await page.getByTestId('source-feedback').selectOption('pot');

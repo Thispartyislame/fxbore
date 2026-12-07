@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { LESSONS } from '../lessons/content.ts';
 import { startLesson, startTour, useLesson } from '../lessons/index.ts';
+import { confirmReplace } from '../lib/project.ts';
+import type { LessonScript } from '@fxstudio/contracts';
+
+/** Lessons bring their own patch: unsaved work is asked about first. */
+async function openLesson(l: LessonScript, step = 0) {
+  if (l.startPatch && !(await confirmReplace('start this lesson'))) return;
+  startLesson(l, step);
+}
 
 export function LessonsMenu() {
   const [open, setOpen] = useState(false);
@@ -43,7 +51,7 @@ export function LessonsMenu() {
                   data-testid={`lesson-${l.id}`}
                   onClick={() => {
                     setOpen(false);
-                    startLesson(l);
+                    void openLesson(l);
                   }}
                 >
                   <span>{l.title}</span>
@@ -56,7 +64,7 @@ export function LessonsMenu() {
                     className="menu-item menu-sub"
                     onClick={() => {
                       setOpen(false);
-                      startLesson(l, p.step);
+                      void openLesson(l, p.step);
                     }}
                   >
                     Continue from step {p.step + 1}
@@ -72,7 +80,7 @@ export function LessonsMenu() {
               className="menu-item"
               onClick={() => {
                 setOpen(false);
-                startTour();
+                void confirmReplace('take the tour').then((ok) => ok && startTour());
               }}
             >
               <span>Quick tour of the app</span>

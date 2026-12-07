@@ -23,7 +23,10 @@ const port = (page: Page, node: string, dir: 'in' | 'out', id: string) =>
   page.getByTestId(`node-${node}`).getByTestId(`port-${dir}-${id}`);
 
 async function buildInputGainOutput(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fxstudio.learnMode', 'experienced');
+    localStorage.setItem('fxstudio.startScreen', 'editor');
+  });
   await page.goto('/');
   await dropBlock(page, 'io.input', 120, 120);
   await dropBlock(page, 'util.gain', 420, 120);
@@ -85,7 +88,10 @@ test('Input -> Gain -> Output shows real code, real meters and "unknown" time', 
 test('five tremolos run out of LFOs: beginner message, technical detail one click deeper', async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fxstudio.learnMode', 'experienced');
+    localStorage.setItem('fxstudio.startScreen', 'editor');
+  });
   await page.goto('/');
   for (let k = 0; k < 5; k++) await dropBlock(page, 'mod.tremolo', 120 + 150 * k, 120 + 60 * k);
   await expect(page.locator('.react-flow__node')).toHaveCount(5);
@@ -141,7 +147,7 @@ test('the simulator plays the real program, follows edits, and goes silent when 
   await expect(page.getByTestId('play')).toHaveText('▶ Play');
 });
 
-test('turning a virtual knob changes what the emulator plays', async ({ page }) => {
+test('turning a virtual pot changes what the emulator plays', async ({ page }) => {
   await buildInputGainOutput(page);
   await dropBlock(page, 'control.pot', 120, 340);
   await wire(page, port(page, 'pot-1', 'out', 'out'), port(page, 'gain-1', 'in', 'amount'));
@@ -157,5 +163,5 @@ test('turning a virtual knob changes what the emulator plays', async ({ page }) 
   const loud = await peakDb(page);
   await knob.press('Home');
   await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeLessThan(loud - 20);
-  console.log(`knob 1 at max: ${loud} dBFS; at min: ${await peakDb(page)} dBFS`);
+  console.log(`Pot 1 at max: ${loud} dBFS; at min: ${await peakDb(page)} dBFS`);
 });
