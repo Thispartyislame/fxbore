@@ -120,7 +120,7 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
   const capNote =
     p.unit === 'dB' ? (
       <p className="bind-note">
-        A knob, switch or wobble can only turn the sound down, so the loudest setting is 0 dB.
+        A pot, switch or wobble can only turn the sound down, so the loudest setting is 0 dB.
       </p>
     ) : null;
 
@@ -170,16 +170,16 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
     <div className="bind-editor" data-testid={`binding-${p.id}`} data-kind={b.kind}>
       {b.kind === 'pot' && (
         <label className="bind-field">
-          <span>Knob</span>
+          <span>Pot</span>
           <select
             value={b.index}
             onChange={(e) => set({ ...b, index: Number(e.target.value) as typeof b.index })}
-            aria-label={`Which knob controls ${p.label}`}
+            aria-label={`Which pot controls ${p.label}`}
             data-testid={id('index')}
           >
             {Array.from({ length: KNOB_COUNT }, (_, i) => (
               <option key={i} value={i}>
-                Knob {i + 1}
+                Pot {i + 1}
               </option>
             ))}
           </select>
@@ -209,14 +209,14 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
       ) : (
         <>
           <NumberField
-            label={b.kind === 'pot' ? 'Knob down' : 'Lowest'}
+            label={b.kind === 'pot' ? 'Pot down' : 'Lowest'}
             value={b.min}
             unit={unit}
             testId={id('min')}
             onCommit={(v) => set({ ...b, min: rangeVal(v) })}
           />
           <NumberField
-            label={b.kind === 'pot' ? 'Knob up' : 'Highest'}
+            label={b.kind === 'pot' ? 'Pot up' : 'Highest'}
             value={b.max}
             unit={unit}
             testId={id('max')}
@@ -242,7 +242,7 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
       </label>
       <div className="bind-checks">
         {b.kind === 'pot' && (
-          <label title="Uses the chip's smoothed knob reading, so fast turns glide instead of stepping">
+          <label title="Uses the chip's smoothed pot reading, so fast turns glide instead of stepping">
             <input
               type="checkbox"
               checked={b.smoothingMs > 0}

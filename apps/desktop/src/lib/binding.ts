@@ -2,7 +2,7 @@
  * The universal parameter binding UI's model (brief §4.2). Pure functions over the contract `ParamBinding`.
  *
  * pot/switch/tap/lfo bindings are sugar (ADR-011, ADR-013): lowering expands each into a hidden control block.
- * Their `index` is 0-based in the file; users always see it 1-based ("Knob 1" is `index: 0`).
+ * Their `index` is 0-based in the file; users always see it 1-based ("Pot 1" is `index: 0`).
  */
 import type { BindingShape, Curve, GraphNode, ParamBinding, ParamDef, PatchGraph } from '@fxstudio/contracts';
 import { formatValue } from './format.ts';
@@ -16,7 +16,7 @@ export const SWITCH_COUNT = 5;
 /** Names for the "Controlled by" menu, in the order shown. */
 export const SOURCE_LABELS: Record<SourceKind, string> = {
   const: 'Fixed value',
-  pot: 'A knob',
+  pot: 'A pot',
   switch: 'A switch',
   lfo: 'A wobble (LFO)',
   tap: 'Tap tempo',
@@ -40,11 +40,11 @@ export function isSugar(b: ParamBinding | undefined): b is Sugar {
   return !!b && (b.kind === 'pot' || b.kind === 'switch' || b.kind === 'lfo' || b.kind === 'tap');
 }
 
-/** "Knob 2", "Switch 1", "LFO 2 Hz", "Tap tempo": what a sugar binding follows, numbered from 1. */
+/** "Pot 2", "Switch 1", "LFO 2 Hz", "Tap tempo": what a sugar binding follows, numbered from 1. */
 export function sugarSourceText(b: Sugar): string {
   switch (b.kind) {
     case 'pot':
-      return `Knob ${b.index + 1}`;
+      return `Pot ${b.index + 1}`;
     case 'switch':
       return `Switch ${b.index + 1}`;
     case 'lfo':
@@ -146,7 +146,7 @@ export function clampRangeValue(p: ParamDef, v: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/** What the canvas chip and the inspector say a param follows ("Knob 2"), or null for constants and wires. */
+/** What the canvas chip and the inspector say a param follows ("Pot 2"), or null for constants and wires. */
 export function bindingChip(node: GraphNode, paramId: string): string | null {
   const b = node.params[paramId];
   return isSugar(b) ? sugarSourceText(b) : null;

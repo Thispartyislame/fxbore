@@ -32,7 +32,7 @@ test('a refused wire explains why in a message with a "Learn why" link', async (
   await openApp(page);
   await dropBlock(page, 'io.input', 120, 120);
   await dropBlock(page, 'util.gain', 420, 120);
-  // Sound into a knob-type (control) input: refused.
+  // Sound into a control input (e.g. a pot's): refused.
   await wire(page, port(page, 'input-1', 'out', 'l'), port(page, 'gain-1', 'in', 'amount'));
   const toast = page.getByTestId('notice');
   await expect(toast).toContainText("can't plug into");

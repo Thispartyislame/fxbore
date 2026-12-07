@@ -1,6 +1,6 @@
 /**
  * Quality gate 8: complete every Unit 1 and Unit 2 lesson by following only its own steps through the real UI
- * (Play, clicking blocks, dragging sliders, the Type dropdown, dragging the Pot -> Amount wire, turning Knob 1).
+ * (Play, clicking blocks, dragging sliders, the Type dropdown, dragging the Pot -> Amount wire, turning Pot 1).
  * Where a step says "listen", the simulator's real output level is checked too.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -144,8 +144,8 @@ test('u1-l3 When louder breaks', async ({ page }) => {
   await finish(page, 'u1-l3-clipping', 4);
 });
 
-test('u1-l4 Put it on a knob', async ({ page }) => {
-  await startLesson(page, 'u1-l4-knobs', 'Put it on a knob');
+test('u1-l4 Put it on a pot', async ({ page }) => {
+  await startLesson(page, 'u1-l4-knobs', 'Put it on a pot');
   await playStep(page);
 
   await stepIs(page, 'meet-pot');
@@ -166,7 +166,7 @@ test('u1-l4 Put it on a knob', async ({ page }) => {
 
   await stepIs(page, 'turn-it');
   await page.getByTestId('tab-sim').click();
-  const knob = page.getByRole('slider', { name: 'Knob 1' });
+  const knob = page.getByRole('slider', { name: 'Pot 1' });
   await expect(knob).toBeVisible();
   const k = (await knob.boundingBox())!;
   const drag = async (dy: number) => {
@@ -179,7 +179,7 @@ test('u1-l4 Put it on a knob', async ({ page }) => {
   const up = await settledPeak(page);
   await drag(300); // all the way down
   const down = await settledPeak(page);
-  console.log(`u1-l4: Knob 1 up -> ${up} dBFS, down -> ${down} dBFS`);
+  console.log(`u1-l4: Pot 1 up -> ${up} dBFS, down -> ${down} dBFS`);
   expect(up).toBeGreaterThan(-13);
   expect(down).toBeLessThan(up - 30);
   await next(page).click();

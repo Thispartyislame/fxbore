@@ -266,14 +266,14 @@ export function TransportPane() {
             return (
               <Knob
                 key={i}
-                label={`Knob ${i + 1}`}
+                label={`Pot ${i + 1}`}
                 value={v}
                 testId={`knob-${i}`}
                 used={uses.length > 0}
                 title={
                   uses.length
-                    ? `Knob ${i + 1} controls ${uses.join(', ')}`
-                    : `Knob ${i + 1} isn't used by this patch yet`
+                    ? `Pot ${i + 1} controls ${uses.join(', ')}`
+                    : `Pot ${i + 1} isn't used by this patch yet`
                 }
                 onChange={(nv) => ctl.setPot(i, nv)}
               />
