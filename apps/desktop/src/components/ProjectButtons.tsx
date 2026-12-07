@@ -3,19 +3,21 @@ import { useReactFlow } from '@xyflow/react';
 import { loadProject, ProjectLoadError, projectFromGraph, saveProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { useNotice } from '../store/notice.ts';
-import { downloadText, safeBaseName } from '../lib/download.ts';
+import { saveNotice, saveUserFile } from '../lib/saveFile.ts';
 
-/** Save/Open `.fxstudio` through the real saveProject/loadProject. Browser download/upload for now. */
+/** Save/Open `.fxstudio` through the real saveProject/loadProject. Saving uses the OS dialog in the desktop app. */
 export function ProjectButtons() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [readOnly, setReadOnly] = useState(false);
   const notice = useNotice((s) => s.show);
   const { getViewport, setViewport } = useReactFlow();
 
-  const save = () => {
+  const save = async () => {
     const { graph: g, snapshots } = patchStore.getState();
     const text = saveProject(projectFromGraph(g, getViewport(), snapshots));
-    downloadText(`${safeBaseName(g.globals.programName)}.fxstudio`, text, 'application/json');
+    // Desktop app: the OS "Save as…" dialog. Browser: a download.
+    const said = saveNotice(await saveUserFile('project', g.globals.programName, text));
+    if (said) notice(said);
   };
 
   const open = async (file: File) => {
@@ -40,7 +42,7 @@ export function ProjectButtons() {
       <button
         type="button"
         className="btn"
-        onClick={save}
+        onClick={() => void save()}
         disabled={readOnly}
         title={
           readOnly

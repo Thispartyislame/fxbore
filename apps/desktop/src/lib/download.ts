@@ -11,9 +11,8 @@ export function safeBaseName(name: string): string {
 }
 
 /**
- * Save text as a file via a download. Works in every browser and in the WebView2 (Windows) build.
- * UNVERIFIED in the macOS Tauri build: WKWebView may ignore `<a download>`; a native save dialog command is
- * requested from A4 (see docs/STATUS.md).
+ * Save text as a file via a browser download. The desktop app uses the OS save dialog instead
+ * (`saveUserFile` in saveFile.ts); this is the plain-browser fallback.
  */
 export function downloadText(fileName: string, text: string, mime = 'text/plain'): void {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));

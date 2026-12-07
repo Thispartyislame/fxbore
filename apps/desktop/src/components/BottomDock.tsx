@@ -4,12 +4,14 @@ import { CodePane } from './CodePane.tsx';
 import { ResourcesPane } from './ResourcesPane.tsx';
 import { TransportPane } from './TransportPane.tsx';
 import { SnapshotsPane } from './SnapshotsPane.tsx';
+import { PedalPanel } from './PedalPanel.tsx';
 
 const TABS = [
   { id: 'code', label: 'Code', Panel: CodePane },
   { id: 'resources', label: 'Chip usage', Panel: ResourcesPane },
   { id: 'sim', label: 'Simulator', Panel: TransportPane },
   { id: 'snapshots', label: 'Snapshots & A/B', Panel: SnapshotsPane },
+  { id: 'pedal', label: 'Real pedal', Panel: PedalPanel },
 ] as const;
 
 export function BottomDock() {
@@ -30,7 +32,7 @@ export function BottomDock() {
   };
 
   return (
-    <section className="dock" aria-label="Code, chip usage and simulator">
+    <section className="dock" aria-label="Code, chip usage, simulator and real pedal">
       <div className="tabs" role="tablist" onKeyDown={onKeyDown}>
         {TABS.map((t) => (
           <button

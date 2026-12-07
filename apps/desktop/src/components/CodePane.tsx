@@ -3,7 +3,8 @@ import { patchStore, useCompiled, usePatch } from '../store/index.ts';
 import { linesForNodes } from '../lib/code.ts';
 import { DiagnosticList } from './DiagnosticList.tsx';
 import { exportFiles } from '../services.ts';
-import { downloadText, safeBaseName } from '../lib/download.ts';
+import { saveNotice, saveUserFile } from '../lib/saveFile.ts';
+import { useNotice } from '../store/notice.ts';
 
 export function CodePane() {
   const compiled = useCompiled();
@@ -13,9 +14,11 @@ export function CodePane() {
   const why = files
     ? undefined
     : "Fix the problems listed below first: this patch can't be built into a chip program yet.";
-  const save = (ext: 'fxc' | 'hex') => {
+  const notice = useNotice((s) => s.show);
+  const save = async (ext: 'fxc' | 'hex') => {
     if (!files) return;
-    downloadText(`${safeBaseName(programName)}.${ext}`, files[ext]);
+    const said = saveNotice(await saveUserFile(ext, programName, files[ext]));
+    if (said) notice(said);
   };
   const selected = usePatch((s) => s.selection.nodes);
   const hl = useMemo(() => new Set(linesForNodes(asm, selected)), [asm, selected]);
@@ -41,7 +44,7 @@ export function CodePane() {
             type="button"
             className="btn btn-small"
             disabled={!files}
-            onClick={() => save('fxc')}
+            onClick={() => void save('fxc')}
             title={why ?? 'Save this code as an .fxc file. The official FXCore assembler can open it.'}
             data-testid="export-fxc"
           >
@@ -51,7 +54,7 @@ export function CodePane() {
             type="button"
             className="btn btn-small"
             disabled={!files}
-            onClick={() => save('hex')}
+            onClick={() => void save('hex')}
             title={why ?? 'Save the finished chip program as a .hex file, ready to put on a pedal.'}
             data-testid="export-hex"
           >

@@ -14,13 +14,26 @@ const def = (t: string) => blocks.get(t)!;
 
 /** Run an image on the real emulator with a -12 dBFS 440 Hz sine; returns the left output. */
 function run(image: ProgramImage, seconds = 1, rate = 48000): Float32Array {
+  return runStereo(image, seconds, rate)[0];
+}
+
+/**
+ * Run an image on the real emulator with a -12 dBFS 440 Hz sine (only the first `burstS` seconds, if given)
+ * into both inputs; returns [left, right] outputs.
+ */
+function runStereo(
+  image: ProgramImage,
+  seconds = 1,
+  rate = 48000,
+  burstS = Infinity,
+): [Float32Array, Float32Array] {
   const emu = createEmulator(rate);
   emu.load(image);
   emu.setControls(initialControls());
   const n = Math.round(seconds * rate);
   const amp = 10 ** (-12 / 20);
   const inL = new Float32Array(n);
-  for (let i = 0; i < n; i++) inL[i] = amp * Math.sin((2 * Math.PI * 440 * i) / rate);
+  for (let i = 0; i < n && i < burstS * rate; i++) inL[i] = amp * Math.sin((2 * Math.PI * 440 * i) / rate);
   const outL = new Float32Array(n);
   const outR = new Float32Array(n);
   for (let i = 0; i < n; i += 128) {
@@ -33,7 +46,7 @@ function run(image: ProgramImage, seconds = 1, rate = 48000): Float32Array {
       f,
     );
   }
-  return outL;
+  return [outL, outR];
 }
 
 const rmsDb = (x: Float32Array, from = 0, to = x.length) => {
@@ -109,6 +122,56 @@ describe('Hear it demo patches', () => {
     // Depth 70%: the level should swing by several dB (ideal: 20*log10(1/0.3) = 10.5 dB).
     console.log(`tremolo swing ${swing.toFixed(2)} dB`);
     expect(swing).toBeGreaterThan(6);
+  });
+
+  it('mono blocks feed both speakers; ping-pong and pan feed left and right from their own outputs', () => {
+    const stereo: string[] = [];
+    for (const [type, d] of blocks) {
+      const demo = buildDemoPatch(d, demoParams(d, 'demo'));
+      if (!demo.ok) continue;
+      const toOut = (side: 'l' | 'r') =>
+        demo.graph.edges
+          .filter((e) => e.to.node === DEMO_IDS.output && e.to.port === side)
+          .map((e) => `${e.from.node}.${e.from.port}`);
+      if (demo.stereo) {
+        stereo.push(type);
+        expect(toOut('l'), type).toEqual([`${DEMO_IDS.block}.l`]);
+        expect(toOut('r'), type).toEqual([`${DEMO_IDS.block}.r`]);
+      } else {
+        expect(toOut('l'), type).toHaveLength(1);
+        expect(toOut('r'), type).toEqual(toOut('l'));
+      }
+    }
+    expect(stereo.sort()).toEqual(['time.pingpong', 'util.pan']);
+  });
+
+  it('Pan at -70% really plays louder on the left than the right on the emulator', () => {
+    const pan = def('util.pan');
+    const [l, r] = runStereo(compilePatch(graphOf(buildDemoPatch(pan, demoParams(pan, 'demo')))).image!);
+    const diff = rmsDb(l, 4800) - rmsDb(r, 4800);
+    console.log(`pan -70%: left ${rmsDb(l, 4800).toFixed(2)} dB, right ${rmsDb(r, 4800).toFixed(2)} dB`);
+    expect(diff).toBeGreaterThan(6);
+  });
+
+  it('Ping-pong echoes really alternate between the speakers on the emulator', () => {
+    const pp = def('time.pingpong');
+    const rate = 48000;
+    // A 20 ms burst; the demo's echo time is 180 ms. Look at each echo after the burst has ended.
+    const [l, r] = runStereo(
+      compilePatch(graphOf(buildDemoPatch(pp, demoParams(pp, 'demo')))).image!,
+      1,
+      rate,
+      0.02,
+    );
+    const at = (x: Float32Array, ms: number) =>
+      rmsDb(x, Math.round(((ms - 10) / 1000) * rate), Math.round(((ms + 40) / 1000) * rate));
+    const first = at(l, 180) - at(r, 180);
+    const second = at(l, 360) - at(r, 360);
+    console.log(`ping-pong echo 1 L-R ${first.toFixed(1)} dB, echo 2 L-R ${second.toFixed(1)} dB`);
+    // Each echo is clearly louder on one side, and the two echoes are on opposite sides.
+    expect(Math.abs(first)).toBeGreaterThan(10);
+    expect(Math.abs(second)).toBeGreaterThan(10);
+    expect(Math.sign(first)).toBe(-Math.sign(second));
   });
 
   it('a knob (Pot) is heard through a Gain whose Amount it controls', () => {

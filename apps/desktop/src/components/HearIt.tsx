@@ -15,6 +15,8 @@ import { initialControls } from '../store/controls.ts';
 
 type Side = 'before' | 'after';
 
+const dbText = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v.toFixed(2) : '-inf');
+
 /**
  * One-click before/after demo of a block (brief §4.6). Plays a sound through Input -> [block] -> Output on the
  * real emulator. "Before" bypasses the chip (you hear the sound going in); "After" plays the chip's output.
@@ -146,6 +148,9 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
       data-testid="hear-it"
       data-state={playing ? side : 'stopped'}
       data-peak-db={Number.isFinite(peak) ? peak.toFixed(2) : '-inf'}
+      data-peak-l-db={dbText(meter?.peakDb[0])}
+      data-peak-r-db={dbText(meter?.peakDb[1])}
+      data-stereo={demo.stereo ? 'yes' : 'no'}
     >
       <div className="hear-it-row">
         <button
@@ -199,6 +204,12 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
         />
         Use this block&apos;s settings (instead of the demo settings)
       </label>
+      {demo.stereo && (
+        <p className="hear-it-note" data-testid="hear-it-stereo">
+          This block sends different sound to the left and right speakers. Use headphones or two speakers to
+          hear it move.
+        </p>
+      )}
       {demo.via === 'gain' && (
         <p className="hear-it-note">
           This block doesn&apos;t make sound itself, so the demo uses it to move the volume of a Gain block.
