@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FXCore Studio",
-  "version": "0.0.0",
+  "version": "../package.json",
   "identifier": "studio.fxcore.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -24,14 +24,24 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
+    "active": true,
+    "targets": ["nsis", "msi", "app", "dmg"],
+    "category": "Music",
+    "shortDescription": "Design guitar-pedal effects for the FXCore DSP",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

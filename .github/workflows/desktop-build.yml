@@ -1,0 +1,74 @@
+# Unsigned test builds of the desktop app (Windows x64 installer, macOS universal .dmg), uploaded as workflow
+# artifacts. No secrets, no signing certificates, no release publishing: the macOS app is ad-hoc signed
+# (bundle.macOS.signingIdentity "-" in tauri.conf.json) so it launches on Apple Silicon. Steve's install steps
+# are in docs/TEST-BUILD.md. Separate from ci.yml so the per-push checks stay as fast as before.
+name: Desktop build
+on:
+  workflow_dispatch:
+  push:
+    branches: [agent/a4-desktop-build]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: FXCore-Studio-windows-x64
+            rust-targets: ''
+            tauri-args: --bundles nsis,msi
+            bundle-dir: apps/desktop/src-tauri/target/release/bundle
+          - os: macos-latest
+            artifact: FXCore-Studio-macos-universal
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            tauri-args: --target universal-apple-darwin --bundles app,dmg
+            bundle-dir: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      # Same reason as ci.yml: keep the repo's LF line endings on Windows.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - run: pnpm install --frozen-lockfile
+      # Builds the frontend (beforeBuildCommand "pnpm build") and then the installers.
+      - run: pnpm --filter @fxstudio/desktop tauri build ${{ matrix.tauri-args }}
+      - name: Inspect the macOS app (architectures, signature, disk image)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="${{ matrix.bundle-dir }}/macos/FXCore Studio.app"
+          lipo -archs "$APP/Contents/MacOS/"*
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --verbose=2 "$APP" 2>&1 | grep -E "Signature|Identifier|flags"
+          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|CFBundleIdentifier|LSMinimumSystemVersion"
+          for dmg in "${{ matrix.bundle-dir }}"/dmg/*.dmg; do hdiutil verify "$dmg"; ls -l "$dmg"; done
+      - name: List the Windows installers
+        if: runner.os == 'Windows'
+        shell: bash
+        run: ls -l "${{ matrix.bundle-dir }}"/nsis/*.exe "${{ matrix.bundle-dir }}"/msi/*.msi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ matrix.bundle-dir }}/nsis/*.exe
+            ${{ matrix.bundle-dir }}/msi/*.msi
+            ${{ matrix.bundle-dir }}/dmg/*.dmg
