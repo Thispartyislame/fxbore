@@ -12,6 +12,13 @@ import {
   createDefaultSaveFile,
   isSandboxProgramName,
   joinPath,
+  AUDITION_STEPS,
+  REPLUG_STEP,
+  SANDBOX_NOTES,
+  SANDBOX_UNVERIFIED,
+  STOP_STEPS,
+  flashConfirmedSteps,
+  flashSteps,
   type InvokeFn,
 } from '../src/index.ts';
 import { GOOD_HEX, goodHexWith } from './hex-fixtures.ts';
@@ -104,7 +111,8 @@ describe('Audition / Stop', () => {
     expect(fs.get(res.path)).toBe('');
     expect(await boot(fs)).toEqual({ flashed: [], runsFromRam: false });
     expect((await b.driveState(dev)).auditionLoaded).toBe(false);
-    expect(res.guide.steps.join(' ')).toMatch(/red light goes out/);
+    expect(res.guide.steps.join(' ')).toMatch(/red light stays off/);
+    expect(res.guide.steps).toContain(REPLUG_STEP);
     // Contract form.
     fs.set(res.path, GOOD_HEX);
     await b.stopRam(dev);
@@ -335,5 +343,33 @@ describe('native save dialog bindings', () => {
 
   it('is absent outside the desktop shell', () => {
     expect(createDefaultSaveFile()).toBeNull();
+  });
+});
+
+describe('unplug and replug is a normal step after every copy', () => {
+  it('comes right after the copy in audition, stop and flash, worded "usually needed", never as a fallback', () => {
+    for (const g of [AUDITION_STEPS, STOP_STEPS, flashSteps(3, false), flashSteps(3, true)]) {
+      expect(g.steps[1], g.title).toBe(REPLUG_STEP);
+      expect(g.steps.join(' '), g.title).not.toMatch(
+        /if the light doesn't change|within a few seconds|restarts by itself/i,
+      );
+    }
+    expect(REPLUG_STEP).toMatch(/usually needed/);
+    expect(REPLUG_STEP).not.toMatch(/must|required|always/i);
+  });
+
+  it('removing the slot file needs no replug (the firmware reads files only at start-up)', () => {
+    for (const outcome of ['went-green', 'remove-anyway'] as const) {
+      const text = flashConfirmedSteps(5, outcome).steps.join(' ');
+      expect(text).toMatch(/don't need to unplug/);
+      expect(text).not.toMatch(/restart once more/);
+    }
+  });
+
+  it('the notes and open questions say the same, and the replug is marked as not yet tried', () => {
+    expect(SANDBOX_NOTES.join(' ')).toMatch(/unplug it and plug it back in \(usually needed\)/);
+    expect(SANDBOX_NOTES.join(' ')).not.toMatch(/restarts by itself|normally restarts/i);
+    expect(SANDBOX_UNVERIFIED[0]).toMatch(/told Steve/);
+    expect(SANDBOX_UNVERIFIED[0]).toMatch(/nobody has tried it on a real pedal yet/);
   });
 });
