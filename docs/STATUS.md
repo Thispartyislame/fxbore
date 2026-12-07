@@ -64,20 +64,15 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 1. **Clock cost per instruction (INSCLKs).** It's in no document, and the 2026.1 assembler prints "Estimated
    core usage: NOT IMPLEMENTED YET". Does Experimental Noize publish a table, or can you ask them? Until then
    the "Time per sample" meter shows "unknown".
-2. **Sandbox firmware version** on your pedal: open `code.py` on the pedal's drive; line 2 says e.g. `# Version 4.6`.
-3. **Sandbox test result** (`test/fixtures/hardware/sandbox-tremolo/README.md`): did the volume pulse, did the
-   light turn blue then blink red without replugging, and how many pulses in 10 seconds (40 = 48 kHz)?
-4. **PITCH:** the application note "Pitch Shifting in FXCore" (IS v1.2 p.37 defers to it). The emulator refuses
+2. **PITCH:** the application note "Pitch Shifting in FXCore" (IS v1.2 p.37 defers to it). The emulator refuses
    PITCH until we have it, so pitch-shift blocks wait.
-5. **Emulator details only the chip can answer** (a capture from your pedal will settle them later): LOG2/EXP2
+3. **Emulator details only the chip can answer** (a capture from your pedal will settle them later): LOG2/EXP2
    rounding and their results for 0; whether the MAC saturates −1×−1 before adding; whether SAT64 shifts in
    low-word bits; whether the all-pass adds saturate or wrap.
-6. **FV-1 Studio looper code:** where is it and what is its license?
-7. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
+4. **FV-1 Studio looper code:** where is it and what is its license?
+5. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
-8. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
-9. **Sandbox power:** when you test, is the pedal powered only by the USB-C cable, or also by a 9 V supply?
-   If a supply is plugged in too, unplugging USB may not restart the pedal (UNVERIFIED).
+6. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
 
 ## Open UNVERIFIED items from A2 (need hardware or Steve)
 
@@ -125,7 +120,9 @@ pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge
 - **2026-12-07, first program on real hardware:** Steve dragged `test/fixtures/hardware/sandbox-tremolo/output.hex`
   (built by our assembler, byte-identical with the official one) onto SANDBOX-FX. The status light pulses red
   (running from RAM, as code.py 4.6 says) and **the tremolo works**. Still to report: replug needed or
-  automatic, pulses in 10 s (sample rate), USB-only or 9 V power.
+  automatic, pulses in 10 s (sample rate), USB-only or 9 V power. **Answered:** Steve unplugged and replugged
+  (keep the replug step until he has tried a patch sent from the app); about 40 pulses in 10 s, which fits
+  48 kHz (a hand count, so ±a few percent); the pedal works on USB-C power and on a 9 V supply; no batteries.
 - Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
   official assembler; 4.00 pulses/s in the emulator).
 
