@@ -369,7 +369,7 @@ describe('unplug and replug is a normal step after every copy', () => {
   it('the notes and open questions say the same, and the replug is marked as not yet tried', () => {
     expect(SANDBOX_NOTES.join(' ')).toMatch(/unplug it and plug it back in \(usually needed\)/);
     expect(SANDBOX_NOTES.join(' ')).not.toMatch(/restarts by itself|normally restarts/i);
-    expect(SANDBOX_UNVERIFIED[0]).toMatch(/told Steve/);
+    expect(SANDBOX_UNVERIFIED[0]).toMatch(/told him; nobody has tried/);
     expect(SANDBOX_UNVERIFIED[0]).toMatch(/nobody has tried it on a real pedal yet/);
   });
 });

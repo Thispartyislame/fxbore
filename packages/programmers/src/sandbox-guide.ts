@@ -7,7 +7,7 @@ import { slotFileName } from './sandbox-names.ts';
  * function-by-function citations). Anything not in that code is listed in `SANDBOX_UNVERIFIED`.
  *
  * Unplugging and replugging the pedal is a normal step after every copy, worded "usually needed". The person
- * who gave Steve his Sandbox (the pedal maker's programmer) told him the pedal must be power-cycled after a
+ * who gave Steve his Sandbox (a programmer he met at a pedal show) told him the pedal must be power-cycled after a
  * program file is copied over. That is secondhand and not yet tried on the pedal (SANDBOX_UNVERIFIED[0]). It fits `code.py` v4.6: `main()` looks for the files once, at
  * start-up (`find_valid_hex_files()` at line 1328, before the `while True:` loop at line 1357), and the loop
  * never looks at the drive again.
@@ -119,10 +119,10 @@ export const SANDBOX_NOTES: readonly string[] = [
 
 /** Behaviour the guides depend on that nobody has checked on a real pedal yet (STATUS "Questions for Steve"). */
 export const SANDBOX_UNVERIFIED: readonly string[] = [
-  'That the pedal needs unplugging and replugging after each copy. This comes from what the pedal ' +
-    "maker's programmer told Steve; nobody has tried it on a real pedal yet. The firmware does read its files " +
-    'only at start-up. It may also restart by itself when a file changes (CircuitPython can do that); if it ' +
-    'does, replugging does no harm.',
+  'That the pedal needs unplugging and replugging after each copy. This comes from what the programmer who ' +
+    'gave Steve the pedal told him; nobody has tried it on a real pedal yet. The firmware does read its files only ' +
+    'at start-up. It may also restart by itself when a file changes (CircuitPython can do that). If it does, ' +
+    'replugging after an audition does no harm, and after a flash the slot is just saved one extra time.',
   'Whether unplugging the USB cable restarts the pedal if a power supply is also plugged into it.',
   'Whether a file written as lower-case "output.hex" by Windows/macOS reaches the firmware with that exact ' +
     'name (the firmware compares it case-sensitively).',
