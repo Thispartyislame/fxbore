@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlState, ParamBinding, PatchGraph } from '@fxstudio/contracts';
 import {
+  atRate,
   c,
   chain,
   db,
@@ -102,9 +103,20 @@ const impulse =
     i === at ? amp : 0;
 
 describe('filter.shelf', () => {
-  /** Documented: low y = x + (G - 1) lp; high y = x + (G - 1) hp; boosts computed at 1/4 scale, times 4. */
-  function shelfDb(mode: 'low' | 'high', G: number, f: number, hz: number): number {
-    const L = lpH(f, hz);
+  /**
+   * Documented: low y = x + (G - 1) lp; high y = x + (G - 1) hp; boosts computed at 1/4 scale, times 4.
+   * lp is the bilinear one-pole with its pole at the Corner: lp = b lp' + (1 - b)(x + x')/2,
+   * k = 1 - b = 2K / (1 + K), K = tan(pi f / fs), f at most 0.45 fs; k from 0.99 up is applied as 1 + (k - 1).
+   */
+  function shelfLpH(f: number, hz: number, fs = FS): C {
+    const K = Math.tan((Math.PI * Math.min(f, 0.45 * fs)) / fs);
+    const kExact = (2 * K) / (1 + K);
+    const k = kExact < 0.99 ? q15(kExact) : 1 + q15(kExact - 1);
+    const z1 = zPow(hz, 1, fs);
+    return cdiv(cscale(cadd([1, 0], z1), k / 2), cadd([1, 0], cscale(z1, -(1 - k))));
+  }
+  function shelfDb(mode: 'low' | 'high', G: number, f: number, hz: number, fs = FS): number {
+    const L = shelfLpH(f, hz, fs);
     const H = cadd([1, 0], cscale(L, -1));
     const band = mode === 'low' ? L : H;
     const rest = mode === 'low' ? H : L;
@@ -114,28 +126,54 @@ describe('filter.shelf', () => {
   const shelf = (mode: string, freq: number, gain: number) =>
     chain('filter.shelf', { mode: c(mode), freq: c(freq), gain: c(gain) });
 
-  it('low shelf +12 dB at 250 Hz: about +12 dB deep in the bass, 0 dB in the treble, as the formula says', () => {
+  /** Gain in dB for a steady input (0 Hz) and for +a, -a, +a, ... (half the sample rate), after settling. */
+  function endsDb(g: PatchGraph, amp: number): { dc: number; top: number } {
+    const n = Math.round(g.globals.sampleRate * 0.4);
+    const dc = run(g, { n, left: () => amp }).l;
+    const top = run(g, { n, left: (i) => (i % 2 ? -amp : amp) }).l;
+    return { dc: db(Math.abs(last(dc)) / amp), top: db(Math.abs(last(top)) / amp) };
+  }
+
+  it('reaches exactly the set gain at its own end and 0 dB at the other (0 Hz and half the sample rate)', () => {
+    let worst = 0;
+    for (const fs of [48000, 32000, 24000])
+      for (const freq of [30, 250, 3000, 10000])
+        for (const gain of [-15, -6, 6, 12])
+          for (const mode of ['low', 'high'] as const) {
+            const { dc, top } = endsDb(atRate(shelf(mode, freq, gain), fs), gain > 0 ? 0.2 : 0.5);
+            const [wantDc, wantTop] = mode === 'low' ? [gain, 0] : [0, gain];
+            const err = Math.max(Math.abs(dc - wantDc), Math.abs(top - wantTop));
+            expect(err, `${mode} ${freq} Hz ${gain} dB at ${fs}`).toBeLessThan(0.05);
+            worst = Math.max(worst, err);
+          }
+    expect(worst).toBeGreaterThan(0); // measured, not skipped
+  });
+
+  it('low shelf +12 dB at 250 Hz follows the formula from the bass to the top', () => {
     const g = shelf('low', 250, 12);
-    for (const hz of [30, 100, 250, 1000, 8000])
+    for (const hz of [30, 100, 250, 1000, 8000, 20000])
       expect(gainDb(g, hz, 0.1)).toBeCloseTo(shelfDb('low', dbr(12), 250, hz), 1);
-    expect(gainDb(g, 30, 0.1)).toBeGreaterThan(11);
-    expect(Math.abs(gainDb(g, 8000, 0.1))).toBeLessThan(0.6); // one-pole shelf: gradual, +0.46 dB left at 8 kHz
+    expect(gainDb(g, 30, 0.1)).toBeGreaterThan(11.9);
+    expect(Math.abs(gainDb(g, 8000, 0.1))).toBeLessThan(0.1); // the first-order tail: +0.05 dB
   });
 
-  it('high shelf -12 dB at 3 kHz: highs down by about 12 dB, lows untouched', () => {
+  it('high shelf -12 dB at 3 kHz: highs down to -12 dB, lows untouched', () => {
     const g = shelf('high', 3000, -12);
-    for (const hz of [100, 1000, 3000, 12000])
+    for (const hz of [100, 1000, 3000, 12000, 20000])
       expect(gainDb(g, hz, 0.3)).toBeCloseTo(shelfDb('high', dbr(-12), 3000, hz), 1);
-    expect(gainDb(g, 100, 0.3)).toBeGreaterThan(-0.1);
-    // The one-pole split never fully reaches the top: at 18 kHz about -8 dB of the -12 dB (docs say so).
-    expect(gainDb(g, 18000, 0.3)).toBeLessThan(-7.5);
+    expect(gainDb(g, 100, 0.3)).toBeGreaterThan(-0.01);
+    expect(gainDb(g, 20000, 0.3)).toBeLessThan(-11.5);
   });
 
-  it('high shelf boost and low shelf cut follow the formula too', () => {
+  it('high shelf boost and low shelf cut follow the formula too, also at 32 kHz with a corner above fs / 4', () => {
     for (const hz of [200, 2000, 10000])
       expect(gainDb(shelf('high', 2000, 9), hz, 0.1)).toBeCloseTo(shelfDb('high', dbr(9), 2000, hz), 1);
     for (const hz of [50, 300, 3000])
       expect(gainDb(shelf('low', 300, -9), hz, 0.3)).toBeCloseTo(shelfDb('low', dbr(-9), 300, hz), 1);
+    // 10 kHz at 32 kHz: K = tan(pi * 10/32) > 1, so k > 1 takes the 1 + (k - 1) path.
+    const hi = atRate(shelf('high', 10000, -9), 32000);
+    for (const hz of [1000, 10000, 15000])
+      expect(gainDb(hi, hz, 0.3)).toBeCloseTo(shelfDb('high', dbr(-9), 10000, hz, 32000), 1);
   });
 
   it('0 dB is an exact copy', () => {
@@ -148,6 +186,9 @@ describe('filter.shelf', () => {
     // Knob 0: ratio 10^(-15/20); full: just under 1.0 (bound dB params are capped at 0 dB, ADR in lower.ts).
     expect(knobGainDb(g, 0, 40)).toBeCloseTo(shelfDb('low', dbr(-15), 250, 40), 1);
     expect(Math.abs(knobGainDb(g, 1, 40))).toBeLessThan(0.1);
+    const { dc, top } = endsDb(g, 0.5); // knob at 0
+    expect(dc).toBeCloseTo(-15, 1);
+    expect(Math.abs(top)).toBeLessThan(0.05);
   });
 });
 

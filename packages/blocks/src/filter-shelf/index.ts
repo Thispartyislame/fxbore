@@ -66,7 +66,8 @@ export const filterShelf: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 11, coreRegs: 3 },
+  // 48 kHz worst case. One more instruction when the Corner is above a quarter of the sample rate (codegen).
+  cost: { instructions: 15, coreRegs: 4 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -89,7 +90,7 @@ export const filterShelf: BlockDef = {
     },
     commonMistakes: [
       'Boosting by +12 dB on a loud signal: the boosted part can clip. Turn the sound down before the shelf.',
-      'Expecting a sharp change at the Corner: this shelf changes gently over several octaves, and a high shelf never quite reaches its full setting (a -12 dB high shelf at 3000 Hz gets to about -8 dB at the very top).',
+      'Expecting a sharp change at the Corner: this shelf changes gently over a few octaves. A cut only reaches its full depth well past the Corner (a -15 dB low shelf at 100 Hz is only about -12 dB at 20 Hz).',
     ],
     related: { blocks: ['filter.tilt', 'filter.onepole', 'filter.svf'], lessons: ['u2-l3-tone'] },
   },
