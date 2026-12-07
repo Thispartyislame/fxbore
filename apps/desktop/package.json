@@ -16,6 +16,7 @@
     "@fxstudio/contracts": "workspace:*",
     "@fxstudio/fxcore-core": "workspace:*",
     "@fxstudio/graph": "workspace:*",
+    "@fxstudio/programmers": "workspace:*",
     "@xyflow/react": "^12.12.1",
     "immer": "^11.2.14",
     "react": "^19.0.0",

@@ -43,6 +43,40 @@ import {
 } from '@fxstudio/fxcore-core';
 
 export type { LoadResult };
+/**
+ * Writing to a real pedal and native "Save as…" (A4's `@fxstudio/programmers`). The Sandbox backend reaches the
+ * pedal's USB drive through Tauri commands; in a plain browser it sees no drives at all.
+ */
+export {
+  AUDITION_STEPS,
+  createDefaultSaveFile,
+  createSandboxBackend,
+  flashSteps,
+  isSlot,
+  MemoryFileSystem,
+  ProgrammerError,
+  RAM_FILE_NAME,
+  SANDBOX_NOTES,
+  SANDBOX_UNVERIFIED,
+  SAVE_KINDS,
+  slotFileName,
+  STOP_STEPS,
+} from '@fxstudio/programmers';
+export type {
+  FileSystemPort,
+  FlashOutcome,
+  SandboxDeviceInfo,
+  SandboxDriveState,
+  SandboxGuide,
+  SandboxMscBackend,
+  SaveFile,
+} from '@fxstudio/programmers';
+
+/** True inside the desktop shell (Tauri), where the app can reach USB drives and native save dialogs. */
+export function isDesktopApp(): boolean {
+  const internals = (globalThis as { __TAURI_INTERNALS__?: { invoke?: unknown } }).__TAURI_INTERNALS__;
+  return typeof internals?.invoke === 'function';
+}
 export { ProjectLoadError } from '@fxstudio/graph';
 /** Pure graph builders, for patches the app makes itself (e.g. a block's "Hear it" demo). */
 export { createGraph, connect as connectPorts, portsOf } from '@fxstudio/graph';
