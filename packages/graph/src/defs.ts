@@ -17,12 +17,22 @@ export const PORT_TYPE_WORDS: Record<PortType, string> = {
   logic: 'on/off',
 };
 
+/**
+ * How a message names a block: the user's own label in quotes, else "the <Title> block". Lower case, for use
+ * inside a sentence; use `BlockTitle` when the name starts the sentence.
+ */
 export function blockTitle(g: PatchGraph, defs: BlockDefs, nodeId: string): string {
   const node = g.nodes.find((n) => n.id === nodeId);
   if (!node) return `"${nodeId}"`;
   if (node.label) return `"${node.label}"`;
   const def = defs.get(node.type);
   return def ? `the ${def.title} block` : `the "${node.type}" block`;
+}
+
+/** `blockTitle` at the start of a sentence ("The Gain block …"). A user label in quotes is kept as typed. */
+export function BlockTitle(g: PatchGraph, defs: BlockDefs, nodeId: string): string {
+  const t = blockTitle(g, defs, nodeId);
+  return t.startsWith('the ') ? `The ${t.slice(4)}` : t;
 }
 
 /** Edges plus `wire` bindings, as from-node -> to-node dependency pairs. */
