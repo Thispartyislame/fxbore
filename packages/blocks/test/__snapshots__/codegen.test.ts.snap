@@ -2734,12 +2734,34 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "Shelf EQ (low shelf at 250 Hz): split with a one-pole low-pass",
+      "comment": "Shelf EQ (low shelf at 250 Hz): split with a low-pass that is 0 at the top",
     },
     {
       "args": [
         {
           "sym": "n::in.in",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::half",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "sym": "n::lp",
@@ -2753,7 +2775,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": 0.03219525665731726,
+          "imm": 0.03220091106920067,
         },
       ],
       "op": "multri",
@@ -2773,6 +2795,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "args": [
         {
           "sym": "n::lp",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::in.in",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::half",
         },
         {
           "phys": "ACC32",
@@ -2856,6 +2900,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     },
     {
       "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::half",
+    },
+    {
+      "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::t",
     },
@@ -2867,12 +2916,34 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "Shelf EQ (low shelf at 250 Hz): split with a one-pole low-pass",
+      "comment": "Shelf EQ (low shelf at 250 Hz): split with a low-pass that is 0 at the top",
     },
     {
       "args": [
         {
           "sym": "n::in.in",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::half",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "sym": "n::lp",
@@ -2886,7 +2957,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": 0.03219525665731726,
+          "imm": 0.03220091106920067,
         },
       ],
       "op": "multri",
@@ -2906,6 +2977,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "args": [
         {
           "sym": "n::lp",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::in.in",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::half",
         },
         {
           "phys": "ACC32",
@@ -2975,6 +3068,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "cls": "coreReg",
       "lifetime": "persistent",
       "sym": "n::lp",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::half",
     },
     {
       "cls": "coreReg",
@@ -5362,6 +5460,90 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "sym": "n::line",
     },
   ],
+}
+`;
+
+exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > output.led with defaults 1`] = `
+{
+  "lines": [
+    {
+      "comment": "Light 1 (USER0): always on",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "USER0|31",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "set",
+    },
+  ],
+  "presets": [],
+  "resources": [],
+}
+`;
+
+exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > output.led with every bindable param bound 1`] = `
+{
+  "lines": [
+    {
+      "comment": "Light 1 (USER0): on while the signal is at or above 50%",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.signal",
+        },
+        {
+          "imm": -0.5,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "USER0|31",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "set",
+    },
+  ],
+  "presets": [],
+  "resources": [],
 }
 `;
 

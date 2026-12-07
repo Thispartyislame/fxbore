@@ -1,4 +1,4 @@
-import type { Diagnostic, GraphNode, ProjectFile } from '@fxstudio/contracts';
+import type { Diagnostic, GraphNode, ProjectFile, Snapshot } from '@fxstudio/contracts';
 import type { BlockDefs } from './defs.ts';
 import { CURRENT_SCHEMA_VERSION, migrate, type RawProject } from './migrations/index.ts';
 
@@ -118,7 +118,11 @@ export function loadProjectWithInfo(json: string, defs?: BlockDefs): LoadResult 
 
   const project = migrated as unknown as ProjectFile;
   if (defs && !readOnly) {
-    project.patch.nodes = project.patch.nodes.map((n) => migrateNode(n, defs, diagnostics));
+    // Snapshots first: they need each node's saved typeVersion, which migrateNode replaces.
+    const snapshotCounts = migrateSnapshots(project, defs);
+    project.patch.nodes = project.patch.nodes.map((n) =>
+      migrateNode(n, defs, diagnostics, snapshotCounts.get(n.id) ?? 0),
+    );
   }
 
   return {
@@ -133,18 +137,57 @@ export function loadProjectWithInfo(json: string, defs?: BlockDefs): LoadResult 
  * Per-block param upgrades (ADR-003, ADR-009): a node saved with an older `typeVersion` runs its block's
  * `migrate` hook and is stamped with the current version.
  */
-function migrateNode(n: GraphNode, defs: BlockDefs, diagnostics: Diagnostic[]): GraphNode {
+function migrateNode(
+  n: GraphNode,
+  defs: BlockDefs,
+  diagnostics: Diagnostic[],
+  inSnapshots: number,
+): GraphNode {
   const def = defs.get(n.type);
   if (!def || typeof n.typeVersion !== 'number' || n.typeVersion >= def.version) return n;
   const params = def.migrate ? def.migrate(n.params ?? {}, n.typeVersion) : n.params;
+  const snaps =
+    inSnapshots === 1 ? ', and in 1 snapshot' : inSnapshots > 1 ? `, and in ${inSnapshots} snapshots` : '';
   diagnostics.push({
     severity: 'info',
     code: 'BLOCK_MIGRATED',
     message: `A ${def.title} block was updated to the newest version.`,
-    detail: `Node "${n.id}": ${def.type} v${n.typeVersion} -> v${def.version}${def.migrate ? ' (migrate hook ran)' : ' (no param changes)'}.`,
+    detail: `Node "${n.id}": ${def.type} v${n.typeVersion} -> v${def.version}${def.migrate ? ` (migrate hook ran${snaps})` : ' (no param changes)'}.`,
     nodeId: n.id,
   });
   return { ...n, params, typeVersion: def.version };
+}
+
+/**
+ * Saved snapshots hold param bindings per node (`Snapshot.params`), written in the same block version as the
+ * node they belong to. When a node migrates, the params in every snapshot must migrate the same way, or
+ * recalling the snapshot would put old-format values back (e.g. a v1 knob number 0 meaning knob 1).
+ * Runs the node's `migrate` hook on each snapshot's params for that node, from the node's saved typeVersion.
+ * A snapshot holds only some params (wired ones are left out), so hooks must accept a partial record.
+ * Entries for nodes that no longer exist are left alone. Returns how many snapshots changed, per node id.
+ */
+function migrateSnapshots(project: ProjectFile, defs: BlockDefs): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (!Array.isArray(project.snapshots)) return counts;
+  const nodes = new Map(project.patch.nodes.map((n) => [n.id, n] as const));
+  project.snapshots = project.snapshots.map((snap) => {
+    if (!snap || typeof snap !== 'object' || !snap.params || typeof snap.params !== 'object') return snap;
+    let changed = false;
+    const params: Snapshot['params'] = {};
+    for (const [nodeId, ps] of Object.entries(snap.params)) {
+      const n = nodes.get(nodeId);
+      const def = n && defs.get(n.type);
+      if (n && def?.migrate && typeof n.typeVersion === 'number' && n.typeVersion < def.version && ps) {
+        params[nodeId] = def.migrate(ps, n.typeVersion);
+        counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1);
+        changed = true;
+      } else {
+        params[nodeId] = ps;
+      }
+    }
+    return changed ? { ...snap, params } : snap;
+  });
+  return counts;
 }
 
 /**

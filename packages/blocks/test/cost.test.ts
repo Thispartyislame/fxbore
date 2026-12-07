@@ -34,6 +34,8 @@ function variants(def: BlockDef): FakeRun[] {
     def.params.filter((p) => p.kind === 'bool').map((p) => [p.id, !(p.default as boolean)]),
   );
   out.push(run(def, flipped), run(def, flipped, bindable));
+  // ... and with each enum option (e.g. output.led: tap mode and inverted is its longest code).
+  for (const e of enums) out.push(run(def, { ...flipped, ...e }), run(def, { ...flipped, ...e }, bindable));
   return out;
 }
 

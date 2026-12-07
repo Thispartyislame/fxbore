@@ -89,6 +89,8 @@ describe('every block in the library has an audio test here', () => {
         'time.pingpong',
         'time.reverb',
         'util.pan',
+        // led-audio.test.ts
+        'output.led',
       ].sort(),
     );
   });

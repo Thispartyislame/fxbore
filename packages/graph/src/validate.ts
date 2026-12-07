@@ -2,13 +2,22 @@ import type {
   BlockDef,
   Diagnostic,
   GraphNode,
+  ParamBinding,
   ParamDef,
   PatchGraph,
   PortDef,
   PortRef,
 } from '@fxstudio/contracts';
 import { paramPort, portsOf } from './ports.ts';
-import { blockTitle, cmp, dependencyPairs, isDelayElement, PORT_TYPE_WORDS, type BlockDefs } from './defs.ts';
+import {
+  BlockTitle,
+  blockTitle,
+  cmp,
+  dependencyPairs,
+  isDelayElement,
+  PORT_TYPE_WORDS,
+  type BlockDefs,
+} from './defs.ts';
 
 /**
  * Wire and graph validation. `message` is written for a beginner, `detail` for an expert (CONTRACTS.md).
@@ -23,6 +32,22 @@ function err(code: string, message: string, detail: string, extra: Partial<Diagn
 
 function portLabel(p: PortDef): string {
   return `'${p.label}'`;
+}
+
+/** What a non-wire binding follows, in the words of the pedal panel (knobs and switches numbered from 1). */
+function bindingWords(b: ParamBinding): string | undefined {
+  switch (b.kind) {
+    case 'pot':
+      return `knob ${b.index + 1}`;
+    case 'switch':
+      return `footswitch ${b.index + 1}`;
+    case 'tap':
+      return 'the tap tempo';
+    case 'lfo':
+      return 'a wobble (LFO)';
+    default:
+      return undefined;
+  }
 }
 
 /** A bindable number param that could take this signal instead of a port (for helpful suggestions). */
@@ -85,7 +110,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
       'WIRE_UNKNOWN_PORT',
       reversed
         ? `Wires start at an output (right side) and end at an input (left side). Try dragging from ${blockTitle(g, defs, to.node)}'s output instead.`
-        : `${blockTitle(g, defs, from.node)} has no output called "${from.port}".`,
+        : `${BlockTitle(g, defs, from.node)} has no output called "${from.port}".`,
       `Port "${from.port}" is not an output of ${fromNode!.type}. Outputs: ${fromDef!.outputs.map((p) => p.id).join(', ') || '(none)'}.`,
       { nodeId: from.node },
     );
@@ -96,7 +121,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
       'WIRE_UNKNOWN_PORT',
       reversed
         ? 'Wires have to end at an input (left side of a block). That spot is an output.'
-        : `${blockTitle(g, defs, to.node)} has no input called "${to.port}".`,
+        : `${BlockTitle(g, defs, to.node)} has no input called "${to.port}".`,
       `Port "${to.port}" is not an input of ${toNode!.type}. Inputs: ${toInputs.map((p) => p.id).join(', ') || '(none)'}.`,
       { nodeId: to.node },
     );
@@ -137,11 +162,20 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
   if (taken) {
     const same = taken.from?.node === from.node && taken.from?.port === from.port;
     const src = taken.from ? `${taken.from.node}.${taken.from.port}` : 'a control';
+    // A knob/switch/tap/LFO binding draws no wire (only a chip on the block), so say what it follows.
+    const follows = bound && !edgeTaken ? bindingWords(bound) : undefined;
+    const fromNodeId = taken.from?.node;
+    const fromWho =
+      fromNodeId !== undefined && g.nodes.some((n) => n.id === fromNodeId)
+        ? ` from ${blockTitle(g, defs, fromNodeId)}`
+        : '';
     return err(
       same ? 'WIRE_DUPLICATE' : 'WIRE_INPUT_TAKEN',
       same
         ? 'Those two are already wired together.'
-        : `The ${portLabel(inPort)} input already has a wire. Each input takes one wire; to combine two signals, use a Mixer block.`,
+        : follows
+          ? `The ${portLabel(inPort)} setting already follows ${follows}. A setting can follow only one thing: set it back to a fixed value first, then connect the wire.`
+          : `The ${portLabel(inPort)} input already has a wire${fromWho}. Each input takes one wire; to combine two signals, use a Mixer block.`,
       `Input ${to.node}.${to.port} is already driven by ${src} (${taken.what}).`,
       { nodeId: to.node, lessonRef: LESSON_WIRES },
     );
@@ -255,7 +289,7 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
       out.push({
         severity: 'warning',
         code: 'PARAM_UNKNOWN',
-        message: `${blockTitle(g, defs, node.id)} has a leftover setting "${key}" that it doesn't use. It will be ignored.`,
+        message: `${BlockTitle(g, defs, node.id)} has a leftover setting called "${key}" that it doesn't use. It will be ignored.`,
         detail: `Param "${key}" is not defined by ${def.type} v${def.version}.`,
         ...where,
       });
@@ -404,7 +438,7 @@ export function validateGraph(g: PatchGraph, defs: BlockDefs): Diagnostic[] {
       out.push({
         severity: 'warning',
         code: 'BLOCK_NEWER_VERSION',
-        message: `${blockTitle(g, defs, n.id)} was made with a newer version of the app and may not sound the same here.`,
+        message: `${BlockTitle(g, defs, n.id)} was made with a newer version of the app and may not sound the same here.`,
         detail: `Node typeVersion ${n.typeVersion} > installed ${def.type} v${def.version}.`,
         nodeId: n.id,
       });
