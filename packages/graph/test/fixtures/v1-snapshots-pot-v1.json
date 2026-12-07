@@ -1,0 +1,84 @@
+{
+  "appVersion": "0.1.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      { "from": { "node": "in", "port": "l" }, "id": "e1", "to": { "node": "gain", "port": "in" } },
+      { "from": { "node": "gain", "port": "out" }, "id": "e2", "to": { "node": "out", "port": "l" } },
+      { "from": { "node": "in", "port": "r" }, "id": "e3", "to": { "node": "out", "port": "r" } }
+    ],
+    "globals": { "lfoPins": {}, "programName": "Two knobs, old numbering", "sampleRate": 48000 },
+    "id": "old-snapshots",
+    "nodes": [
+      { "id": "in", "params": {}, "position": { "x": 0, "y": 0 }, "type": "io.input", "typeVersion": 1 },
+      {
+        "id": "gain",
+        "params": {
+          "amount": {
+            "curve": "linear",
+            "from": { "node": "knob", "port": "out" },
+            "invert": false,
+            "kind": "wire",
+            "max": 0,
+            "min": -40,
+            "restore": -6,
+            "smoothingMs": 0
+          }
+        },
+        "position": { "x": 200, "y": 0 },
+        "type": "util.gain",
+        "typeVersion": 1
+      },
+      {
+        "id": "knob",
+        "params": { "index": { "kind": "const", "value": 0 }, "taper": { "kind": "const", "value": "log" } },
+        "position": { "x": 200, "y": 200 },
+        "type": "control.pot",
+        "typeVersion": 1
+      },
+      {
+        "id": "sw",
+        "params": {
+          "index": { "kind": "const", "value": 2 },
+          "mode": { "kind": "const", "value": "toggle" }
+        },
+        "position": { "x": 200, "y": 300 },
+        "type": "control.switch",
+        "typeVersion": 1
+      },
+      { "id": "out", "params": {}, "position": { "x": 400, "y": 0 }, "type": "io.output", "typeVersion": 1 }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [
+    {
+      "id": "snap-1",
+      "name": "First knob",
+      "params": {
+        "gain": {},
+        "in": {},
+        "knob": { "index": { "kind": "const", "value": 0 }, "taper": { "kind": "const", "value": "log" } },
+        "out": {},
+        "sw": { "index": { "kind": "const", "value": 2 }, "mode": { "kind": "const", "value": "toggle" } }
+      }
+    },
+    {
+      "id": "snap-2",
+      "name": "Last knob, first switch",
+      "params": {
+        "knob": { "index": { "kind": "const", "value": 5 }, "taper": { "kind": "const", "value": "linear" } },
+        "sw": { "index": { "kind": "const", "value": 0 } }
+      }
+    },
+    {
+      "id": "snap-3",
+      "name": "Taper only, and a block that was deleted",
+      "params": {
+        "gone": { "index": { "kind": "const", "value": 3 } },
+        "knob": { "taper": { "kind": "const", "value": "antilog" } }
+      }
+    }
+  ],
+  "ui": { "viewport": { "x": 0, "y": 0, "zoom": 1 } }
+}
