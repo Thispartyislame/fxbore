@@ -1,15 +1,15 @@
 # Status
 
-**Milestone:** M0 exit pending hardware; M1/M2 in progress · agents run in parallel (Steve) · **Contracts:** v0.7.0 · **Updated:** 2026-12-06
+**Milestone:** M0 exit: our `.hex` runs on a real pedal; backend write on hardware pending a desktop build · M1/M2 in progress · agents run in parallel (Steve) · **Contracts:** v0.7.0 · **Updated:** 2026-12-07
 
 ## M0 exit check
 
-| Exit criterion (brief §8)                                  | State                                                                                |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Monorepo + CI                                              | ✅ lint, format, typecheck, 413 Vitest, `cargo test`, 5 Playwright                   |
-| A1 ISA table from the docs                                 | ✅ encodings from Instruction Set v1.2, checked by 69 probe programs                 |
-| Assembler parity on 3+ official examples                   | ✅ 20/20 byte-identical + differential fuzz, 0 mismatches (local; CI skips, ADR-012) |
-| Sandbox backend writes a known-good `.hex` to `output.hex` | ⚠️ code + tests done; not tried on a pedal (Q10, Q14–Q16)                            |
+| Exit criterion (brief §8)                                  | State                                                                                                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo + CI                                              | ✅ lint, format, typecheck, 413 Vitest, `cargo test`, 5 Playwright                                                                                               |
+| A1 ISA table from the docs                                 | ✅ encodings from Instruction Set v1.2, checked by 69 probe programs                                                                                             |
+| Assembler parity on 3+ official examples                   | ✅ 20/20 byte-identical + differential fuzz, 0 mismatches (local; CI skips, ADR-012)                                                                             |
+| Sandbox backend writes a known-good `.hex` to `output.hex` | ✅ hex: our tremolo `output.hex` copied by hand runs on Steve's pedal (2026-12-07). ⚠️ the backend's own write not yet tried on hardware (needs a desktop build) |
 
 ## Done
 
@@ -122,6 +122,10 @@ pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge
   **Resolved 2026-12-07:** with the supplier's OK, Steve flashed the MIT `firmware/disk-hid/sandbox.uf2` (v4.6,
   SHA-256 1cf29185…7f2d4a, identical to our local reference copy). The pedal rebooted and now mounts as
   SANDBOX-FX. Next: the tremolo test.
+- **2026-12-07, first program on real hardware:** Steve dragged `test/fixtures/hardware/sandbox-tremolo/output.hex`
+  (built by our assembler, byte-identical with the official one) onto SANDBOX-FX. The status light pulses red
+  (running from RAM, as code.py 4.6 says) and **the tremolo works**. Still to report: replug needed or
+  automatic, pulses in 10 s (sample rate), USB-only or 9 V power.
 - Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
   official assembler; 4.00 pulses/s in the emulator).
 
