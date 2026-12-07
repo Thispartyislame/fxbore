@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A4 merged:** native save dialogs (`save_text_file`/`save_bytes_file`; the Tauri app compiles for the first time, with a self-made icon set); pedal writes limited to `output.hex` and `0.hex`–`F.hex` at the drive root (`code.py`/`boot.py` can't be touched); Sandbox backend with Audition / Stop / two-step Flash (`startFlash` → user confirms the green light → `finishFlash` removes the slot file), refusing new writes while another slot file is pending; CI actions on Node 24. Orchestrator: GitHub run 47695322856 7/7 green; full check 923 tests; `fsops` 22 Rust tests; LED claims re-read in `code.py` and the tremolo README corrected.
 - **A2 merged:** knob/switch numbers are 1-based for users (`control.pot`/`control.switch` v2, with `migrate`); non-whole numbers refused before codegen; `IRInstance.title`; emulated audio assertions for every block via `runProgram`, which found 2 real bugs (log-taper pot always 0; SVF band-pass overflow at high resonance), both fixed; declared `cost` now enforced to match the generated code (12 blocks corrected); **6 new blocks** (DC blocker, Resonant Filter, vibrato, flanger, phaser, envelope follower). 242/242 block variants accepted by the official assembler and byte-identical. **Orchestrator integration:** regenerated lesson patches (pot v2, knob 1); updated A1's test graphs to keep reading the same chip controls, re-recorded the emulator regression hashes and confirmed the only changed one was the fixed log taper (15 added, none removed); updated two Playwright expectations for the new titled headings; u1-l2 target widened to ±3 dB, u2-l1 plays `guitar-chords`, lesson test now checks clip ids. Full check 903 tests; Playwright 28 passed.
 - **A3 merged (M2 editor):** "Hear it" before/after demos on the real emulator (guitar riff by default), Export `.fxc`/`.hex` (Playwright: the official assembler turns the exported `.fxc` into a byte-identical `.hex`), "Learn why" links, zoom strip, AudioContext rebuilt on sample-rate change, playing audio counts as auditioned, lesson `play` actions switch the clip, and **a Playwright test completing every Unit 1–2 lesson through the real UI** (gate 8). Orchestrator: full check 743 tests; clean Playwright run 28 passed / 1 skipped (screenshot spec); screenshot-m2 reviewed.
 - **A1 merged:** ADR-014 (`report.unknown = ['insclks']`, block titles in generated code), emulator now covers the 64-bit MAC group, LOG2/EXP2 and the all-pass pairs (BigInt reference tests; PITCH still refused), `runProgram` helper, cache-safe official-assembler tests, and the load-sensitive timeout is fixed. Orchestrator re-measured throughput: 29.7× real time (54-instruction pedal), 2.3× (1012 instructions) → ADR-015. Main: 721 tests, 9 Playwright.
@@ -44,7 +45,7 @@
 | A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                                                                      | Q1, PITCH note       |
 | A2 Graph & Blocks   | `ae77c65`   | **Running:** real clip ids in Hear it; M3 blocks (shelf/tilt EQ, hard clip, waveshaper, gate, compressor, multitap, ping-pong, comb, allpass, small reverb, pan/phase); sample-rate tests | —                    |
 | A3 Editor UI        | `416136d`   | **Running:** 1-based knob labels, slider snap; universal binding UI; virtual pedal panel + LEDs; snapshots and level-matched A/B; glossary + plain-language error audit                   | —                    |
-| A4 Hardware & Audio | `9131df0`   | **Running:** native save dialog; Sandbox Audition/Stop/Flash commands with the slot-file removal flow; CI actions off Node 20                                                             | Steve's tremolo test |
+| A4 Hardware & Audio | `4a2f76f`   | Idle. Proposed: backend-neutral `confirmWrite`/`pendingWrites` contract (no read-back backends); add the panel LED (GP2) to the guides                                                    | Steve's tremolo test |
 
 ## Questions for Steve (batched)
 
@@ -90,8 +91,10 @@ All adopted in contracts 0.6.0 (ADR-013).
   - `output.hex` must be lower-case and is read when the program starts; an empty one means "don't run".
   - `0.hex`–`F.hex` may be any case. They are flashed at **every** start and never deleted, so the app must
     delete a slot file once it reports success (flash wear).
-  - Status light: blue = uploading to RAM, red blinking = running from RAM, purple = flashing a slot,
-    green = slot flashed.
+  - Lights (code.py 4.6, checked by the Orchestrator): audition = two 10 ms blue blinks, then the status light
+    pulses red every 0.5 s and the panel LED (GP2) stays on; flash = two 10 ms purple blinks, then solid green
+    for 3 s plus three panel-LED blinks; failure = five 10 ms red blinks. At start the firmware flashes all
+    slot files first, then runs `output.hex`.
   - The firmware also emulates an FT260 USB-to-I2C bridge over HID. The official tools may therefore be able to
     talk to it directly (Audition without replugging); UNVERIFIED.
 - Restart on file write is CircuitPython's default behaviour and is not disabled in `boot.py`/`code.py`.
