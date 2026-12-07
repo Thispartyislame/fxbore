@@ -111,6 +111,14 @@ All adopted in contracts 0.6.0 (ADR-013).
   **UNVERIFIED** on Steve's pedal. **2026-12-07:** the programmer who gave Steve the pedal says it must be
   **power-cycled after a patch is copied** (connect with USB-C, drag the file, unplug and replug). Secondhand
   and not yet tested, but this is now the expected flow: Audition/Flash include a replug step as standard.
+- **2026-12-07, first connection test on Steve's pedal (Windows):** no drive appears. Windows sees one USB
+  device named "RP2040", `USB\VID_2E8A&PID_F00A`, whose only function is a serial port (COM3): no mass storage,
+  no HID. Every Sandbox firmware in the MIT repo (dev, disk-hid 4.6, production-prog) sets `vid=0x1209,
+pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge. So the pedal's RP2040 is
+  **not running the Sandbox firmware we know**. 0x2E8A is the Raspberry Pi vendor ID; what PID 0xF00A is, is
+  unknown. The MIT `README_FIRST.pdf` documents reflashing the RP2040-Zero (hold BOOT while plugging in, copy
+  the `.uf2` to RPI-RP2), which overwrites everything on the RP2040. **Not done:** waiting for the pedal's
+  supplier to say which firmware is on it and whether reflashing is OK.
 - Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
   official assembler; 4.00 pulses/s in the emulator).
 
