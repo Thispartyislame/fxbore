@@ -306,7 +306,7 @@ describe('index params must be whole numbers', () => {
     const d = diagnostics.find((x) => x.code === 'PARAM_NOT_WHOLE_NUMBER')!;
     expect(d.severity).toBe('error');
     expect(d.message).toBe(
-      'Knob number has to be a whole number (like 1, 2 or 3), but it is set to 3.27. Pick one of the numbered choices.',
+      'Pot number has to be a whole number (like 1, 2 or 3), but it is set to 3.27. Pick one of the numbered choices.',
     );
     expect(d.nodeId).toBe('pot');
     expect(d.paramId).toBe('index');
@@ -317,10 +317,10 @@ describe('index params must be whole numbers', () => {
   it('whole pot numbers still lower', () => {
     const { ir, diagnostics } = lower(potGraph(3), DEFS);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(JSON.stringify(ir)).toContain('POT2_SMTH'); // knob 3 for the user is the chip's POT2
+    expect(JSON.stringify(ir)).toContain('POT2_SMTH'); // Pot 3 for the user is the chip's POT2
   });
 
-  it('a switch number of 1.5 and a pot binding to knob 2.5, 6 or -1 are rejected', () => {
+  it('a switch number of 1.5 and a pot binding to Pot 2.5, 6 or -1 are rejected', () => {
     let g = m1Patch();
     g = addNode(g, node('sw', 'control.switch', { index: { kind: 'const', value: 1.5 } }));
     expect(lower(g, DEFS).diagnostics.map((d) => d.code)).toContain('PARAM_NOT_WHOLE_NUMBER');
@@ -328,10 +328,16 @@ describe('index params must be whole numbers', () => {
       const b = { kind: 'pot', index, min: -40, max: 0, curve: 'log', smoothingMs: 0, invert: false };
       const r = lower(setParam(m1Patch(), 'gain', 'amount', b as never), DEFS);
       expect(r.diagnostics.find((d) => d.code === 'PARAM_NOT_WHOLE_NUMBER')?.message).toContain(
-        `knob number ${index + 1}`,
+        `follows Pot number ${index + 1}, but the pedal only has Pots 1 to 6.`,
       );
       expect(r.ir.instances).toEqual([]);
     }
+    const sw = { kind: 'switch', index: 5, off: -20, on: 0 };
+    expect(
+      lower(setParam(m1Patch(), 'gain', 'amount', sw as never), DEFS).diagnostics.find(
+        (d) => d.code === 'PARAM_NOT_WHOLE_NUMBER',
+      )?.message,
+    ).toContain('follows footswitch number 6, but the pedal only has footswitches 1 to 5.');
   });
 
   it('a value that is not a number (NaN) is refused too', () => {

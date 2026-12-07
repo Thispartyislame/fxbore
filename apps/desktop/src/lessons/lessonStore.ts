@@ -46,7 +46,7 @@ export interface LessonState {
   problems: string[];
   progress: Record<string, LessonProgress>;
 
-  start(script: LessonScript, markdown: string, opts?: { kind?: 'lesson' | 'tour'; atStep?: number }): void;
+  start(script: LessonScript, markdown: string, opts?: StartOptions): void;
   next(): void;
   skip(): void;
   resetStep(): void;
@@ -54,6 +54,19 @@ export interface LessonState {
   showMe(): void;
   exit(): void;
   markAuditioned(): void;
+  /** The canvas as it was when the current step began ("Reset step" goes back to it), or null. */
+  stepStart(): PatchGraph | null;
+}
+
+export interface StartOptions {
+  kind?: 'lesson' | 'tour';
+  atStep?: number;
+  /**
+   * Resume a lesson the learner left (e.g. to visit Home) without touching the canvas: no start patch, no
+   * replay of earlier steps, and the step's own `loadPatch` actions are skipped. `stepStart` is what
+   * "Reset step" goes back to (the canvas when the step first began).
+   */
+  resume?: { stepStart: PatchGraph | null; auditioned?: boolean; aliases?: Aliases };
 }
 
 export interface LessonDeps {
@@ -132,7 +145,7 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
       set(r.ok ? { goalMet: true, aliases: r.aliases } : { goalMet: false });
     };
 
-    const enter = (index: number) => {
+    const enter = (index: number, keep?: { stepStart: PatchGraph | null }) => {
       const a = get().active;
       if (!a) return;
       const s = a.script.steps[index];
@@ -143,14 +156,17 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
         problem(`Step "${s.id}" points at text "${s.textRef}", which the lesson file doesn't have.`);
       for (const act of s.actions) {
         if (act.kind === 'highlight') set({ highlight: act.target });
-        else if (act.kind === 'loadPatch') loadPatch(act.patch);
-        else if (act.kind === 'play') deps.play?.(act.source);
+        else if (act.kind === 'loadPatch') {
+          if (!keep) loadPatch(act.patch);
+        } else if (act.kind === 'play') deps.play?.(act.source);
         else if (act.kind === 'ghostBlock') {
-          const baseCount = deps.patch.getState().graph.nodes.filter((n) => n.type === act.type).length;
+          // Resuming: count from the step's start, so a block the learner already dropped still counts.
+          const from = keep?.stepStart ?? deps.patch.getState().graph;
+          const baseCount = from.nodes.filter((n) => n.type === act.type).length;
           set({ ghost: { type: act.type, position: act.position, baseCount } });
         }
       }
-      snapshot = deps.patch.getState().graph;
+      snapshot = keep ? (keep.stepStart ?? deps.patch.getState().graph) : deps.patch.getState().graph;
       if (a.kind === 'lesson' || a.kind === 'tour') saveProgress(a.script.id, { step: index, done: false });
       evaluate();
     };
@@ -192,13 +208,17 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
         const kind = opts.kind ?? 'lesson';
         set({
           active: { script, sections: parseSections(markdown), kind },
-          aliases: {},
-          auditioned: deps.isPlaying?.() ?? false,
+          aliases: opts.resume?.aliases ?? {},
+          auditioned: !!opts.resume?.auditioned || (deps.isPlaying?.() ?? false),
           finished: false,
           problems: [],
         });
-        if (script.startPatch) loadPatch(script.startPatch);
         const at = Math.max(0, Math.min(opts.atStep ?? 0, script.steps.length - 1));
+        if (opts.resume) {
+          enter(at, opts.resume);
+          return;
+        }
+        if (script.startPatch) loadPatch(script.startPatch);
         if (at > 0) replayTo(script, at);
         enter(at);
       },
@@ -234,6 +254,9 @@ export function createLessonStore(deps: LessonDeps): StoreApi<LessonState> {
       },
       exit() {
         set({ active: null, highlight: null, ghost: null, finished: false, problems: [] });
+      },
+      stepStart() {
+        return get().active ? snapshot : null;
       },
       markAuditioned() {
         if (get().auditioned) return;

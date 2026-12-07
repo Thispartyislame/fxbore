@@ -26,7 +26,7 @@ function userSel(n: number): Operand {
 /**
  * LED (User Out). Every program pass ends with SET USERn|31 on a value whose sign bit (bit 31) says "lit".
  *
- * follow, Signal from a knob/switch/LFO/wire (a register holding 0..1, fx.ts paramScale for %):
+ * follow, Signal from a pot/switch/LFO/wire (a register holding 0..1, fx.ts paramScale for %):
  *   ADDSI sig, -threshold   (IS p.15)  ACC32 = sig - threshold, saturated: negative while below the threshold
  *   INV ACC32               (IS p.30)  sign bit set when sig >= threshold (left out when inverted)
  *   SET USERn|31, ACC32     (IS p.38)

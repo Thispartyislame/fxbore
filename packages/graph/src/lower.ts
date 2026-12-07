@@ -81,7 +81,7 @@ const SUGAR_BLOCK = {
   lfo: 'control.lfo',
 } as const;
 const SUGAR_WORDS = {
-  pot: 'a knob',
+  pot: 'a pot',
   switch: 'a footswitch',
   tap: 'tap tempo',
   lfo: 'a wobble (LFO)',
@@ -371,7 +371,7 @@ function normalizedShape(
   else {
     warn(
       'BINDING_NOT_SUPPORTED',
-      `Custom knob curves aren't supported yet, so ${p.label} uses a straight (linear) curve for now.`,
+      `Custom curves aren't supported yet, so ${p.label} uses a straight (linear) curve for now.`,
       'Binding with curve.points: custom curves are not lowered yet; using linear.',
     );
   }

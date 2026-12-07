@@ -62,7 +62,7 @@ export const filterShelf: BlockDef = {
         mid: '-3 to +3 dB: a gentle nudge you feel more than hear.',
         high: '+6 to +12 dB: a big boost; loud notes can start to clip.',
         sensibleRange:
-          '-6 to +6 dB. When a knob moves it, it can only cut (0 dB down to the lowest setting).',
+          '-6 to +6 dB. When a pot, switch or LFO moves it, it can only cut (0 dB down to the lowest setting).',
       },
     },
   ],

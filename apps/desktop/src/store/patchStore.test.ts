@@ -58,7 +58,7 @@ describe('patch store', () => {
     const before = s().past.length;
     const r = s().connect({ node: pot, port: 'out' }, { node: out, port: 'l' });
     expect(r?.code).toBe('WIRE_TYPE_MISMATCH');
-    expect(r?.message).toMatch(/knob signal can't plug into a sound input/);
+    expect(r?.message).toMatch(/control signal can't plug into a sound input/);
     expect(s().past).toHaveLength(before);
   });
 

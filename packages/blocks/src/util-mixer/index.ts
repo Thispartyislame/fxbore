@@ -41,14 +41,14 @@ export const utilMixer: BlockDef = {
       'keep the dry signal at full level and blend in just enough effect to add space.',
     tryThis: [
       'Wire Input into Dry and a Delay output into Wet. Sweep Mix from 0% to 100% and hear the echo appear.',
-      'Link Mix to a Pot so one knob controls how much effect you hear.',
+      'Link Mix to a Pot so one pot controls how much effect you hear.',
       'Set Mix to 50% with a Chorus on Wet and the plain Input on Dry and hear the shimmer.',
     ],
     underTheHood: {
       concept:
         'The mixer is a crossfade: out = dry + mix x (wet - dry). At 0% you get only dry, at 100% only wet, and ' +
         'in between a smooth blend. Because it crossfades instead of adding, the overall level stays about the ' +
-        'same as you turn the knob.',
+        'same as you turn Mix up or down.',
       diagram: 'Dry ----\\\n         (crossfade by Mix) -> Out\nWet ----/',
     },
     commonMistakes: [

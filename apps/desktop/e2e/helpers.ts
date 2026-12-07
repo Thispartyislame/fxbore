@@ -3,7 +3,10 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Open the app as a returning, experienced user (no welcome dialog, no tour). */
 export async function openApp(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fxstudio.learnMode', 'experienced');
+    localStorage.setItem('fxstudio.startScreen', 'editor');
+  });
   await page.goto('/');
 }
 

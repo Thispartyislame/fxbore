@@ -29,7 +29,7 @@
     ],
     "globals": {
       "lfoPins": {},
-      "programName": "Volume knob",
+      "programName": "Volume pot",
       "sampleRate": 48000
     },
     "id": "u1-knob-wired",

@@ -160,15 +160,15 @@
     },
     {
       "id": "pot",
-      "term": "Knob (pot)",
+      "term": "Pot (knob)",
       "match": ["pot", "pots", "potentiometer"],
-      "short": "A knob on the pedal. 'Pot' is short for potentiometer, the part inside the knob. The chip reads six of them."
+      "short": "A knob on the pedal. 'Pot' is short for potentiometer, the part inside the knob. The pedal has six, called Pot 1 to Pot 6."
     },
     {
       "id": "taper",
       "term": "Taper / curve",
       "match": ["taper", "curve"],
-      "short": "How a setting changes as you turn a knob: evenly (linear), slowly at first (log), or quickly at first (antilog). Volume feels most natural with a log curve."
+      "short": "How a setting changes as you turn a pot: evenly (linear), slowly at first (log), or quickly at first (antilog). Volume feels most natural with a log curve."
     },
     {
       "id": "tap-tempo",

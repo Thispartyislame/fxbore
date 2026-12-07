@@ -193,7 +193,7 @@ describe('control.pot', () => {
     expect(potAt(params, 1)).toBeCloseTo(0.2 + 0.4 * (1 - reading(1)), 3);
   });
 
-  it('Knob number 3 reads the third knob only', () => {
+  it('Pot number 3 reads Pot 3 only', () => {
     const o = run(probe(['pot', 'control.pot', { index: c(3), smooth: c(false) }]), {
       n: 10,
       left: () => PROBE_IN,

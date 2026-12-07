@@ -58,7 +58,7 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
 
   // A mismatched wire (knob -> audio input) is refused with a plain-language reason.
   await wire(page, port(page, 'pot-1', 'out', 'out'), port(page, 'gain-1', 'in', 'in'));
-  await expect(page.getByTestId('notice')).toContainText("A knob signal can't plug into a sound input");
+  await expect(page.getByTestId('notice')).toContainText("A control signal can't plug into a sound input");
   await expect(page.locator('.react-flow__edge')).toHaveCount(0);
 
   await wire(page, port(page, 'input-1', 'out', 'l'), port(page, 'gain-1', 'in', 'in'));
@@ -87,7 +87,10 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
 });
 
 test('ADR-011: wire a Pot into Gain Amount, then unwire to get the slider back', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fxstudio.learnMode', 'experienced');
+    localStorage.setItem('fxstudio.startScreen', 'editor');
+  });
   await page.goto('/');
   await dropBlock(page, 'control.pot', 120, 300);
   await dropBlock(page, 'util.gain', 460, 120);
@@ -118,7 +121,10 @@ test('ADR-011: wire a Pot into Gain Amount, then unwire to get the slider back',
 });
 
 test('save a project and open it again', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fxstudio.learnMode', 'experienced'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fxstudio.learnMode', 'experienced');
+    localStorage.setItem('fxstudio.startScreen', 'editor');
+  });
   await page.goto('/');
   await dropBlock(page, 'io.input', 120, 120);
   await dropBlock(page, 'io.output', 520, 120);

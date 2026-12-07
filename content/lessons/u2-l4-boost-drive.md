@@ -23,5 +23,5 @@ Set it to **-12 dB** or lower.
 
 ## done
 
-That's an overdrive pedal: lots of drive, then level to set how loud it is. Put both on knobs (like in
+That's an overdrive pedal: lots of drive, then level to set how loud it is. Put both on pots (like in
 Unit 1) and you have a real one.

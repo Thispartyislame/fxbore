@@ -1,7 +1,7 @@
 {
   "id": "u1-l4-knobs",
   "unit": 1,
-  "title": "Put it on a knob",
+  "title": "Put it on a pot",
   "markdown": "u1-l4-knobs.md",
   "startPatch": "patches/u1-knob.fxstudio",
   "steps": [

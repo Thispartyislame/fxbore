@@ -10,7 +10,7 @@ export const CATEGORY_INFO: Record<Category, { label: string; hint: string }> = 
   time: { label: 'Echo & space', hint: 'Delays and reverbs.' },
   modulation: { label: 'Wobble (modulation)', hint: 'Chorus, tremolo, phaser...' },
   pitch: { label: 'Pitch', hint: 'Octaves and pitch shifting.' },
-  control: { label: 'Knobs & switches', hint: 'Things you touch, and things that move by themselves.' },
+  control: { label: 'Pots & switches', hint: 'Things you touch, and things that move by themselves.' },
   output: { label: 'Lights', hint: 'LEDs on the pedal.' },
   expert: { label: 'Expert', hint: 'Hand-written code.' },
 };

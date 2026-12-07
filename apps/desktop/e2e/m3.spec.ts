@@ -28,7 +28,7 @@ async function playSine(page: Page) {
 
 const amountValue = (page: Page) => page.getByLabel('Amount value in dB');
 
-test('Gain bound to Knob 2 in the inspector follows the virtual knob (40 dB range), shown as a ghost chip', async ({
+test('Gain bound to Pot 2 in the inspector follows the virtual pot (40 dB range), shown as a ghost chip', async ({
   page,
 }) => {
   await buildInputGainOutput(page);
@@ -36,14 +36,14 @@ test('Gain bound to Knob 2 in the inspector follows the virtual knob (40 dB rang
   await page.getByTestId('source-amount').selectOption('pot');
   const editor = page.getByTestId('binding-amount');
   await expect(editor).toHaveAttribute('data-kind', 'pot');
-  // First free knob is Knob 1 (users never see a 0).
-  await expect(page.getByTestId('bind-amount-index').locator('option:checked')).toHaveText('Knob 1');
-  await page.getByTestId('bind-amount-index').selectOption({ label: 'Knob 2' });
-  await setNumber(page, 'Knob down in dB', -40);
-  await setNumber(page, 'Knob up in dB', 0);
+  // First free pot is Pot 1 (users never see a 0).
+  await expect(page.getByTestId('bind-amount-index').locator('option:checked')).toHaveText('Pot 1');
+  await page.getByTestId('bind-amount-index').selectOption({ label: 'Pot 2' });
+  await setNumber(page, 'Pot down in dB', -40);
+  await setNumber(page, 'Pot up in dB', 0);
   await page.getByTestId('bind-amount-curve').selectOption('linear');
-  await expect(page.getByTestId('node-gain-1').getByTestId('ghost-amount')).toHaveText('Knob 2');
-  await expect(page.getByTestId('node-gain-1').locator('.block-params')).toContainText('Knob 2');
+  await expect(page.getByTestId('node-gain-1').getByTestId('ghost-amount')).toHaveText('Pot 2');
+  await expect(page.getByTestId('node-gain-1').locator('.block-params')).toContainText('Pot 2');
   // The stored binding is the contract's sugar, 0-based.
   const b = await page.evaluate(
     () =>
@@ -66,9 +66,9 @@ test('Gain bound to Knob 2 in the inspector follows the virtual knob (40 dB rang
     smoothingMs: 10,
     invert: false,
   });
-  // The pedal panel says what Knob 2 does.
+  // The pedal panel says what Pot 2 does.
   await page.getByTestId('tab-sim').click();
-  await expect(page.locator('.knob-wrap').nth(1)).toHaveAttribute('title', 'Knob 2 controls Gain: Amount');
+  await expect(page.locator('.knob-wrap').nth(1)).toHaveAttribute('title', 'Pot 2 controls Gain: Amount');
 
   await playSine(page);
   const knob = page.getByTestId('knob-1');
@@ -77,11 +77,11 @@ test('Gain bound to Knob 2 in the inspector follows the virtual knob (40 dB rang
   const up = await steadyPeak(page);
   await knob.press('Home');
   const down = await steadyPeak(page);
-  // Knob 1 is not bound: turning it changes nothing.
+  // Pot 1 is not bound: turning it changes nothing.
   await page.getByTestId('knob-0').focus();
   await page.getByTestId('knob-0').press('End');
   const other = await steadyPeak(page);
-  console.log(`Knob 2 up: ${up} dBFS, down: ${down} dBFS, Knob 1 moved: ${other} dBFS`);
+  console.log(`Pot 2 up: ${up} dBFS, down: ${down} dBFS, Pot 1 moved: ${other} dBFS`);
   expect(up).toBeGreaterThan(-12.6);
   expect(up).toBeLessThan(-11.4);
   expect(up - down).toBeGreaterThan(39);

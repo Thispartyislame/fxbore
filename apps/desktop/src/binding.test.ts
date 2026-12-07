@@ -53,10 +53,10 @@ function levelDb(g: PatchGraph, controls: ControlState): number {
 }
 
 describe('sugar binding labels are 1-based', () => {
-  it('index 0 is "Knob 1", switch index 4 is "Switch 5"', () => {
+  it('index 0 is "Pot 1", switch index 4 is "Switch 5"', () => {
     const base = { min: 0, max: 1, curve: 'linear' as const, smoothingMs: 0, invert: false };
-    expect(sugarSourceText({ kind: 'pot', index: 0, ...base })).toBe('Knob 1');
-    expect(sugarSourceText({ kind: 'pot', index: 5, ...base })).toBe('Knob 6');
+    expect(sugarSourceText({ kind: 'pot', index: 0, ...base })).toBe('Pot 1');
+    expect(sugarSourceText({ kind: 'pot', index: 5, ...base })).toBe('Pot 6');
     expect(sugarSourceText({ kind: 'switch', index: 4, off: 0, on: 1 })).toBe('Switch 5');
     expect(sugarSourceText({ kind: 'tap', ...base })).toBe('Tap tempo');
     expect(sugarSourceText({ kind: 'lfo', shape: 'sine', rateHz: 2, ...base })).toBe('LFO 2 Hz');

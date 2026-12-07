@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { LearnMode } from '../lib/learnMode.ts';
 
-/** First-launch question. For now each branch only records `learnMode` (lessons arrive in M2). */
-export function WelcomeDialog({ open, onChoose }: { open: boolean; onChoose: (m: LearnMode) => void }) {
+/** First-launch question (also shown again from Home). Beginners go to Lesson 1, experienced users get the tour. */
+export function WelcomeDialog({
+  open,
+  onChoose,
+  onDismiss,
+}: {
+  open: boolean;
+  onChoose: (m: LearnMode) => void;
+  onDismiss?: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -20,6 +28,7 @@ export function WelcomeDialog({ open, onChoose }: { open: boolean; onChoose: (m:
         // Esc = "ask me later": close without remembering an answer.
         e.preventDefault();
         ref.current?.close();
+        onDismiss?.();
       }}
       data-testid="welcome"
     >
