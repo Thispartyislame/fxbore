@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A3 merged (Real pedal tab):** Audition (primary) / Stop / Flash to slot (secondary, with confirmation naming program, slot and device) on A4's Sandbox backend; replug shown as a standard step after every write ("usually needed"); green-light question decides slot-file removal; plain messages for all 11 backend/hex error codes (a test fails if A4 adds a code without one); browser build offers the `.hex` download instead. Native save dialogs with browser fallback. Stereo Hear it for ping-pong and pan (Playwright measured −12.24 vs −24.64 dBFS for pan −70%). **Verified by the Orchestrator:** full check 1221 tests; Playwright 41/41 including the official-assembler export test and screenshots; screenshot-pedal reviewed; Stop writes an empty `output.hex` (matches firmware 4.6). Not yet tried on a real pedal or in `tauri dev`.
 - **A2 merged (M3 blocks):** 12 new blocks (shelf/tilt EQ, hard clip, asymmetric waveshaper, gate, compressor, multitap, ping-pong, comb, allpass, small reverb at 17% of delay memory, pan/phase); Hear-it demos use real clip ids; sample-rate tests at 32/44.1 kHz; fix: knob bindings over a range crossing zero (e.g. −100..+100%) read the middle at full. 428/428 variants accepted by the official assembler, byte-identical. Orchestrator re-recorded emulator hashes: only `mod.flanger-bound` changed (the fix), 29 added.
 - **A3 merged (M3 editor):** universal binding menu (knob/switch/LFO/tap with range, curve, smoothing, reverse; ghost chips), virtual pedal panel (6 knobs, 5 switches, tap, bypass, 2 LEDs; no block lights them yet), snapshots + level-matched A/B (measured: −32.000 vs −32.002 dBFS after trim), 35-term glossary popovers, plain-language audit of 23 diagnostic codes, slider snap/reset, Playwright on a per-worktree port. Orchestrator reviewed `content/glossary.json` (one wording change: the simulator isn't yet proven identical to the chip), added a glossary test. Full check 1191 tests, Playwright 36 passed; screenshot-m3 reviewed.
 - **A4 merged:** native save dialogs (`save_text_file`/`save_bytes_file`; the Tauri app compiles for the first time, with a self-made icon set); pedal writes limited to `output.hex` and `0.hex`–`F.hex` at the drive root (`code.py`/`boot.py` can't be touched); Sandbox backend with Audition / Stop / two-step Flash (`startFlash` → user confirms the green light → `finishFlash` removes the slot file), refusing new writes while another slot file is pending; CI actions on Node 24. Orchestrator: GitHub run 47695322856 7/7 green; full check 923 tests; `fsops` 22 Rust tests; LED claims re-read in `code.py` and the tremolo README corrected.
@@ -42,12 +43,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                               | Blocked by           |
-| ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                   | Q1, PITCH note       |
-| A2 Graph & Blocks   | `94cdd84`   | Idle. Next: User Out (LED) block; message fixes from A3's audit; snapshot param migrations; better shelf filter                        | —                    |
-| A3 Editor UI        | `638058f`   | Idle. Next: pedal Audition / Flash / Stop UI on A4's Sandbox backend; native save via `createDefaultSaveFile`; stereo Hear it          | —                    |
-| A4 Hardware & Audio | `4a2f76f`   | Idle. Proposed: backend-neutral `confirmWrite`/`pendingWrites` contract (no read-back backends); add the panel LED (GP2) to the guides | Steve's tremolo test |
+| Agent                | Last merged | Next tasks (not started)                                                                                         | Blocked by     |
+| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------- | -------------- |
+| A1 DSP & Toolchain   | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works             | Q1, PITCH note |
+| A2 Graph & Blocks    | `94cdd84`   | Idle. Next: User Out (LED) block; message fixes from A3's audit; snapshot param migrations; better shelf filter  | —              |
+| A3 Editor UI         | `838c95a`   | Idle. Pedal tab merged. Next: try in `tauri dev`; move the green-light question above the fold                   | —              |
+| A4 Hardware & Export | `4a2f76f`   | Next: make replug a standard step in `sandbox-guide.ts` (A3's proposal); first unsigned Windows/macOS test build | —              |
 
 ## Questions for Steve (batched)
 
