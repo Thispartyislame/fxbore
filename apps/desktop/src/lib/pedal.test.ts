@@ -9,21 +9,18 @@ import {
   compilePatch,
   createSandboxBackend,
   MemoryFileSystem,
+  AUDITION_STEPS,
+  flashConfirmedSteps,
   ProgrammerError,
+  REPLUG_STEP,
+  SANDBOX_NOTES,
+  SANDBOX_UNVERIFIED,
+  STOP_STEPS,
   type FileSystemPort,
 } from '../services.ts';
 import { buildDemoPatch, demoParams } from './hearIt.ts';
 import { createPedalStore, type PedalStore } from './pedal.ts';
 import { explainPedalError, PEDAL_ERRORS } from './pedalErrors.ts';
-import {
-  AUDITION_GUIDE,
-  PEDAL_NOTES,
-  PEDAL_UNVERIFIED,
-  REPLUG_STEP,
-  SAYS_REPLUG_IS_FALLBACK,
-  STOP_GUIDE,
-} from './pedalSteps.ts';
-import { SANDBOX_NOTES, SANDBOX_UNVERIFIED } from '../services.ts';
 
 const ROOT = '/media/u/SANDBOX-FX';
 const MARKER = JSON.stringify({ device_type: 'FXCore Sandbox' });
@@ -104,7 +101,7 @@ describe('pedal panel: audition and stop', () => {
     await s.getState().audition(IMG);
     expect(s.getState().problem).toBeNull();
     expect(fs.writes).toEqual([{ path: `${ROOT}/output.hex`, contents: HEX }]);
-    expect(s.getState().guide).toEqual({ kind: 'audition', guide: AUDITION_GUIDE });
+    expect(s.getState().guide).toEqual({ kind: 'audition', guide: AUDITION_STEPS });
     expect(s.getState().drive).toEqual({ auditionLoaded: true, slotFiles: [] });
   });
 
@@ -114,7 +111,7 @@ describe('pedal panel: audition and stop', () => {
     expect(s.getState().drive?.auditionLoaded).toBe(true);
     await s.getState().stop();
     expect(fs.writes).toEqual([{ path: `${ROOT}/output.hex`, contents: '' }]);
-    expect(s.getState().guide).toEqual({ kind: 'stop', guide: STOP_GUIDE });
+    expect(s.getState().guide).toEqual({ kind: 'stop', guide: STOP_STEPS });
     expect(s.getState().drive?.auditionLoaded).toBe(false);
   });
 
@@ -187,37 +184,47 @@ describe('pedal panel: flash to slot', () => {
   });
 });
 
-describe('pedal panel: unplug and replug is a normal step after every write', () => {
-  it('audition, stop and flash steps say to replug right after the copy, honestly ("usually needed")', async () => {
+describe("pedal panel: A4's guides, with unplug and replug as step 2 after every write", () => {
+  it('audition, stop and flash all show the replug as step 2; the answer step needs no replug', async () => {
     const fs = pedalFs({ 'output.hex': HEX });
     const s = await ready(fs);
+    const shown: string[][] = [];
+    await s.getState().stop();
+    shown.push([...s.getState().guide!.guide.steps]);
+    await s.getState().audition(IMG);
+    shown.push([...s.getState().guide!.guide.steps]);
     s.getState().setSlot(3);
     s.getState().requestFlash();
     await s.getState().confirmFlash(IMG);
-    const flash = s.getState().guide!.guide;
-    for (const g of [AUDITION_GUIDE, STOP_GUIDE, flash]) {
-      expect(g.steps[1], g.title).toBe(REPLUG_STEP);
+    const flash = s.getState().guide!;
+    expect(flash.kind).toBe('flash-pending');
+    shown.push([...flash.guide.steps]);
+    for (const steps of shown) {
+      expect(steps[1]).toBe(REPLUG_STEP);
+      expect(steps.filter((x) => x === REPLUG_STEP)).toHaveLength(1);
       // Not offered as a fallback for when nothing happens.
-      expect(g.steps.join(' '), g.title).not.toMatch(/if the light doesn't change|within a few seconds/i);
+      expect(steps.join(' ')).not.toMatch(/if the light doesn't change|within a few seconds/i);
     }
     expect(REPLUG_STEP).toMatch(/usually needed/);
-    expect(REPLUG_STEP).not.toMatch(/must|required|always/i);
     // The audition was still loaded: the flash steps say the pedal goes back to it.
-    expect(flash.steps.join(' ')).toMatch(/audition is still loaded/);
-    expect(flash.ask?.question).toBe('Did the light turn solid green?');
+    expect(flash.guide.steps.join(' ')).toMatch(/audition is still loaded/);
+    expect(flash.guide.ask?.question).toBe('Did the light turn solid green?');
+
     await s.getState().answerFlash(3, 'went-green');
-    expect(s.getState().guide!.guide.steps.join(' ')).toMatch(/don't need to unplug/);
+    const done = s.getState().guide!.guide;
+    expect(done).toEqual(flashConfirmedSteps(3, 'went-green'));
+    expect(done.steps).not.toContain(REPLUG_STEP);
+    expect(done.steps.join(' ')).toMatch(/don't need to unplug/);
   });
 
-  it("A4's notes that call replugging a fallback are replaced, the rest kept", () => {
-    // If A4 rewords these, this fails so the replacement is looked at again.
-    expect(SANDBOX_NOTES.filter(SAYS_REPLUG_IS_FALLBACK)).toHaveLength(1);
-    expect(SANDBOX_UNVERIFIED.filter(SAYS_REPLUG_IS_FALLBACK)).toHaveLength(1);
-    expect(PEDAL_NOTES).toHaveLength(SANDBOX_NOTES.length);
-    expect(PEDAL_NOTES.filter(SAYS_REPLUG_IS_FALLBACK)).toEqual([]);
-    expect(PEDAL_UNVERIFIED.filter(SAYS_REPLUG_IS_FALLBACK)).toEqual([]);
-    expect(PEDAL_UNVERIFIED[0]).toMatch(/secondhand/);
-    expect(PEDAL_UNVERIFIED).toHaveLength(SANDBOX_UNVERIFIED.length);
+  it('the notes and the not-yet-checked list mention the replug once each, with no duplicates', () => {
+    for (const list of [SANDBOX_NOTES, SANDBOX_UNVERIFIED]) {
+      expect(new Set(list).size).toBe(list.length);
+      expect(list.filter((x) => /unplug/i.test(x) && /plug it back in|replug/i.test(x))).toHaveLength(1);
+      // Nothing left from the old wording that called replugging a fallback.
+      expect(list.join(' ')).not.toMatch(/restarts by itself when a file|if it doesn't, unplug/i);
+    }
+    expect(SANDBOX_UNVERIFIED[0]).toMatch(/nobody has tried it on a real pedal/);
   });
 });
 

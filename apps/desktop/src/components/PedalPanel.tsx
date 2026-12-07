@@ -1,14 +1,21 @@
 /**
  * "Real pedal" tab (brief §4.5): Audition / Stop / Flash to slot on a Sandbox pedal, through A4's backend.
  * Audition is the primary action; Flash is secondary and asks for confirmation first. After every write the
- * steps say to unplug and replug the pedal (usually needed), then what its light does (lib/pedalSteps.ts).
+ * steps are A4's guides, unchanged: step 2 is always to unplug and replug the pedal (usually needed).
  *
  * In a plain browser the app can't reach USB drives, so the tab explains that and offers the program file as
  * a download with the steps to copy it onto the pedal by hand.
  */
 import type { Slot } from '@fxstudio/contracts';
-import { flashSteps, RAM_FILE_NAME, slotFileName, type SandboxGuide } from '../services.ts';
-import { PEDAL_NOTES, PEDAL_UNVERIFIED, REPLUG_STEP } from '../lib/pedalSteps.ts';
+import {
+  flashSteps,
+  RAM_FILE_NAME,
+  REPLUG_STEP,
+  SANDBOX_NOTES,
+  SANDBOX_UNVERIFIED,
+  slotFileName,
+  type SandboxGuide,
+} from '../services.ts';
 import { compileCached, usePatch } from '../store/index.ts';
 import { pedalStore, usePedal } from '../store/pedal.ts';
 import { useNotice } from '../store/notice.ts';
@@ -70,11 +77,12 @@ function ProblemView({ p }: { p: PedalProblem }) {
 }
 
 /** "Did the light turn green?" with A4's two answers. Only these buttons ever remove a slot file. */
-function AskLight({ slot, busy }: { slot: Slot; busy: boolean }) {
+function AskLight({ slot, busy, lead }: { slot: Slot; busy: boolean; lead?: string }) {
   const ask = flashSteps(slot, false).ask!;
   const answer = (o: 'went-green' | 'remove-anyway') => void pedalStore.getState().answerFlash(slot, o);
   return (
     <div className="pedal-ask" data-testid={`pedal-ask-${slot}`}>
+      {lead && <p className="pane-hint">{lead}</p>}
       <p>
         <strong>{ask.question}</strong>
       </p>
@@ -111,7 +119,7 @@ function Unverified() {
         yet, so a few things may turn out differently:
       </p>
       <ul>
-        {PEDAL_UNVERIFIED.map((u, i) => (
+        {SANDBOX_UNVERIFIED.map((u, i) => (
           <li key={i}>{u}</li>
         ))}
       </ul>
@@ -354,9 +362,16 @@ function DesktopPedal() {
 
       <section className="pedal-col pedal-col-wide" aria-label="What to do now" data-testid="pedal-now">
         <h3>What to do now</h3>
+        {/* Pinned at the top while a flash waits for the answer, so it is in view without scrolling. */}
+        {s.guide?.kind === 'flash-pending' && (
+          <AskLight
+            slot={s.guide.slot}
+            busy={busy}
+            lead="Follow the steps below: replug the pedal and watch its light. Then answer:"
+          />
+        )}
         {s.problem && <ProblemView p={s.problem} />}
         {s.guide && <GuideView guide={s.guide.guide} testId={`pedal-guide-${s.guide.kind}`} />}
-        {s.guide?.kind === 'flash-pending' && <AskLight slot={s.guide.slot} busy={busy} />}
         {leftovers.length > 0 && (
           <div className="pedal-leftovers" data-testid="pedal-leftovers">
             <h4>Waiting on the pedal</h4>
@@ -373,7 +388,7 @@ function DesktopPedal() {
         )}
         {!s.problem && !s.guide && leftovers.length === 0 && (
           <ul className="pedal-notes" data-testid="pedal-notes">
-            {PEDAL_NOTES.map((n, i) => (
+            {SANDBOX_NOTES.map((n, i) => (
               <li key={i}>{n}</li>
             ))}
           </ul>
