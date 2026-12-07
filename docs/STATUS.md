@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A4 + A3 merged (replug as a standard step):** A4's Sandbox guides now make "unplug and plug back in" step 2 after every copy ("usually needed"); removing a slot file needs no replug (code.py 4.6: files are listed once in `main()` at line 1328, the `while True:` loop from 1357 never reads the drive). The Real pedal tab shows A4's guides unchanged and pins the green-light question at the top. Fixture README: replug is step 3. Orchestrator corrected the source wording (the programmer who gave Steve the pedal) and the flash case (an automatic restart would save the slot once more). Full check 1262 tests; Playwright 41/41; screenshot-pedal reviewed.
 - **A2 merged (LED block + fixes):** new `output.led` block (SET USERn|31, IS p.38): follows a signal or blinks with the tap tempo, Light 1/2, invert; 12 emulated tests. Snapshot params now migrate with their blocks in `loadProject`. Shelf EQ rebuilt (ADR-016: worst plateau error 13.97 dB → 0.002 dB). Messages: block titles in sentences, bound-param wording for WIRE_INPUT_TAKEN. `control.switch` declared cost corrected (8 → 9, code unchanged). **Verified by the Orchestrator:** official-assembler parity rerun from an empty cache, 1068/1068 byte-identical; emulator hashes re-recorded, only the 3 shelf keys changed and 4 LED keys were added; Hear it now explains that the LED lights a light; full check 1259 tests.
 - **A3 merged (Real pedal tab):** Audition (primary) / Stop / Flash to slot (secondary, with confirmation naming program, slot and device) on A4's Sandbox backend; replug shown as a standard step after every write ("usually needed"); green-light question decides slot-file removal; plain messages for all 11 backend/hex error codes (a test fails if A4 adds a code without one); browser build offers the `.hex` download instead. Native save dialogs with browser fallback. Stereo Hear it for ping-pong and pan (Playwright measured −12.24 vs −24.64 dBFS for pan −70%). **Verified by the Orchestrator:** full check 1221 tests; Playwright 41/41 including the official-assembler export test and screenshots; screenshot-pedal reviewed; Stop writes an empty `output.hex` (matches firmware 4.6). Not yet tried on a real pedal or in `tauri dev`.
 - **A2 merged (M3 blocks):** 12 new blocks (shelf/tilt EQ, hard clip, asymmetric waveshaper, gate, compressor, multitap, ping-pong, comb, allpass, small reverb at 17% of delay memory, pan/phase); Hear-it demos use real clip ids; sample-rate tests at 32/44.1 kHz; fix: knob bindings over a range crossing zero (e.g. −100..+100%) read the middle at full. 428/428 variants accepted by the official assembler, byte-identical. Orchestrator re-recorded emulator hashes: only `mod.flanger-bound` changed (the fix), 29 added.
@@ -44,12 +45,12 @@
 
 ## Agents
 
-| Agent                | Last merged | Next tasks (not started)                                                                                                         | Blocked by     |
-| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| A1 DSP & Toolchain   | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                             | Q1, PITCH note |
-| A2 Graph & Blocks    | `94cdd84`   | Working: User Out (LED) block; message fixes from A3's audit; snapshot param migrations; better shelf filter                     | —              |
-| A3 Editor UI         | `838c95a`   | Idle. Pedal tab merged. Next: try in `tauri dev`; move the green-light question above the fold                                   | —              |
-| A4 Hardware & Export | `4a2f76f`   | Working: replug as a standard step in `sandbox-guide.ts` (A3's proposal). Unsigned Windows/macOS test build waits for Steve's go | —              |
+| Agent                | Last merged | Next tasks (not started)                                                                             | Blocked by     |
+| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------- | -------------- |
+| A1 DSP & Toolchain   | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works | Q1, PITCH note |
+| A2 Graph & Blocks    | `e294993`   | Idle. Next: tilt EQ fix (ADR-016); `hearIt: none` docs option (proposal)                             | —              |
+| A3 Editor UI         | `bd4762d`   | Idle. Next: try the app in `tauri dev`; use the `hearIt: none` option once it exists                 | —              |
+| A4 Hardware & Export | `9ffa58d`   | Idle. Unsigned Windows/macOS test build waits for Steve's go                                         | —              |
 
 ## Questions for Steve (batched)
 
