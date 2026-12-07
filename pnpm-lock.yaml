@@ -151,6 +151,9 @@ importers:
       '@fxstudio/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fxstudio/fxcore-core':
+        specifier: workspace:*
+        version: link:../fxcore-core
 
 packages:
 

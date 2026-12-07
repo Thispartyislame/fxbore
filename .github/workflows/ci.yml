@@ -15,9 +15,9 @@ jobs:
       # Windows runners default to core.autocrlf=true, which would check text files out with CRLF: Prettier
       # (endOfLine "lf") and the byte-exact lesson-file tests would then fail on every file. The repo is LF.
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -50,10 +50,22 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       # A real FAT volume labelled like the Sandbox's (firmware boot.py sets "SANDBOX-FX"), so volume detection
       # and atomic writes are tested against the OS, not only mocked mount tables.
+      - name: Mount a FAT test volume (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          truncate -s 40M "$RUNNER_TEMP/sandbox.img"
+          mkfs.vfat -F 32 -n SANDBOX-FX "$RUNNER_TEMP/sandbox.img"
+          sudo mkdir -p /media/ci/SANDBOX-FX
+          sudo mount -o loop,uid="$(id -u)",gid="$(id -g)" "$RUNNER_TEMP/sandbox.img" /media/ci/SANDBOX-FX
+          grep SANDBOX-FX /proc/self/mountinfo
+          echo "FSOPS_EXPECT_VOLUME=/media/ci/SANDBOX-FX" >> "$GITHUB_ENV"
+          echo "FSOPS_EXPECT_LABEL=SANDBOX-FX" >> "$GITHUB_ENV"
       - name: Mount a FAT test volume (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -83,14 +95,26 @@ jobs:
           "FSOPS_EXPECT_VOLUME=S:\" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "FSOPS_EXPECT_LABEL=SANDBOX-FX" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - run: cargo test --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml -- --nocapture
+      - run: cargo clippy --manifest-path apps/desktop/src-tauri/fsops/Cargo.toml --all-targets -- -D warnings
+      # The Tauri shell itself (commands, save dialog, icons): compile and lint it on every target OS so a
+      # broken command signature or missing icon fails here, not in the M5 installer build. `generate_context!`
+      # needs the frontend folder to exist; its contents don't matter for checking.
+      - name: Linux system libraries for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev
+      - shell: bash
+        run: mkdir -p apps/desktop/dist
+      - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
   e2e:
     # Linux only: the e2e suite drives Chromium, which is the same engine on every OS. The OS-specific webviews
     # (WKWebView, WebView2) are only reachable through a Tauri build (M5 installers).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
