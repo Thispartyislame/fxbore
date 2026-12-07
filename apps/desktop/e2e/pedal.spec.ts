@@ -167,6 +167,12 @@ test('desktop build (simulated shell): audition, stop, flash with confirm, cance
   await expect(page.getByTestId('pedal-problem')).toContainText('What to do');
   await page.getByTestId('pedal-problem-dismiss').click();
 
+  // With the tab scrolled to the top, the question about the light is in view in the 300 px dock: it is
+  // pinned above the steps while the flash waits for an answer.
+  await page.locator('#panel-pedal').evaluate((el) => (el.scrollTop = 0));
+  await expect(page.getByTestId('pedal-ask-3')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('pedal-answer-green')).toBeInViewport({ ratio: 1 });
+
   if (process.env.SCREENSHOT === '1') {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({ path: 'docs/screenshot-pedal.png' });

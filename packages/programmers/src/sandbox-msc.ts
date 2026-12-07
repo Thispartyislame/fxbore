@@ -31,10 +31,12 @@ import {
  *    that the main loop toggles between full and half brightness every 0.5 s; any failure = 5 red blinks of
  *    10 ms, then off.
  *
- * What starts the firmware's program after a file is written is CircuitPython's auto-reload, which
- * `boot.py`/`code.py` don't disable. Whether that happens on a real pedal is **UNVERIFIED** (STATUS Q3), so
- * every guide tells the user to unplug and replug if the light doesn't change within a few seconds. Both
- * answers work with this flow.
+ * Because `main()` reads the drive only at start-up (`find_valid_hex_files()`, line 1328, before the
+ * `while True:` loop at line 1357, which never lists the drive), the program has to start again after each
+ * copy. Every guide therefore has "unplug the pedal and plug it back in" as a normal step, worded "usually
+ * needed": Steve was told the pedal needs it (secondhand, **UNVERIFIED** on a real pedal). CircuitPython's
+ * auto-reload, which `boot.py`/`code.py` don't disable, may also restart it by itself; replugging then does
+ * no harm.
  *
  * There is no read-back on this path, so a flash is confirmed only by the user watching the light. The flow:
  * `startFlash` writes `N.hex` → the user watches the light → `finishFlash(…, 'went-green')` removes `N.hex`
@@ -281,8 +283,9 @@ export class SandboxMscBackend implements ProgrammerBackend {
 
   /**
    * After the user answered: remove the slot file so the pedal stops flashing it at every start. Call this
-   * only with the user's explicit answer. Removing the file makes the pedal restart once more (if auto-reload
-   * works); that restart doesn't touch the slot. Resolves `removed: false` if the file was already gone.
+   * only with the user's explicit answer. No replug is needed: the firmware reads slot files only at start-up
+   * (`code.py` line 1328), so the removal matters only at the next start. A CircuitPython auto-reload, if it
+   * happens, flashes nothing because the file is gone. Resolves `removed: false` if the file was already gone.
    */
   async finishFlash(
     device: DeviceInfo,

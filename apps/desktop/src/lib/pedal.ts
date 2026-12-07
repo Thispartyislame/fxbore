@@ -8,7 +8,7 @@
  *  - Flash is two steps: `requestFlash` only opens a confirmation (no write); `confirmFlash` writes the slot
  *    file. `cancelFlash` writes nothing.
  *  - A slot file is removed only with the user's answer about the light (`answerFlash`).
- *  - After every write the steps say to unplug and replug the pedal (pedalSteps.ts).
+ *  - The steps shown are A4's guides, unchanged: after every write, step 2 is to unplug and replug the pedal.
  */
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ProgramImage, Slot } from '@fxstudio/contracts';
@@ -21,7 +21,6 @@ import type {
 } from '../services.ts';
 import { slotFileName } from '../services.ts';
 import { explainPedalError, type PedalProblem } from './pedalErrors.ts';
-import { AUDITION_GUIDE, flashDoneGuide, flashGuide, STOP_GUIDE } from './pedalSteps.ts';
 
 export type PedalBusy = 'scan' | 'audition' | 'stop' | 'flash' | 'answer' | null;
 
@@ -139,8 +138,8 @@ export function createPedalStore(backend: SandboxMscBackend, opts: { desktop: bo
           const d = device();
           if (!d) return set({ problem: NO_DEVICE });
           if (!img) return set({ problem: NO_PROGRAM });
-          await backend.audition(d, img);
-          set({ guide: { kind: 'audition', guide: AUDITION_GUIDE } });
+          const r = await backend.audition(d, img);
+          set({ guide: { kind: 'audition', guide: r.guide } });
           await refreshDrive();
         }),
 
@@ -148,8 +147,8 @@ export function createPedalStore(backend: SandboxMscBackend, opts: { desktop: bo
         run('stop', async () => {
           const d = device();
           if (!d) return set({ problem: NO_DEVICE });
-          await backend.stop(d);
-          set({ guide: { kind: 'stop', guide: STOP_GUIDE } });
+          const r = await backend.stop(d);
+          set({ guide: { kind: 'stop', guide: r.guide } });
           await refreshDrive();
         }),
 
@@ -174,7 +173,7 @@ export function createPedalStore(backend: SandboxMscBackend, opts: { desktop: bo
             if (!d) return set({ problem: NO_DEVICE });
             if (!img) return set({ problem: NO_PROGRAM });
             const r = await backend.startFlash(d, slot, img);
-            set({ guide: { kind: 'flash-pending', guide: flashGuide(slot, r.auditionLoaded), slot } });
+            set({ guide: { kind: 'flash-pending', guide: r.guide, slot } });
             await refreshDrive();
           },
           slotFileName(slot),
@@ -187,8 +186,8 @@ export function createPedalStore(backend: SandboxMscBackend, opts: { desktop: bo
           async () => {
             const d = device();
             if (!d) return set({ problem: NO_DEVICE });
-            await backend.finishFlash(d, slot, outcome);
-            set({ guide: { kind: 'flash-done', guide: flashDoneGuide(slot, outcome) } });
+            const r = await backend.finishFlash(d, slot, outcome);
+            set({ guide: { kind: 'flash-done', guide: r.guide } });
             await refreshDrive();
           },
           slotFileName(slot),
