@@ -159,7 +159,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
 {
   "lines": [
     {
-      "comment": "Knob 1 (POT0): linear taper, 0 to 1",
+      "comment": "Pot 1 (POT0): linear taper, 0 to 1",
     },
     {
       "args": [
@@ -2620,7 +2620,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "One-pole: cutoff knob -> coefficient (straight line between the exact end points)",
+      "comment": "One-pole: linked cutoff -> coefficient (straight line between the exact end points)",
     },
     {
       "args": [
@@ -3258,7 +3258,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "State-variable filter: cutoff knob -> coefficient (straight line between the exact end points)",
+      "comment": "State-variable filter: linked cutoff -> coefficient (straight line between the exact end points)",
     },
     {
       "args": [
@@ -8932,7 +8932,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
 exports[`specific codegen > control.pot antilog taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Knob 1 (POT0): antilog taper, 0.1 to 0.9, inverted",
+    "comment": "Pot 1 (POT0): antilog taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [
@@ -9006,7 +9006,7 @@ exports[`specific codegen > control.pot antilog taper, inverted, range 0.1-0.9 1
 exports[`specific codegen > control.pot linear taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Knob 1 (POT0): linear taper, 0.1 to 0.9, inverted",
+    "comment": "Pot 1 (POT0): linear taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [
@@ -9058,7 +9058,7 @@ exports[`specific codegen > control.pot linear taper, inverted, range 0.1-0.9 1`
 exports[`specific codegen > control.pot log taper, inverted, range 0.1-0.9 1`] = `
 [
   {
-    "comment": "Knob 1 (POT0): log taper, 0.1 to 0.9, inverted",
+    "comment": "Pot 1 (POT0): log taper, 0.1 to 0.9, inverted",
   },
   {
     "args": [

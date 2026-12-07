@@ -50,21 +50,21 @@ export const filterTilt: BlockDef = {
   codegen,
   breaksCycles: true,
   docs: {
-    oneLiner: 'One knob that makes the sound darker one way and brighter the other, like a see-saw.',
+    oneLiner: 'One setting that makes the sound darker one way and brighter the other, like a see-saw.',
     hearIt: { source: 'guitar-chords', params: { tilt: 70, freq: 800 } },
     realWorld:
       'Tilt controls appear on studio EQs, bass amps and some overdrive pedals as a single "tone" knob. They ' +
       'are popular because one knob changes the whole character without making the sound louder overall.',
     tryThis: [
       'Play the chords and move Tilt from -100% to +100%. Hear the sound go from warm and dull to thin and bright.',
-      'Link Tilt to a Knob and set the Knob range so the middle is flat: you have built a one-knob tone control.',
+      "Link Tilt to a pot and set the pot's range so the middle is flat: you have built a one-pot tone control.",
       'Put a Tilt EQ before a Drive. Tilting bright makes the drive sound crisp; tilting dark makes it smooth.',
     ],
     underTheHood: {
       concept:
         'A smoothing filter splits the sound into lows and highs at the Pivot. The highs are multiplied by 2 ' +
         'to the power of the tilt and the lows by 2 to the power of minus the tilt, so at full tilt one side ' +
-        'doubles (+6 dB) while the other halves (-6 dB). When a knob moves Tilt, the chip works those powers ' +
+        'doubles (+6 dB) while the other halves (-6 dB). When a pot or LFO moves Tilt, the chip works those powers ' +
         'out every sample with its built-in power-of-two instruction.',
       diagram: 'In -> [smooth] -> lows x 2^-t;  In - lows = highs x 2^t;  Out = sum',
     },

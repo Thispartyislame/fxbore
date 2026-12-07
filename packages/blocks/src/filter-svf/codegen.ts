@@ -64,7 +64,7 @@ export function codegen(ctx: CodegenContext): void {
     const f1 = svfF(svfLimit(fs), fs);
     const slope = (f1 - f0) / (n1 - n0);
     ctx.comment(
-      'State-variable filter: cutoff knob -> coefficient (straight line between the exact end points)',
+      'State-variable filter: linked cutoff -> coefficient (straight line between the exact end points)',
     );
     emitScale(emit, freq, slope);
     emit('addsi', ACC, { imm: s15(f0 - slope * n0) });

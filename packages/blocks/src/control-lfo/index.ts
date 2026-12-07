@@ -61,7 +61,7 @@ export const controlLfo: BlockDef = {
     tryThis: [
       "Link the LFO to a Gain block's Amount and hear the volume pulse: you just built a tremolo.",
       "Link the LFO to a Tone Filter's Cutoff with Speed around 1 Hz for an automatic wah sweep.",
-      "Link a Pot to the LFO's Speed so one knob controls how fast the wobble goes.",
+      "Link a Pot to the LFO's Speed so one pot controls how fast the wobble goes.",
     ],
     underTheHood: {
       concept:
