@@ -167,3 +167,13 @@ settings (both shelves, corners 30–10000 Hz, −15/−6/+6/+12 dB, 48/32/24 kH
 shelf that doesn't reach its setting teaches the wrong thing. The slope stays first order, so at 20 Hz /
 20 kHz a cut can still fall short of the set dB; the block docs say so. `filter.tilt` uses the same old split
 (+4.17 of +6.02 dB at fs/2, 48 kHz) and gets the same treatment next, under this ADR.
+
+## ADR-017 — The pedal's controls are called Pot 1 to Pot 6 (Accepted, Steve)
+
+Steve asked for the pedal's six controls to be called pots, not knobs. Everywhere a user sees one of them, it
+is "Pot 1" … "Pot 6": the virtual pedal, the Pot block ("Pot number"), the binding menu, ghost chips,
+diagnostics ("already follows Pot 2"), block docs, lessons and the glossary ("Pot (knob)", which explains the
+word). The numbering stays 1-based over POT0–POT5. Everyday comparisons ("like turning a volume knob") stay.
+The wire/port type that pots, LFOs and switches all produce is called a "control signal". Internal ids
+(`index`, `knob-0` test ids, `ui.icon: 'knob'`, lesson id `u1-l4-knobs`) are unchanged so saved projects and
+progress keep working. Generated code is byte-identical (1068/1068 official parity rerun by A2).
