@@ -100,7 +100,9 @@ All adopted in contracts 0.6.0 (ADR-013).
   - The firmware also emulates an FT260 USB-to-I2C bridge over HID. The official tools may therefore be able to
     talk to it directly (Audition without replugging); UNVERIFIED.
 - Restart on file write is CircuitPython's default behaviour and is not disabled in `boot.py`/`code.py`.
-  **UNVERIFIED** on Steve's pedal, so the instructions say to replug if nothing happens.
+  **UNVERIFIED** on Steve's pedal. **2026-12-07:** the programmer who gave Steve the pedal says it must be
+  **power-cycled after a patch is copied** (connect with USB-C, drag the file, unplug and replug). Secondhand
+  and not yet tested, but this is now the expected flow: Audition/Flash include a replug step as standard.
 - Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
   official assembler; 4.00 pulses/s in the emulator).
 
