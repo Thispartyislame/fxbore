@@ -53,7 +53,7 @@ export const modVibrato: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Makes the pitch wobble up and down, like a singer holding a long note.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 5, depth: 1.5 } },
+    hearIt: { source: 'guitar-note', params: { rate: 5, depth: 1.5 } },
     realWorld:
       'Vibrato pedals and the vibrato channel on some old amps bend the pitch for a warm, wavering sound. It ' +
       'is used on clean chords in soul, surf and indie music, and slow, deep vibrato gives a lo-fi, ' +

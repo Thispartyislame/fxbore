@@ -18,6 +18,18 @@ import { modVibrato } from './mod-vibrato/index.ts';
 import { timeDelay } from './time-delay/index.ts';
 import { utilGain } from './util-gain/index.ts';
 import { utilMixer } from './util-mixer/index.ts';
+import { dynAsym } from './dyn-asym/index.ts';
+import { dynCompressor } from './dyn-compressor/index.ts';
+import { dynGate } from './dyn-gate/index.ts';
+import { dynHardclip } from './dyn-hardclip/index.ts';
+import { filterShelf } from './filter-shelf/index.ts';
+import { filterTilt } from './filter-tilt/index.ts';
+import { timeAllpass } from './time-allpass/index.ts';
+import { timeComb } from './time-comb/index.ts';
+import { timeMultitap } from './time-multitap/index.ts';
+import { timePingpong } from './time-pingpong/index.ts';
+import { timeReverb } from './time-reverb/index.ts';
+import { utilPan } from './util-pan/index.ts';
 
 export {
   controlLfo,
@@ -39,6 +51,18 @@ export {
   timeDelay,
   utilGain,
   utilMixer,
+  dynAsym,
+  dynCompressor,
+  dynGate,
+  dynHardclip,
+  filterShelf,
+  filterTilt,
+  timeAllpass,
+  timeComb,
+  timeMultitap,
+  timePingpong,
+  timeReverb,
+  utilPan,
 };
 export * from './shared/fx.ts';
 
@@ -62,6 +86,18 @@ const ALL: readonly BlockDef[] = [
   modFlanger,
   modPhaser,
   dynEnvelope,
+  dynAsym,
+  dynCompressor,
+  dynGate,
+  dynHardclip,
+  filterShelf,
+  filterTilt,
+  timeAllpass,
+  timeComb,
+  timeMultitap,
+  timePingpong,
+  timeReverb,
+  utilPan,
 ];
 
 /** The block library, keyed by type. Iteration order is sorted by type for determinism. */

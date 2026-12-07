@@ -52,7 +52,7 @@ export const filterOnepole: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Makes the sound darker or thinner by turning down the highs or the lows.',
-    hearIt: { source: 'guitar-clean-loop', params: { mode: 'lowpass', freq: 600 } },
+    hearIt: { source: 'guitar-chords', params: { mode: 'lowpass', freq: 600 } },
     realWorld:
       'The tone knob on almost every drive and fuzz pedal is a simple filter like this one. Amp tone stacks, ' +
       'the "warmth" control on delays and the low-cut switch on acoustic preamps work the same way.',

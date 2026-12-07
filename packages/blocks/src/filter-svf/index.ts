@@ -73,7 +73,7 @@ export const filterSvf: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'A filter with four shapes and a Resonance knob that adds a singing peak at the Cutoff.',
-    hearIt: { source: 'guitar-clean-loop', params: { mode: 'bandpass', freq: 800, q: 3 } },
+    hearIt: { source: 'guitar-riff', params: { mode: 'bandpass', freq: 800, q: 3 } },
     realWorld:
       'This kind of filter is the heart of synthesizers, auto-wah and envelope filter pedals, and talk-box ' +
       'style effects. Band-pass with a moving cutoff is the classic wah sound used in funk and rock.',

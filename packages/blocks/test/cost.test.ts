@@ -29,6 +29,11 @@ function variants(def: BlockDef): FakeRun[] {
     }
   }
   out.push(run(def, {}, bindable));
+  // Every bool flipped at once (e.g. both phase flips of util.pan), unbound and bound.
+  const flipped = Object.fromEntries(
+    def.params.filter((p) => p.kind === 'bool').map((p) => [p.id, !(p.default as boolean)]),
+  );
+  out.push(run(def, flipped), run(def, flipped, bindable));
   return out;
 }
 

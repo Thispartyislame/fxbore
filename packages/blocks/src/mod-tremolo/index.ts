@@ -52,7 +52,7 @@ export const modTremolo: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 5, depth: 70 } },
+    hearIt: { source: 'guitar-chords', params: { rate: 5, depth: 70 } },
     realWorld:
       'Tremolo was one of the first effects ever built into guitar amps. It shows up in surf, rockabilly, ' +
       'blues and indie music, and fast, deep tremolo is used for choppy, rhythmic parts.',

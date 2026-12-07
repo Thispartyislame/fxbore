@@ -51,7 +51,7 @@ export const timeDelay: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Makes the sound repeat, like an echo bouncing off a far wall.',
-    hearIt: { source: 'guitar-clean-loop', params: { time: 350, feedback: 40 } },
+    hearIt: { source: 'guitar-note', params: { time: 350, feedback: 40 } },
     realWorld:
       'Echo pedals are on nearly every pedalboard. Short slapback echoes are common in rockabilly and country, ' +
       'long repeating echoes in ambient and post-rock, and tap-tempo echoes in worship and pop music.',

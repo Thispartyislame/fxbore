@@ -54,7 +54,7 @@ export const controlLfo: BlockDef = {
   docs: {
     oneLiner:
       'A slow wave that moves a setting up and down by itself, like an invisible hand turning a knob.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 2 } },
+    hearIt: { source: 'guitar-chords', params: { rate: 2 } },
     realWorld:
       'Every modulation pedal has an LFO inside: tremolo, chorus, flanger, phaser and vibrato all use one. ' +
       'Linking an LFO to a filter cutoff gives an automatic wah, and linking it to volume gives tremolo.',

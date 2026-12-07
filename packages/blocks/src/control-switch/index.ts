@@ -68,7 +68,7 @@ export const controlSwitch: BlockDef = {
   migrate: migrateIndexToOneBased,
   docs: {
     oneLiner: 'Reads a footswitch and gives an on/off signal you can use to change your sound.',
-    hearIt: { source: 'guitar-clean-loop', params: { mode: 'toggle' } },
+    hearIt: { source: 'guitar-riff', params: { mode: 'toggle' } },
     realWorld:
       'Multi-mode pedals use extra footswitches to jump between settings, turn on a boost, hold a sound ' +
       '(freeze), or pick between two echo times. Momentary switches are used for quick stutters and swells.',

@@ -33,7 +33,7 @@ export const utilGain: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Turns the sound up or down, like a volume knob.',
-    hearIt: { source: 'guitar-clean-loop', params: { amount: -12 } },
+    hearIt: { source: 'guitar-riff', params: { amount: -12 } },
     realWorld:
       'Every pedal has gain somewhere. A clean boost is just a gain stage, volume pedals are a gain controlled ' +
       'by your foot, and level knobs on drive and delay pedals are gain blocks at the end of the chain.',

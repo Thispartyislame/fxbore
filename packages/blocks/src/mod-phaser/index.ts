@@ -109,7 +109,7 @@ export const modPhaser: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Makes a smooth, swirling whoosh by moving a few cut-out notches up and down the sound.',
-    hearIt: { source: 'guitar-clean-loop', params: { rate: 0.5, depth: 100, feedback: 30, mix: 50 } },
+    hearIt: { source: 'guitar-chords', params: { rate: 0.5, depth: 100, feedback: 30, mix: 50 } },
     realWorld:
       'Phasers are a staple of 1970s rock and funk guitar, electric piano and synth pads. A slow phaser adds ' +
       'movement to clean chords and leads, and a fast one gives a bubbly, rotating-speaker-like feel.',

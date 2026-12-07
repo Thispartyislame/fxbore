@@ -32,7 +32,7 @@ export const controlTap: BlockDef = {
   codegen,
   docs: {
     oneLiner: 'Measures the time between two taps on the tap switch so effects can follow your tempo.',
-    hearIt: { source: 'guitar-clean-loop' },
+    hearIt: { source: 'drum-beat' },
     realWorld:
       'Tap tempo is a must on echo pedals for live playing: tap along with the drummer and the echoes land ' +
       'on the beat. Some tremolo and modulation pedals use it to sync their speed to the song.',

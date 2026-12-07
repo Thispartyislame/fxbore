@@ -33,7 +33,7 @@ export const filterDcblock: BlockDef = {
   breaksCycles: true,
   docs: {
     oneLiner: 'Removes a steady push that sits under your sound, so it stays centred around zero.',
-    hearIt: { source: 'guitar-clean-loop', params: { freq: 10 } },
+    hearIt: { source: 'bass-note', params: { freq: 10 } },
     realWorld:
       'Almost every digital effect has a DC blocker hidden inside it. It sits after distortion that bends ' +
       'the wave unevenly, inside echo and reverb feedback loops, and at the output of a pedal to protect ' +

@@ -76,6 +76,19 @@ describe('every block in the library has an audio test here', () => {
         'mod.flanger',
         'mod.phaser',
         'mod.vibrato',
+        // m3-blocks-audio.test.ts
+        'dyn.asym',
+        'dyn.compressor',
+        'dyn.gate',
+        'dyn.hardclip',
+        'filter.shelf',
+        'filter.tilt',
+        'time.allpass',
+        'time.comb',
+        'time.multitap',
+        'time.pingpong',
+        'time.reverb',
+        'util.pan',
       ].sort(),
     );
   });
