@@ -119,6 +119,9 @@ pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge
   unknown. The MIT `README_FIRST.pdf` documents reflashing the RP2040-Zero (hold BOOT while plugging in, copy
   the `.uf2` to RPI-RP2), which overwrites everything on the RP2040. **Not done:** waiting for the pedal's
   supplier to say which firmware is on it and whether reflashing is OK.
+  **Resolved 2026-12-07:** with the supplier's OK, Steve flashed the MIT `firmware/disk-hid/sandbox.uf2` (v4.6,
+  SHA-256 1cf29185…7f2d4a, identical to our local reference copy). The pedal rebooted and now mounts as
+  SANDBOX-FX. Next: the tremolo test.
 - Known-good test program for the M0 exit: `test/fixtures/hardware/sandbox-tremolo/` (byte-identical with the
   official assembler; 4.00 pulses/s in the emulator).
 
