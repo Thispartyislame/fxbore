@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5292;
+/**
+ * Each git worktree can run its own dev server: set FXSTUDIO_E2E_PORT so Playwright never reuses (and tests)
+ * a server started from another checkout. Defaults to 5292.
+ */
+const PORT = Number(process.env.FXSTUDIO_E2E_PORT ?? 5292);
 
 export default defineConfig({
   testDir: './e2e',

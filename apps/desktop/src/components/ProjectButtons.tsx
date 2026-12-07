@@ -13,15 +13,15 @@ export function ProjectButtons() {
   const { getViewport, setViewport } = useReactFlow();
 
   const save = () => {
-    const g = patchStore.getState().graph;
-    const text = saveProject(projectFromGraph(g, getViewport()));
+    const { graph: g, snapshots } = patchStore.getState();
+    const text = saveProject(projectFromGraph(g, getViewport(), snapshots));
     downloadText(`${safeBaseName(g.globals.programName)}.fxstudio`, text, 'application/json');
   };
 
   const open = async (file: File) => {
     try {
       const r = loadProject(await file.text());
-      patchStore.getState().load(r.project.patch);
+      patchStore.getState().load(r.project.patch, r.project.snapshots ?? []);
       setReadOnly(r.readOnly);
       void setViewport(r.project.ui?.viewport ?? { x: 0, y: 0, zoom: 1 });
       const first = r.diagnostics[0];

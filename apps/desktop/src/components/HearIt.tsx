@@ -11,7 +11,7 @@ import {
   type DemoSettings,
 } from '../lib/hearIt.ts';
 import { SOURCE_OPTIONS, sourceFor } from '../lib/sources.ts';
-import { initialControls } from './TransportPane.tsx';
+import { initialControls } from '../store/controls.ts';
 
 type Side = 'before' | 'after';
 
@@ -99,6 +99,7 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
       usePlayer.getState().claim('hearit');
       const h = await getAudioEngine(sampleRate);
       handle.current = h;
+      h.setTrimDb(0); // a demo is never level-matched
       const e = h.engine;
       await e.stop();
       e.setControls(initialControls());

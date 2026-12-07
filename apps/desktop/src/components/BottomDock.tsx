@@ -3,11 +3,13 @@ import { useUi } from '../store/ui.ts';
 import { CodePane } from './CodePane.tsx';
 import { ResourcesPane } from './ResourcesPane.tsx';
 import { TransportPane } from './TransportPane.tsx';
+import { SnapshotsPane } from './SnapshotsPane.tsx';
 
 const TABS = [
   { id: 'code', label: 'Code', Panel: CodePane },
   { id: 'resources', label: 'Chip usage', Panel: ResourcesPane },
   { id: 'sim', label: 'Simulator', Panel: TransportPane },
+  { id: 'snapshots', label: 'Snapshots & A/B', Panel: SnapshotsPane },
 ] as const;
 
 export function BottomDock() {

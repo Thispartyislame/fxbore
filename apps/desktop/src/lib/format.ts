@@ -60,3 +60,18 @@ export function fromSlider(p: ParamDef, pos: number): number {
   if (p.step) v = Math.round(v / p.step) * p.step;
   return clamp(Number(v.toFixed(6)), min, max);
 }
+
+/** How close (in slider travel, 0..1) a drag must come to the default value to stick to it. */
+export const SNAP_TO_DEFAULT = 0.025;
+
+/**
+ * `fromSlider`, but a position within SNAP_TO_DEFAULT of the param's default lands exactly on the default, so
+ * "back to 0 dB" is easy to hit with a mouse.
+ */
+export function sliderValue(p: ParamDef, pos: number): number {
+  if (typeof p.default === 'number') {
+    const d = toSlider(p, p.default);
+    if (Math.abs(pos - d) <= SNAP_TO_DEFAULT) return p.default;
+  }
+  return fromSlider(p, pos);
+}

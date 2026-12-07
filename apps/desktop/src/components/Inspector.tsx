@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { GlossaryText } from './Glossary.tsx';
 import type { BlockDef, GraphNode, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
-import { formatValue, fromSlider, toSlider, unitLabel } from '../lib/format.ts';
+import { formatValue, sliderValue, toSlider, unitLabel } from '../lib/format.ts';
+import { isBindable, isSugar, sugarSourceText } from '../lib/binding.ts';
+import { BindingEditor, SourcePicker } from './ParamBindingEditor.tsx';
 import { RESOURCE_INFO } from '../lib/resources.ts';
 import { LessonCard } from './LessonCard.tsx';
 import { HearIt } from './HearIt.tsx';
@@ -19,18 +22,37 @@ function NumberParam({ node, p, value }: { node: GraphNode; p: ParamDef; value: 
     if (Number.isFinite(v)) set(Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, v)));
     else setText(String(value));
   };
+  const def = typeof p.default === 'number' ? p.default : undefined;
+  const defPos = def === undefined ? undefined : toSlider(p, def);
+  const isDefault = def !== undefined && value === def;
   return (
     <div className="param-number">
-      <input
-        type="range"
-        min={0}
-        max={SLIDER_STEPS}
-        value={Math.round(toSlider(p, value) * SLIDER_STEPS)}
-        onChange={(e) => set(fromSlider(p, Number(e.target.value) / SLIDER_STEPS))}
-        aria-label={p.label}
-        aria-valuetext={formatValue(value, p.unit)}
-        id={`param-${p.id}`}
-      />
+      <span className="slider-wrap">
+        <input
+          type="range"
+          min={0}
+          max={SLIDER_STEPS}
+          value={Math.round(toSlider(p, value) * SLIDER_STEPS)}
+          onChange={(e) => set(sliderValue(p, Number(e.target.value) / SLIDER_STEPS))}
+          onDoubleClick={() => def !== undefined && set(def)}
+          aria-label={p.label}
+          aria-valuetext={formatValue(value, p.unit)}
+          title={
+            def === undefined
+              ? undefined
+              : `Double-click to go back to ${formatValue(def, p.unit)}. The slider sticks there as you drag past.`
+          }
+          id={`param-${p.id}`}
+        />
+        {defPos !== undefined && (
+          <span
+            className={`slider-default${isDefault ? ' is-at' : ''}`}
+            style={{ left: `calc(8px + ${defPos} * (100% - 16px))` }}
+            aria-hidden="true"
+            data-testid={`default-mark-${p.id}`}
+          />
+        )}
+      </span>
       <span className="param-value-box">
         <input
           className="param-text mono"
@@ -69,14 +91,14 @@ function ParamControl({ node, p }: { node: GraphNode; p: ParamDef }) {
       </span>
     );
   }
-  if (b && b.kind !== 'const') {
-    const words: Record<string, string> = {
-      pot: 'a knob',
-      switch: 'a switch',
-      tap: 'tap tempo',
-      lfo: 'an LFO',
-    };
-    return <span className="param-bound">Controlled by {words[b.kind] ?? b.kind}</span>;
+  if (isSugar(b)) {
+    if (isBindable(p)) return <BindingEditor node={node} p={p} b={b} />;
+    // Only a hand-edited file can bind a fixed-only setting; lowering ignores it and reports why.
+    return (
+      <span className="param-bound" data-testid={`bound-${p.id}`}>
+        Controlled by {sugarSourceText(b)}
+      </span>
+    );
   }
   const value = b?.kind === 'const' ? b.value : p.default;
   if (p.kind === 'number') return <NumberParam node={node} p={p} value={Number(value)} />;
@@ -116,17 +138,25 @@ function ParamHelp({ p }: { p: ParamDef | undefined }) {
   return (
     <div className="param-help" aria-live="polite" data-testid="param-help">
       <p className="param-help-what">
-        <strong>{p.label}:</strong> {p.docs.what}
+        <strong>{p.label}:</strong> <GlossaryText text={p.docs.what} />
       </p>
       <dl>
         <dt>Low</dt>
-        <dd>{p.docs.low}</dd>
+        <dd>
+          <GlossaryText text={p.docs.low} />
+        </dd>
         <dt>Middle</dt>
-        <dd>{p.docs.mid}</dd>
+        <dd>
+          <GlossaryText text={p.docs.mid} />
+        </dd>
         <dt>High</dt>
-        <dd>{p.docs.high}</dd>
+        <dd>
+          <GlossaryText text={p.docs.high} />
+        </dd>
         <dt>Try</dt>
-        <dd>{p.docs.sensibleRange}</dd>
+        <dd>
+          <GlossaryText text={p.docs.sensibleRange} />
+        </dd>
       </dl>
     </div>
   );
@@ -144,22 +174,30 @@ function LearnMore({ def, nodeId }: { def: BlockDef; nodeId: string }) {
       <summary>Learn more</summary>
       <div className="learn-more-body">
         <h4>Where you hear it</h4>
-        <p>{def.docs.realWorld}</p>
+        <p>
+          <GlossaryText text={def.docs.realWorld} />
+        </p>
         <h4>Try this</h4>
         <ul>
           {def.docs.tryThis.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t}>
+              <GlossaryText text={t} />
+            </li>
           ))}
         </ul>
         <h4>Common mistakes</h4>
         <ul>
           {def.docs.commonMistakes.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t}>
+              <GlossaryText text={t} />
+            </li>
           ))}
         </ul>
         <details className="under-the-hood">
           <summary>Under the hood</summary>
-          <p>{def.docs.underTheHood.concept}</p>
+          <p>
+            <GlossaryText text={def.docs.underTheHood.concept} />
+          </p>
           {costEntries.length > 0 && (
             <p>
               Uses: {costEntries.map(([k, v]) => `${v} ${RESOURCE_INFO[k].label.toLowerCase()}`).join(', ')}.
@@ -202,7 +240,7 @@ export function Inspector() {
         <header className="inspector-head">
           <h3>{node.label ?? def.title}</h3>
           <p className="one-liner" data-testid="one-liner">
-            {def.docs.oneLiner}
+            <GlossaryText text={def.docs.oneLiner} />
           </p>
           <HearIt def={def} node={node} />
           <LearnMore def={def} nodeId={node.id} />
@@ -219,9 +257,10 @@ export function Inspector() {
                 onFocus={() => setHover(p.id)}
                 data-testid={`param-${p.id}`}
               >
-                <label htmlFor={`param-${p.id}`} className="param-label">
-                  {p.label}
-                </label>
+                <div className="param-label">
+                  <label htmlFor={`param-${p.id}`}>{p.label}</label>
+                  {isBindable(p) && node.params[p.id]?.kind !== 'wire' && <SourcePicker node={node} p={p} />}
+                </div>
                 <ParamControl node={node} p={p} />
               </li>
             ))}

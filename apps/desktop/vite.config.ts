@@ -6,5 +6,6 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
+  worker: { format: 'es' },
   test: { include: ['src/**/*.test.{ts,tsx}'] },
 });

@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "note": "Draft by A3 (Orchestrator-owned content: review wording). Each entry: id, term (as shown), match (words that link to it; matched as whole words, case-insensitive unless caseSensitive), short (one or two sentences for a 14-year-old), optional lesson id.",
+  "terms": [
+    {
+      "id": "signal",
+      "term": "Signal",
+      "match": ["signal", "signals"],
+      "short": "The sound as it travels through your pedal, turned into a stream of numbers. Blocks take a signal in, change it, and pass it on."
+    },
+    {
+      "id": "sample",
+      "term": "Sample",
+      "match": ["sample", "samples"],
+      "short": "One tiny snapshot of the sound's level. The chip handles tens of thousands of samples every second, one after another, to make smooth sound."
+    },
+    {
+      "id": "sample-rate",
+      "term": "Sample rate",
+      "match": ["sample rate", "sample rates"],
+      "short": "How many samples the chip handles each second. 48,000 per second (48 kHz) is common. Higher means more detail but less time to work on each one."
+    },
+    {
+      "id": "hz",
+      "term": "Hz (hertz)",
+      "match": ["Hz", "kHz", "hertz"],
+      "caseSensitive": true,
+      "short": "Times per second. A 2 Hz wobble goes up and down twice a second; a 440 Hz note vibrates 440 times a second. 1 kHz is 1,000 Hz."
+    },
+    {
+      "id": "frequency",
+      "term": "Frequency",
+      "match": ["frequency", "frequencies"],
+      "short": "How fast something repeats, measured in Hz. Low frequencies sound deep (bass), high frequencies sound bright (cymbals)."
+    },
+    {
+      "id": "pitch",
+      "term": "Pitch",
+      "match": ["pitch"],
+      "short": "How high or low a note sounds. A faster vibration (higher frequency) is a higher pitch."
+    },
+    {
+      "id": "ms",
+      "term": "ms (millisecond)",
+      "match": ["ms", "millisecond", "milliseconds"],
+      "caseSensitive": true,
+      "short": "One thousandth of a second. A 300 ms echo comes back a bit less than a third of a second after you play."
+    },
+    {
+      "id": "db",
+      "term": "dB (decibel)",
+      "match": ["dB", "decibel", "decibels", "dBFS"],
+      "caseSensitive": true,
+      "short": "A way to measure how loud something is, or how much louder or quieter it gets. -6 dB is about half the signal level, +6 dB about double. 0 dB means no change."
+    },
+    {
+      "id": "gain",
+      "term": "Gain",
+      "match": ["gain"],
+      "short": "How much the signal is turned up or down. More gain = louder (and, pushed too far, distorted)."
+    },
+    {
+      "id": "level",
+      "term": "Level",
+      "match": ["level", "levels"],
+      "short": "How strong (loud) the signal is at a point in your patch. The meters show it."
+    },
+    {
+      "id": "clipping",
+      "term": "Clipping",
+      "match": ["clipping", "clipped"],
+      "short": "When a sound gets louder than the chip can handle, the tops of the wave get cut flat. It sounds harsh and crackly. The red meter warns you.",
+      "lesson": "u1-l3-clipping"
+    },
+    {
+      "id": "distortion",
+      "term": "Distortion / overdrive",
+      "match": ["distortion", "overdrive"],
+      "short": "Changing the shape of the sound wave on purpose so it sounds gritty, warm or fuzzy. Clipping on purpose, done nicely.",
+      "lesson": "u2-l4-boost-drive"
+    },
+    {
+      "id": "waveform",
+      "term": "Waveform",
+      "match": ["waveform", "waveforms", "wave shape"],
+      "short": "The shape of a sound or wobble when you draw it over time: smooth (sine), pointy (triangle), on/off (square) or a ramp."
+    },
+    {
+      "id": "sine",
+      "term": "Sine wave",
+      "match": ["sine", "sine wave"],
+      "short": "The smoothest possible wave: it glides up and down evenly. A pure sine sounds like a clean beep."
+    },
+    {
+      "id": "lfo",
+      "term": "LFO",
+      "match": ["LFO", "LFOs", "low-frequency oscillator", "wobble generators"],
+      "caseSensitive": true,
+      "short": "Low-frequency oscillator: a slow, invisible wave (a wobble) that moves a setting up and down by itself, like a hand turning a knob back and forth. Tremolo and chorus use one.",
+      "lesson": "u2-l1-tremolo"
+    },
+    {
+      "id": "modulation",
+      "term": "Modulation",
+      "match": ["modulation", "modulate", "modulated"],
+      "short": "Making a setting move over time, usually with an LFO. It brings sounds to life: wobbles, swirls and shimmers."
+    },
+    {
+      "id": "tremolo",
+      "term": "Tremolo",
+      "match": ["tremolo"],
+      "short": "An effect that makes the volume pulse up and down, like quickly turning a volume knob back and forth.",
+      "lesson": "u2-l1-tremolo"
+    },
+    {
+      "id": "delay",
+      "term": "Delay / echo",
+      "match": ["echo", "echoes"],
+      "short": "Playing the sound again a moment later, like shouting at a far wall and hearing it come back.",
+      "lesson": "u2-l2-delay"
+    },
+    {
+      "id": "feedback",
+      "term": "Feedback",
+      "match": ["feedback"],
+      "short": "Sending some of an effect's output back into its input. In a delay this makes many echoes that fade away; too much and they get louder and louder (runaway).",
+      "lesson": "u2-l2-delay"
+    },
+    {
+      "id": "wet-dry",
+      "term": "Wet / dry",
+      "match": ["wet/dry", "dry/wet", "wet", "dry"],
+      "short": "Dry is your sound without the effect; wet is the sound with the effect. A mix knob blends the two."
+    },
+    {
+      "id": "filter",
+      "term": "Filter",
+      "match": ["filter", "filters"],
+      "short": "A block that lets some frequencies through and turns others down, like a tone knob. A low-pass filter keeps the lows and makes the sound darker.",
+      "lesson": "u2-l3-tone"
+    },
+    {
+      "id": "cutoff",
+      "term": "Cutoff",
+      "match": ["cutoff", "cut-off"],
+      "short": "The frequency where a filter starts turning the sound down. Move it and the tone gets brighter or darker.",
+      "lesson": "u2-l3-tone"
+    },
+    {
+      "id": "resonance",
+      "term": "Resonance",
+      "match": ["resonance", "resonant"],
+      "short": "A boost right at a filter's cutoff. A little sounds vocal or 'wah'-like; a lot makes the filter whistle."
+    },
+    {
+      "id": "bypass",
+      "term": "Bypass",
+      "match": ["bypass", "bypassed"],
+      "short": "Switching the effect off so your sound passes through unchanged. The footswitch on a pedal does this."
+    },
+    {
+      "id": "pot",
+      "term": "Knob (pot)",
+      "match": ["pot", "pots", "potentiometer"],
+      "short": "A knob on the pedal. 'Pot' is short for potentiometer, the part inside the knob. The chip reads six of them."
+    },
+    {
+      "id": "taper",
+      "term": "Taper / curve",
+      "match": ["taper", "curve"],
+      "short": "How a setting changes as you turn a knob: evenly (linear), slowly at first (log), or quickly at first (antilog). Volume feels most natural with a log curve."
+    },
+    {
+      "id": "tap-tempo",
+      "term": "Tap tempo",
+      "match": ["tap tempo"],
+      "short": "Tapping a button in time with the music to set the speed of echoes or wobbles."
+    },
+    {
+      "id": "phase",
+      "term": "Phase",
+      "match": ["phase"],
+      "short": "Where a wave is in its up-and-down cycle. Two copies of a sound out of phase can cancel each other and go quiet or thin."
+    },
+    {
+      "id": "fixed-point",
+      "term": "Fixed-point",
+      "match": ["fixed-point", "fixed point"],
+      "short": "How the chip stores numbers: a set number of digits for the whole part and the fraction, with no floating decimal point. It's fast, but each number has a smallest step and a biggest value."
+    },
+    {
+      "id": "register",
+      "term": "Register",
+      "match": ["register", "registers", "scratch slot", "scratch slots"],
+      "short": "A tiny storage box inside the chip that holds one number while the program works. The chip has only a few, so the app shares them between blocks."
+    },
+    {
+      "id": "memory-slot",
+      "term": "Memory slots",
+      "match": ["memory slot", "memory slots"],
+      "short": "Extra storage boxes for numbers that must be kept from one sample to the next. The chip has 128 of them."
+    },
+    {
+      "id": "delay-memory",
+      "term": "Delay memory",
+      "match": ["delay memory", "echo memory"],
+      "short": "The chip's space for storing sound to play back later. Echoes and reverbs fill it up; longer echoes need more of it."
+    },
+    {
+      "id": "instruction",
+      "term": "Instruction",
+      "match": ["instruction", "instructions"],
+      "short": "One small step the chip does, like 'multiply' or 'add'. Your blocks become a list of instructions that runs once for every sample."
+    },
+    {
+      "id": "program",
+      "term": "Program",
+      "match": ["program", "programs"],
+      "short": "The list of instructions the chip runs. The app writes it for you from your blocks; the Code tab shows it."
+    },
+    {
+      "id": "simulator",
+      "term": "Simulator",
+      "match": ["simulator", "simulated", "emulator"],
+      "short": "A pretend FXCore chip inside the app. It runs the same program the real chip would, so you can hear your pedal before building it."
+    }
+  ]
+}

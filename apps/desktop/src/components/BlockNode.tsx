@@ -4,6 +4,7 @@ import type { ParamDef, PortDef, PortType } from '@fxstudio/contracts';
 import { portsOf } from '@fxstudio/graph';
 import { inHandle, outHandle, type BlockFlowNode } from '../lib/flow.ts';
 import { formatValue } from '../lib/format.ts';
+import { bindingChip, isSugar, sugarSourceText } from '../lib/binding.ts';
 
 export const PORT_WORDS: Record<PortType, string> = {
   audio: 'Audio: the sound itself',
@@ -11,10 +12,20 @@ export const PORT_WORDS: Record<PortType, string> = {
   logic: 'On/off: like a switch',
 };
 
-function Port({ port, dir }: { port: PortDef; dir: 'in' | 'out' }) {
+function Port({ port, dir, chip }: { port: PortDef; dir: 'in' | 'out'; chip?: string | null }) {
   const tip = `${port.label} (${dir === 'in' ? 'input' : 'output'}). ${PORT_WORDS[port.type]}`;
   return (
     <div className={`port-row port-row-${dir}`} title={tip}>
+      {chip && (
+        // ADR-011: a knob/switch/LFO/tap binding has no block on the canvas, so a ghost chip shows its source.
+        <span
+          className="ghost-chip"
+          title={`${port.label} follows ${chip}. Change it in Settings.`}
+          data-testid={`ghost-${port.id}`}
+        >
+          {chip}
+        </span>
+      )}
       <Handle
         type={dir === 'in' ? 'target' : 'source'}
         position={dir === 'in' ? Position.Left : Position.Right}
@@ -60,7 +71,9 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
           const out = outputs[i];
           return (
             <div className="port-pair" key={i}>
-              <div className="port-cell">{inp && <Port port={inp} dir="in" />}</div>
+              <div className="port-cell">
+                {inp && <Port port={inp} dir="in" chip={bindingChip(node, inp.id)} />}
+              </div>
               <div className="port-cell port-cell-out">{out && <Port port={out} dir="out" />}</div>
             </div>
           );
@@ -71,7 +84,13 @@ function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
           {def.params.map((p) => {
             const b = node.params[p.id];
             const text =
-              b?.kind === 'const' ? paramSummary(p, b.value) : b ? 'controlled' : paramSummary(p, p.default);
+              b?.kind === 'const'
+                ? paramSummary(p, b.value)
+                : isSugar(b)
+                  ? sugarSourceText(b)
+                  : b
+                    ? 'wired'
+                    : paramSummary(p, p.default);
             return (
               <li key={p.id}>
                 <span>{p.label}</span>

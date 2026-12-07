@@ -20,6 +20,7 @@ import type {
   ProjectFile,
   ResourceKind,
   ResourceReport,
+  Snapshot,
 } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import {
@@ -50,8 +51,15 @@ export const chipLimits: ChipLimits = FXCORE_LIMITS;
 
 export const blocks: ReadonlyMap<BlockType, BlockDef> = BLOCKS;
 
+/** Messages are shown as sentences: some package messages start with a block title in lower case ("the Gain block…"). */
+export function asSentence(d: Diagnostic): Diagnostic {
+  const m = d.message;
+  return m && m[0] !== m[0]!.toUpperCase() ? { ...d, message: m[0]!.toUpperCase() + m.slice(1) } : d;
+}
+
 export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef): Diagnostic | null {
-  return graphValidateEdge(g, from, to, blocks);
+  const d = graphValidateEdge(g, from, to, blocks);
+  return d && asSentence(d);
 }
 
 export function validateGraph(g: PatchGraph): Diagnostic[] {
@@ -112,6 +120,24 @@ function bugDiagnostic(step: string, e: unknown): Diagnostic {
   };
 }
 
+/**
+ * The assembler checks code the app generated, so anything it reports is the app's fault, and its messages are
+ * written for people who write assembly. Users get a plain sentence; the assembler's own words stay one click
+ * deeper (`detail`).
+ */
+export function fromAssembler(d: Diagnostic): Diagnostic {
+  const own = [d.message, d.detail].filter(Boolean).join(' | ');
+  return {
+    ...d,
+    code: `ASM_${d.code}`,
+    message:
+      d.severity === 'error'
+        ? "The chip program the app wrote for this patch has a mistake, so it can't run. This is a bug in the app, not your patch. Your work is safe."
+        : "The app noticed something odd in the chip program it wrote for this patch. It still runs. This is the app's problem, not yours.",
+    detail: `Assembler: ${own}`,
+  };
+}
+
 /** Fold hidden control nodes into their visible owner, for highlighting and "biggest users". */
 function toVisible(asm: AsmProgram, report: ResourceReport): { asm: AsmProgram; report: ResourceReport } {
   const lines = asm.lines.map((l) =>
@@ -159,6 +185,11 @@ export function simStatusFor(image: ProgramImage | null, diagnostics: readonly D
 
 /** graph -> lower() -> compile() -> assemble(). Never throws; failures come back as diagnostics. */
 export function compilePatch(g: PatchGraph): CompileResult {
+  const r = compileRaw(g);
+  return { ...r, diagnostics: r.diagnostics.map(asSentence) };
+}
+
+function compileRaw(g: PatchGraph): CompileResult {
   const diagnostics: Diagnostic[] = [];
   const fail = (asm: AsmProgram, report: ResourceReport): CompileResult => ({
     asm,
@@ -195,7 +226,7 @@ export function compilePatch(g: PatchGraph): CompileResult {
   let image: ProgramImage | null = null;
   try {
     const a = toolchain.assemble(asmText(asm), { name: g.globals.programName });
-    diagnostics.push(...a.diagnostics);
+    diagnostics.push(...a.diagnostics.map(fromAssembler));
     if (!errorsIn(a.diagnostics) && a.image) image = a.image;
   } catch (e) {
     diagnostics.push(bugDiagnostic('assembling the chip program', e));
@@ -246,13 +277,17 @@ export function simImage(r: CompileResult): ProgramImage {
 
 export const APP_VERSION = '0.0.0';
 
-export function projectFromGraph(patch: PatchGraph, viewport = { x: 0, y: 0, zoom: 1 }): ProjectFile {
+export function projectFromGraph(
+  patch: PatchGraph,
+  viewport = { x: 0, y: 0, zoom: 1 },
+  snapshots: Snapshot[] = [],
+): ProjectFile {
   return {
     format: 'fxstudio',
     schemaVersion: CURRENT_SCHEMA_VERSION,
     appVersion: APP_VERSION,
     patch,
-    snapshots: [],
+    snapshots,
     ui: { viewport },
   };
 }
@@ -271,6 +306,11 @@ export interface SimEngineHandle {
   engine: AudioEngine;
   /** The rate the AudioContext (and so the emulator inside it) really runs at. */
   readonly sampleRate: number;
+  /** Output trim after the emulator, in dB (0 or less), for A/B level matching. Meters read before it. */
+  readonly trimDb: number;
+  setTrimDb(db: number): void;
+  /** Peak of the last ~170 ms that went to the left speaker (after the trim), in dBFS. For tests and debugging. */
+  speakerPeakDb(): number;
   /** Stops the engine and closes its AudioContext. */
   close(): Promise<void>;
 }
@@ -305,6 +345,11 @@ export function getAudioEngine(sampleRate = 48000): Promise<SimEngineHandle> {
   const p = queue.then(run, run);
   queue = p.catch(() => undefined);
   return p;
+}
+
+/** The engine handle if Play has been pressed at least once, else null. */
+export function currentSimHandle(): SimEngineHandle | null {
+  return current;
 }
 
 /** The engine if Play has been pressed at least once, else null (nothing is created). */

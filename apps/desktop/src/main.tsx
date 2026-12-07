@@ -5,10 +5,25 @@ import './styles/app.css';
 import './styles/lessons.css';
 import { App } from './App.tsx';
 import { patchStore } from './store/index.ts';
+import { usePlayer } from './store/player.ts';
+import { useControls } from './store/controls.ts';
+import { assembleText, currentSimHandle } from './services.ts';
 
-// Test/dev hook for Playwright and debugging. Not used by the app itself.
+// Test/dev hook for Playwright and debugging. Not used by the app itself, and absent from release builds.
 if (import.meta.env.DEV) {
-  (window as unknown as { __fxstudio: unknown }).__fxstudio = { store: patchStore };
+  (window as unknown as { __fxstudio: unknown }).__fxstudio = {
+    store: patchStore,
+    player: usePlayer,
+    controls: useControls,
+    /** Peak (dBFS) of what reaches the speakers, after the A/B trim; null before the first Play. */
+    speakerPeakDb: () => currentSimHandle()?.speakerPeakDb() ?? null,
+    /** Play hand-written FXCore assembly instead of the patch (null = back to the patch). */
+    overrideProgram(fxc: string | null) {
+      const image = fxc === null ? null : assembleText(fxc, 'override');
+      if (fxc !== null && !image) throw new Error('that program did not assemble');
+      usePlayer.setState({ override: image });
+    },
+  };
 }
 
 createRoot(document.getElementById('root')!).render(
