@@ -222,7 +222,7 @@
       "id": "simulator",
       "term": "Simulator",
       "match": ["simulator", "simulated", "emulator"],
-      "short": "A pretend FXCore chip inside the app. It runs the same program the real chip would, so you can hear your pedal before building it."
+      "short": "A pretend FXCore chip inside the app. It runs the very same program the real chip will run, so you can hear your pedal before you put it on the chip. (We're still checking it against a real pedal, so tiny details may differ.)"
     }
   ]
 }

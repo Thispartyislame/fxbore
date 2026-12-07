@@ -325,3 +325,20 @@ describe('what the lessons promise is what the emulator plays', () => {
     expect(atCeiling(render(nine, riff).out)).toBeGreaterThan(100);
   });
 });
+
+describe('glossary', () => {
+  it('has unique ids and every linked lesson exists', () => {
+    const g = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../glossary.json', import.meta.url)), 'utf8'),
+    ) as {
+      terms: Array<{ id: string; short: string; lesson?: string; match: string[] }>;
+    };
+    const ids = g.terms.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const t of g.terms) {
+      expect(t.short.length, t.id).toBeGreaterThan(20);
+      expect(t.match.length, t.id).toBeGreaterThan(0);
+      if (t.lesson) expect(lessons, `${t.id} -> ${t.lesson}`).toContain(t.lesson + '.json');
+    }
+  });
+});
