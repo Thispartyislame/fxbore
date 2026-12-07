@@ -19,4 +19,4 @@ happens: the deep, bassy part is gone and the sound is thin and small.
 
 ## done
 
-That's a tone control: a filter with its cutoff on a knob. Real tone knobs are often just this one block.
+That's a tone control: a filter with its cutoff on a pot. Real tone knobs are often just this one block.

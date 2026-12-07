@@ -94,12 +94,12 @@ export const CONTENT_PATCHES: Record<string, string> = {
   'patches/u1-gain.fxstudio': chain('u1-gain', 'Volume', 'util.gain', 'gain'),
   'patches/u1-gain-quiet.fxstudio': chain('u1-gain-quiet', 'Volume', 'util.gain', 'gain', { amount: -12 }),
   'patches/u1-gain-loud.fxstudio': chain('u1-gain-loud', 'Volume', 'util.gain', 'gain', { amount: 12 }),
-  // u1-l4 Put it on a knob
-  'patches/u1-knob.fxstudio': chain('u1-knob', 'Volume knob', 'util.gain', 'gain', {}, [
+  // u1-l4 Put it on a pot
+  'patches/u1-knob.fxstudio': chain('u1-knob', 'Volume pot', 'util.gain', 'gain', {}, [
     node('pot', 'control.pot', 0, 240),
   ]),
   'patches/u1-knob-wired.fxstudio': wirePotToGain(
-    chain('u1-knob-wired', 'Volume knob', 'util.gain', 'gain', {}, [node('pot', 'control.pot', 0, 240)]),
+    chain('u1-knob-wired', 'Volume pot', 'util.gain', 'gain', {}, [node('pot', 'control.pot', 0, 240)]),
   ),
   // u2-l1 Wobble the volume
   'patches/u2-tremolo.fxstudio': chain('u2-tremolo', 'Tremolo', 'mod.tremolo', 'trem'),

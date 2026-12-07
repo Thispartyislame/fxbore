@@ -253,7 +253,7 @@ describe('what the lessons promise is what the emulator plays', () => {
     expect(peak(loud, 4800)).toBeGreaterThan(0.99); // hits the biggest number the chip holds
     expect(thd(loud, 220, 4800)).toBeGreaterThan(0.1);
   });
-  it('u1-l4: Knob 1 up = as loud as before, down = almost silent', () => {
+  it('u1-l4: Pot 1 up = as loud as before, down = almost silent', () => {
     const x = sine(440, 0.25, 2),
       g = patch('patches/u1-knob-wired.fxstudio');
     const ref = rms(x, FS);
