@@ -39,12 +39,12 @@
 
 ## Agents
 
-| Agent               | Last merged | Next tasks (not started)                                                                                                                  | Blocked by        |
-| ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                      | Q1, PITCH note    |
-| A2 Graph & Blocks   | `ae77c65`   | Idle. Next: M3 blocks (shelf/tilt EQ, compressor, gate, multitap, ping-pong, comb, small reverb); `docs.hearIt.source` → real clip ids    | —                 |
-| A3 Editor UI        | `416136d`   | Idle. Next: label sugar-binding knobs index+1; slider snap/reset at 0 dB (u1-l2 target is ~5 px wide); native save dialog once A4 adds it | —                 |
-| A4 Hardware & Audio | `9131df0`   | Idle. Next (proposed): official-tools shim backend; bump CI actions off Node 20                                                           | Q2, Q3 (hardware) |
+| Agent               | Last merged | Next tasks (not started)                                                                                                                                                                  | Blocked by           |
+| ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| A1 DSP & Toolchain  | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                                                                                      | Q1, PITCH note       |
+| A2 Graph & Blocks   | `ae77c65`   | **Running:** real clip ids in Hear it; M3 blocks (shelf/tilt EQ, hard clip, waveshaper, gate, compressor, multitap, ping-pong, comb, allpass, small reverb, pan/phase); sample-rate tests | —                    |
+| A3 Editor UI        | `416136d`   | **Running:** 1-based knob labels, slider snap; universal binding UI; virtual pedal panel + LEDs; snapshots and level-matched A/B; glossary + plain-language error audit                   | —                    |
+| A4 Hardware & Audio | `9131df0`   | **Running:** native save dialog; Sandbox Audition/Stop/Flash commands with the slot-file removal flow; CI actions off Node 20                                                             | Steve's tremolo test |
 
 ## Questions for Steve (batched)
 
