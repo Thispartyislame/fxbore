@@ -13,7 +13,7 @@ export function isDelayElement(def: BlockDef | undefined): boolean {
 /** Plain-language names for port types. */
 export const PORT_TYPE_WORDS: Record<PortType, string> = {
   audio: 'sound',
-  control: 'knob',
+  control: 'control',
   logic: 'on/off',
 };
 

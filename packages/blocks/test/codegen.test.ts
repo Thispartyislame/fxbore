@@ -99,7 +99,7 @@ describe('specific codegen', () => {
     expect(ops(runCodegen(utilGain, {}, ['amount']))).toEqual(['multrr', 'cpy_cc']);
   });
 
-  it('control.pot: identity reads the pot straight into the output; knob 1..6 is POT0..POT5', () => {
+  it('control.pot: identity reads the pot straight into the output; Pot 1..6 is POT0..POT5', () => {
     expect(runCodegen(controlPot)).toContainEqual({
       op: 'cpy_cs',
       args: [{ sym: 'n::out.out' }, { phys: 'POT0_SMTH' }],

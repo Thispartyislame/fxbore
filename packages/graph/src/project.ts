@@ -161,7 +161,7 @@ function migrateNode(
 /**
  * Saved snapshots hold param bindings per node (`Snapshot.params`), written in the same block version as the
  * node they belong to. When a node migrates, the params in every snapshot must migrate the same way, or
- * recalling the snapshot would put old-format values back (e.g. a v1 knob number 0 meaning knob 1).
+ * recalling the snapshot would put old-format values back (e.g. a v1 pot number 0 meaning Pot 1).
  * Runs the node's `migrate` hook on each snapshot's params for that node, from the node's saved typeVersion.
  * A snapshot holds only some params (wired ones are left out), so hooks must accept a partial record.
  * Entries for nodes that no longer exist are left alone. Returns how many snapshots changed, per node id.

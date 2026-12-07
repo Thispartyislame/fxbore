@@ -41,7 +41,7 @@ export const outputLed: BlockDef = {
       bindable: false,
       docs: {
         what: 'Whether the light follows the Signal setting, or blinks in time with the beat you tap in.',
-        low: 'Follow a signal: the light is on while the Signal is at or above the Turn-on point. Link Signal to a switch, a knob or a wobble (LFO).',
+        low: 'Follow a signal: the light is on while the Signal is at or above the Turn-on point. Link Signal to a switch, a pot or a wobble (LFO).',
         mid: 'Either way the light only shows something; it never changes the sound.',
         high: 'Blink with the tap tempo: tap the Tap button twice and the light blinks on each beat, starting again each time you tap.',
         sensibleRange:
@@ -58,7 +58,7 @@ export const outputLed: BlockDef = {
       default: 100,
       bindable: true,
       docs: {
-        what: 'What the light shows when Mode is Follow a signal. Link it to a footswitch, a knob or a wobble (LFO), or wire a block into it. On its own it is a fixed value: the light just stays on or off. Not used when blinking with the tap tempo.',
+        what: 'What the light shows when Mode is Follow a signal. Link it to a footswitch, a pot or a wobble (LFO), or wire a block into it. On its own it is a fixed value: the light just stays on or off. Not used when blinking with the tap tempo.',
         low: '0%: below the Turn-on point, so the light is off.',
         mid: 'Linked to a wobble (LFO), the light blinks at the wobble speed: on for the top half, off for the bottom half.',
         high: '100%: at or above the Turn-on point, so the light is on.',

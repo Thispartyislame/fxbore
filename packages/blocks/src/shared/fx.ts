@@ -93,7 +93,7 @@ export function emitShape(emit: Emit, src: Operand, dst: Operand, shape: Shape):
   if (shape.taper === 'linear' && offset === 0 && scale === 1) return false;
   if (offset !== 0 && Math.abs(scale) > 1) {
     // A range that crosses zero (e.g. -1..+1, scale 2): scaling first with the saturating SLS would clip at
-    // full scale before the offset is added (knob at full read as the middle). So scale and offset are both
+    // full scale before the offset is added (a pot at full read as the middle). So scale and offset are both
     // divided by 2^n and the sum is shifted back up once, saturating only the final value.
     const n = Math.min(31, Math.max(1, Math.ceil(Math.log2(Math.abs(scale)) + 1e-12)));
     emit('multri', base, { imm: s15(scale / 2 ** n) });

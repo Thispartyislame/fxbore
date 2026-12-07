@@ -27,7 +27,7 @@ export function onePoleK(hz: number, fs: number): number {
  *   CPY_CC y, ACC32                                    (IS p.23)
  * Low-pass outputs y; high-pass outputs x - y (SUBS again).
  * A bound cutoff arrives normalized (f / 20000). The coefficient is then a straight line through the exact
- * k at both ends of the range (MULTRI/SLS via emitScale, ADDSI IS p.15), so the knob sweeps smoothly but is
+ * k at both ends of the range (MULTRI/SLS via emitScale, ADDSI IS p.15), so a pot sweeps it smoothly but is
  * only exact at its ends.
  */
 export function codegen(ctx: CodegenContext): void {
@@ -46,7 +46,7 @@ export function codegen(ctx: CodegenContext): void {
     const k0 = onePoleK(FREQ_MIN, fs);
     const k1 = onePoleK(fLimit(fs), fs);
     const slope = (k1 - k0) / (n1 - n0);
-    ctx.comment('One-pole: cutoff knob -> coefficient (straight line between the exact end points)');
+    ctx.comment('One-pole: linked cutoff -> coefficient (straight line between the exact end points)');
     emitScale(emit, freq, slope);
     ctx.emit('addsi', ACC, { imm: s15(k0 - slope * n0) });
     k = ctx.alloc('k', { cls: 'coreReg', lifetime: 'sample' });

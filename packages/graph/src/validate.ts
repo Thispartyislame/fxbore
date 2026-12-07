@@ -34,11 +34,11 @@ function portLabel(p: PortDef): string {
   return `'${p.label}'`;
 }
 
-/** What a non-wire binding follows, in the words of the pedal panel (knobs and switches numbered from 1). */
+/** What a non-wire binding follows, in the words of the pedal panel (Pot 1..6 and footswitches numbered from 1). */
 function bindingWords(b: ParamBinding): string | undefined {
   switch (b.kind) {
     case 'pot':
-      return `knob ${b.index + 1}`;
+      return `Pot ${b.index + 1}`;
     case 'switch':
       return `footswitch ${b.index + 1}`;
     case 'tap':
@@ -138,7 +138,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
       const p = suggestParam(toDef!);
       hint = p
         ? ` Try the ${toDef!.title} block's ${p} input instead.`
-        : ' Knob signals control settings; they are not sound.';
+        : ' Control signals move settings; they are not sound.';
     } else if (outPort.type === 'audio') {
       hint =
         ' Sound signals belong in sound inputs. To control a setting with the sound, use an envelope follower.';
@@ -162,7 +162,7 @@ export function validateEdge(g: PatchGraph, from: PortRef, to: PortRef, defs: Bl
   if (taken) {
     const same = taken.from?.node === from.node && taken.from?.port === from.port;
     const src = taken.from ? `${taken.from.node}.${taken.from.port}` : 'a control';
-    // A knob/switch/tap/LFO binding draws no wire (only a chip on the block), so say what it follows.
+    // A pot/switch/tap/LFO binding draws no wire (only a chip on the block), so say what it follows.
     const follows = bound && !edgeTaken ? bindingWords(bound) : undefined;
     const fromNodeId = taken.from?.node;
     const fromWho =
@@ -299,7 +299,7 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
       out.push(
         err(
           'PARAM_NOT_BINDABLE',
-          `The ${p.label} setting has to stay fixed; it can't follow a knob or another block.`,
+          `The ${p.label} setting has to stay fixed; it can't follow a pot or another block.`,
           `Param ${def.type}.${p.id} is structural (bindable: false) but has a '${b.kind}' binding.`,
           where,
         ),
@@ -357,11 +357,11 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
       const count = b.kind === 'pot' ? 6 : 5; // DS_V1 p.1: 6 pots, 5 user switches
       const idx: number = b.index;
       if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
-        const what = b.kind === 'pot' ? 'knob' : 'footswitch';
+        const [what, whats] = b.kind === 'pot' ? ['Pot', 'Pots'] : ['footswitch', 'footswitches'];
         out.push(
           err(
             'PARAM_NOT_WHOLE_NUMBER',
-            `${p.label} follows ${what} number ${idx + 1}, but the pedal only has ${what}s 1 to ${count}. Pick one of those.`,
+            `${p.label} follows ${what} number ${idx + 1}, but the pedal only has ${whats} 1 to ${count}. Pick one of those.`,
             `'${b.kind}' binding on ${def.type}.${p.id} has index ${idx}; expected an integer 0..${count - 1}. Lowering refuses the graph.`,
             where,
           ),
@@ -394,7 +394,7 @@ function validateParams(node: GraphNode, def: BlockDef, g: PatchGraph, defs: Blo
         out.push(
           err(
             'WIRE_TYPE_MISMATCH',
-            `${p.label} needs a knob signal, but it's linked to a sound signal.`,
+            `${p.label} needs a control signal, but it's linked to a sound signal.`,
             `Wire binding ${b.from.node}.${b.from.port} is 'audio'; params accept 'control' or 'logic'.`,
             where,
           ),
