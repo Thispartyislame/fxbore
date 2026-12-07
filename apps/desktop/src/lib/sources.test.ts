@@ -18,13 +18,18 @@ describe('simulator sources', () => {
   });
 
   it("Hear it uses the block's suggested clip if it is built in, else the guitar riff", () => {
-    // Today every block suggests "guitar-clean-loop", which is not a built-in clip (A2 follow-up).
+    // Every block in the library suggests one of the built-in clips today, so each plays its own suggestion.
     for (const def of blocks.values()) {
-      const want = CLIPS.some((c) => c.id === def.docs.hearIt.source)
-        ? def.docs.hearIt.source
-        : 'guitar-riff';
-      expect(demoSourceKey(def)).toBe(`clip:${want}`);
+      expect(
+        CLIPS.map((c) => c.id),
+        def.type,
+      ).toContain(def.docs.hearIt.source);
+      expect(demoSourceKey(def)).toBe(`clip:${def.docs.hearIt.source}`);
     }
+    // A suggestion that isn't a built-in clip falls back to the guitar riff.
+    const gain = blocks.get('util.gain')!;
+    const odd = { ...gain, docs: { ...gain.docs, hearIt: { ...gain.docs.hearIt, source: 'no-such-clip' } } };
+    expect(demoSourceKey(odd)).toBe('clip:guitar-riff');
   });
 
   it("a lesson's play step switches the Simulator to that clip; unknown ids are ignored", () => {
