@@ -74,6 +74,8 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
 7. **Product:** name/trademark check for "FXCore Studio", telemetry-free builds (assumed yes), minimum OS
    versions.
 8. **GooeyCore's new feature:** a sentence or a few screenshots (we can't watch YouTube from here).
+9. **Sandbox power:** when you test, is the pedal powered only by the USB-C cable, or also by a 9 V supply?
+   If a supply is plugged in too, unplugging USB may not restart the pedal (UNVERIFIED).
 
 ## Open UNVERIFIED items from A2 (need hardware or Steve)
 
