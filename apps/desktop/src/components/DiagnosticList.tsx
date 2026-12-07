@@ -1,4 +1,5 @@
 import type { Diagnostic } from '@fxstudio/contracts';
+import { GlossaryText } from './Glossary.tsx';
 import { patchStore } from '../store/index.ts';
 import { ownerOf } from '../services.ts';
 import { LearnWhy } from './LearnWhy.tsx';
@@ -12,7 +13,9 @@ export function DiagnosticList({ diagnostics, testId }: { diagnostics: Diagnosti
         const node = d.nodeId ? ownerOf(d.nodeId) : undefined;
         return (
           <li key={i} className={`diag diag-${d.severity}`} data-code={d.code}>
-            <span className="diag-message">{d.message}</span>
+            <span className="diag-message">
+              <GlossaryText text={d.message} />
+            </span>
             {node && (
               <button
                 type="button"

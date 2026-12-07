@@ -1,20 +1,27 @@
 import { Fragment } from 'react';
+import { GlossaryPieces, linkAll } from './Glossary.tsx';
 import { lessonStore, useLesson } from '../lessons/index.ts';
 import { parseParagraphs, type Inline } from '../lessons/markdown.ts';
 
 function Runs({ runs }: { runs: Inline[] }) {
+  // Each glossary word links once per paragraph, including inside **bold** and *italic*.
+  const linked = linkAll(runs.map((r) => (r.kind === 'code' ? '' : r.text)));
   return (
     <>
       {runs.map((r, i) => (
         <Fragment key={i}>
           {r.kind === 'strong' ? (
-            <strong>{r.text}</strong>
+            <strong>
+              <GlossaryPieces pieces={linked[i]!} />
+            </strong>
           ) : r.kind === 'em' ? (
-            <em>{r.text}</em>
+            <em>
+              <GlossaryPieces pieces={linked[i]!} />
+            </em>
           ) : r.kind === 'code' ? (
             <code>{r.text}</code>
           ) : (
-            r.text
+            <GlossaryPieces pieces={linked[i]!} />
           )}
         </Fragment>
       ))}

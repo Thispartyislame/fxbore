@@ -3,7 +3,7 @@
  * universal bindings, slider snap/reset, the virtual pedal's LEDs, snapshots and level-matched A/B.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { buildInputGainOutput, peaksOver, pickSource, setNumber } from './helpers.ts';
+import { buildInputGainOutput, dropBlock, openApp, peaksOver, pickSource, setNumber } from './helpers.ts';
 
 /** Max peak (dBFS) over 600 ms of a steady sine, after letting a change settle. */
 async function steadyPeak(page: Page): Promise<number> {
@@ -255,4 +255,48 @@ test('snapshots are saved in the project file and come back on open', async ({ p
     .setInputFiles({ name: 'p.fxstudio', mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.getByTestId('tab-snapshots').click();
   await expect(page.getByLabel('Name of Snapshot 1')).toHaveValue('Snapshot 1');
+});
+
+test('glossary: words in errors and block docs open a plain-language popover', async ({ page }) => {
+  await openApp(page);
+  for (let k = 0; k < 5; k++) await dropBlock(page, 'mod.tremolo', 120 + 150 * k, 120 + 60 * k);
+  await page.getByTestId('tab-code').click();
+  const diag = page.getByTestId('diagnostics').locator('[data-code="RES_SINE_LFOS_FULL"]');
+  await expect(diag).toBeVisible();
+  // "wobble generators (LFOs)": the first glossary word links, once.
+  const term = diag.getByTestId('term-lfo');
+  await expect(term).toHaveText('wobble generators');
+  await term.hover();
+  await expect(diag.getByTestId('term-pop')).toContainText('Low-frequency oscillator');
+  await expect(diag.getByTestId('term-pop')).toContainText('Lesson: ');
+  // Keyboard: focus opens, Escape closes.
+  await page.mouse.move(0, 0);
+  await term.focus();
+  await expect(diag.getByTestId('term-pop')).toBeVisible();
+  await term.press('Escape');
+  await expect(diag.getByTestId('term-pop')).toHaveCount(0);
+
+  // Block docs: the Delay's one-liner explains "echo".
+  await dropBlock(page, 'time.delay', 300, 500);
+  await page.getByTestId('node-delay-1').click();
+  const one = page.getByTestId('one-liner');
+  await one.getByTestId('term-delay').click();
+  await expect(one.getByTestId('term-pop')).toContainText('far wall');
+});
+
+test('glossary in a lesson: the tremolo lesson explains LFO in place', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('lessons-menu').click();
+  await page.getByTestId('lesson-u2-l1-tremolo').click();
+  const card = page.getByTestId('lesson-card');
+  // Skip to the step that introduces the LFO (this test is only about the text).
+  const body = page.locator('.lesson-body');
+  for (const step of ['play', 'faster', 'deeper', 'none']) {
+    await expect(body).toHaveAttribute('data-step', step);
+    await page.getByTestId('lesson-skip').click();
+  }
+  await expect(body).toHaveAttribute('data-step', 'lfo');
+  const term = card.getByTestId('term-lfo');
+  await term.hover();
+  await expect(card.getByTestId('term-pop')).toContainText('wobble');
 });

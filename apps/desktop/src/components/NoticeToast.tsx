@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { GlossaryText } from './Glossary.tsx';
 import { useNotice } from '../store/notice.ts';
 import { LearnWhy } from './LearnWhy.tsx';
 
@@ -15,7 +16,9 @@ export function NoticeToast() {
     <div className="toast-region" role="status" aria-live="polite">
       {notice && (
         <div className={`toast toast-${notice.severity}`} data-testid="notice">
-          <p>{notice.message}</p>
+          <p>
+            <GlossaryText text={notice.message} />
+          </p>
           <LearnWhy lessonRef={notice.lessonRef} onOpen={dismiss} />
           {notice.detail && (
             <details>

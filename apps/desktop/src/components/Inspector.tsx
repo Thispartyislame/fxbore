@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GlossaryText } from './Glossary.tsx';
 import type { BlockDef, GraphNode, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
@@ -137,17 +138,25 @@ function ParamHelp({ p }: { p: ParamDef | undefined }) {
   return (
     <div className="param-help" aria-live="polite" data-testid="param-help">
       <p className="param-help-what">
-        <strong>{p.label}:</strong> {p.docs.what}
+        <strong>{p.label}:</strong> <GlossaryText text={p.docs.what} />
       </p>
       <dl>
         <dt>Low</dt>
-        <dd>{p.docs.low}</dd>
+        <dd>
+          <GlossaryText text={p.docs.low} />
+        </dd>
         <dt>Middle</dt>
-        <dd>{p.docs.mid}</dd>
+        <dd>
+          <GlossaryText text={p.docs.mid} />
+        </dd>
         <dt>High</dt>
-        <dd>{p.docs.high}</dd>
+        <dd>
+          <GlossaryText text={p.docs.high} />
+        </dd>
         <dt>Try</dt>
-        <dd>{p.docs.sensibleRange}</dd>
+        <dd>
+          <GlossaryText text={p.docs.sensibleRange} />
+        </dd>
       </dl>
     </div>
   );
@@ -165,22 +174,30 @@ function LearnMore({ def, nodeId }: { def: BlockDef; nodeId: string }) {
       <summary>Learn more</summary>
       <div className="learn-more-body">
         <h4>Where you hear it</h4>
-        <p>{def.docs.realWorld}</p>
+        <p>
+          <GlossaryText text={def.docs.realWorld} />
+        </p>
         <h4>Try this</h4>
         <ul>
           {def.docs.tryThis.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t}>
+              <GlossaryText text={t} />
+            </li>
           ))}
         </ul>
         <h4>Common mistakes</h4>
         <ul>
           {def.docs.commonMistakes.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t}>
+              <GlossaryText text={t} />
+            </li>
           ))}
         </ul>
         <details className="under-the-hood">
           <summary>Under the hood</summary>
-          <p>{def.docs.underTheHood.concept}</p>
+          <p>
+            <GlossaryText text={def.docs.underTheHood.concept} />
+          </p>
           {costEntries.length > 0 && (
             <p>
               Uses: {costEntries.map(([k, v]) => `${v} ${RESOURCE_INFO[k].label.toLowerCase()}`).join(', ')}.
@@ -223,7 +240,7 @@ export function Inspector() {
         <header className="inspector-head">
           <h3>{node.label ?? def.title}</h3>
           <p className="one-liner" data-testid="one-liner">
-            {def.docs.oneLiner}
+            <GlossaryText text={def.docs.oneLiner} />
           </p>
           <HearIt def={def} node={node} />
           <LearnMore def={def} nodeId={node.id} />
