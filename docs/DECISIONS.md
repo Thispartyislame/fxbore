@@ -155,3 +155,15 @@ app's protection against injected code for every page, and patches can come from
 full-size programs prove too slow on target machines, the hot loop moves to Rust→WASM behind the same `Emulator`
 interface, as ADR-001 already allows. That needs only the narrower `wasm-unsafe-eval`. Until then the meters
 warn when a program is long; the warning text gets written once we measure the webviews on Windows and macOS.
+
+## ADR-016 — Shelf EQ costs more for exact shelves (Accepted)
+
+The shelf EQ split the sound with a one-pole low-pass that never reaches zero at half the sample rate, so its
+plateaus missed the set gain by up to 13.97 dB (high shelf −15 dB at 10 kHz reached only −3.74 dB at fs/2).
+A2 replaced the split with a bilinear first-order low-pass whose pole sits at the corner and whose gain at
+0 Hz is exactly 1 however the coefficient rounds; corners above fs/4 take a separate path. Measured over 96
+settings (both shelves, corners 30–10000 Hz, −15/−6/+6/+12 dB, 48/32/24 kHz), the worst plateau error is now
+0.002 dB. The cost rises from 11 to 15 instructions and from 3 to 4 core registers. We accept it (gate 6): a
+shelf that doesn't reach its setting teaches the wrong thing. The slope stays first order, so at 20 Hz /
+20 kHz a cut can still fall short of the set dB; the block docs say so. `filter.tilt` uses the same old split
+(+4.17 of +6.02 dB at fs/2, 48 kHz) and gets the same treatment next, under this ADR.

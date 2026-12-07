@@ -13,6 +13,7 @@
 
 ## Done
 
+- **A2 merged (LED block + fixes):** new `output.led` block (SET USERn|31, IS p.38): follows a signal or blinks with the tap tempo, Light 1/2, invert; 12 emulated tests. Snapshot params now migrate with their blocks in `loadProject`. Shelf EQ rebuilt (ADR-016: worst plateau error 13.97 dB → 0.002 dB). Messages: block titles in sentences, bound-param wording for WIRE_INPUT_TAKEN. `control.switch` declared cost corrected (8 → 9, code unchanged). **Verified by the Orchestrator:** official-assembler parity rerun from an empty cache, 1068/1068 byte-identical; emulator hashes re-recorded, only the 3 shelf keys changed and 4 LED keys were added; Hear it now explains that the LED lights a light; full check 1259 tests.
 - **A3 merged (Real pedal tab):** Audition (primary) / Stop / Flash to slot (secondary, with confirmation naming program, slot and device) on A4's Sandbox backend; replug shown as a standard step after every write ("usually needed"); green-light question decides slot-file removal; plain messages for all 11 backend/hex error codes (a test fails if A4 adds a code without one); browser build offers the `.hex` download instead. Native save dialogs with browser fallback. Stereo Hear it for ping-pong and pan (Playwright measured −12.24 vs −24.64 dBFS for pan −70%). **Verified by the Orchestrator:** full check 1221 tests; Playwright 41/41 including the official-assembler export test and screenshots; screenshot-pedal reviewed; Stop writes an empty `output.hex` (matches firmware 4.6). Not yet tried on a real pedal or in `tauri dev`.
 - **A2 merged (M3 blocks):** 12 new blocks (shelf/tilt EQ, hard clip, asymmetric waveshaper, gate, compressor, multitap, ping-pong, comb, allpass, small reverb at 17% of delay memory, pan/phase); Hear-it demos use real clip ids; sample-rate tests at 32/44.1 kHz; fix: knob bindings over a range crossing zero (e.g. −100..+100%) read the middle at full. 428/428 variants accepted by the official assembler, byte-identical. Orchestrator re-recorded emulator hashes: only `mod.flanger-bound` changed (the fix), 29 added.
 - **A3 merged (M3 editor):** universal binding menu (knob/switch/LFO/tap with range, curve, smoothing, reverse; ghost chips), virtual pedal panel (6 knobs, 5 switches, tap, bypass, 2 LEDs; no block lights them yet), snapshots + level-matched A/B (measured: −32.000 vs −32.002 dBFS after trim), 35-term glossary popovers, plain-language audit of 23 diagnostic codes, slider snap/reset, Playwright on a per-worktree port. Orchestrator reviewed `content/glossary.json` (one wording change: the simulator isn't yet proven identical to the chip), added a glossary test. Full check 1191 tests, Playwright 36 passed; screenshot-m3 reviewed.
@@ -78,6 +79,9 @@ official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.he
    If a supply is plugged in too, unplugging USB may not restart the pedal (UNVERIFIED).
 
 ## Open UNVERIFIED items from A2 (need hardware or Steve)
+
+- LED polarity: bit set = pin high = light on (fits the MIT Sandbox `both-led-on.fxc`; untested). The pins' state before the first SET is unknown.
+- MAXTEMPO stays at the header default 32767 samples, so taps more than ~0.68 s apart at 48 kHz start over (IS p.47). Needs a decision on a preset.
 
 - Polarity of `SWITCH` bits (pressed = 1?) and what `TAPTEMPO` reads before the first taps (units assumed: samples).
 - LFO rate coefficients assume 48 kHz (2π·f/fs, DS_V1 p.13); they must be recomputed when the sample rate changes.

@@ -73,9 +73,11 @@ describe('Hear it demo patches', () => {
       expect(r.sim.ok, type).toBe(true);
       playable.push(type);
     }
-    // Input/Output have nothing to compare; a Switch only gives an on/off (logic) signal.
-    expect(not.sort()).toEqual(['control.switch', 'io.input', 'io.output']);
-    expect(playable.length).toBe(blocks.size - 3);
+    // Input/Output have nothing to compare; a Switch only gives an on/off (logic) signal; an LED lights a light.
+    expect(not.sort()).toEqual(['control.switch', 'io.input', 'io.output', 'output.led']);
+    expect(playable.length).toBe(blocks.size - 4);
+    const led = buildDemoPatch(def('output.led'), demoParams(def('output.led'), 'demo'));
+    expect(led.ok ? '' : led.reason).toMatch(/pedal's lights/);
   });
 
   it('is deterministic: the same block and settings give the same program', () => {

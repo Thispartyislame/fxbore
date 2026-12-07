@@ -130,6 +130,12 @@ export function buildDemoPatch(def: BlockDef, values: ParamValues, sampleRate = 
     )
       return { ok: true, graph: g, via: 'gain', stereo: false };
   }
+  if (def.inputs.length === 0 && def.outputs.length === 0)
+    return {
+      ok: false,
+      reason:
+        "This block doesn't make or change sound: it turns one of the pedal's lights on and off. Add it to your patch and watch that light on the pedal panel while the sound plays.",
+    };
   return {
     ok: false,
     reason:
