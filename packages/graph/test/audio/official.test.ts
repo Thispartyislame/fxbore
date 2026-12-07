@@ -1,10 +1,11 @@
 /**
  * Every block's generated code must be accepted by the official assembler (ADR-012) and give the same bytes as
  * ours. For each block: defaults, every enum/bool option, numeric extremes, and all bindable params wired from
- * knobs, built with the real `lower` and `compile` (both delay styles). Runs only where dotnet and the official
+ * knobs, built with the real `lower` and `compile` (both delay styles), at 48 kHz and again at other rates. Runs only where dotnet and the official
  * FXCoreCmdAsm are installed (never in GitHub CI); outputs are cached under $FXCORE_REFERENCE_DIR/a2-compile-cache.
  */
 import { execFile, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BlockDef, ParamBinding, PatchGraph } from '@fxstudio/contracts';
@@ -75,7 +76,13 @@ function variants(def: BlockDef): Array<{ name: string; graph: PatchGraph }> {
   }
   const bindable = def.params.filter((p) => p.bindable).map((p) => p.id);
   if (bindable.length) add('bound', {}, bindable);
-  return out;
+  // Codegen depends on the sample rate (coefficients, delay lengths, and which code path a coefficient needs,
+  // e.g. filter.shelf above fs / 4): every variant again at 32 kHz, and the defaults at 24 and 44.1 kHz.
+  const at = (fs: number, v: { name: string; graph: PatchGraph }) => ({
+    name: `${v.name}@${fs}`,
+    graph: { ...v.graph, globals: { ...v.graph.globals, sampleRate: fs } },
+  });
+  return [...out, ...out.map((v) => at(32000, v)), at(24000, out[0]!), at(44100, out[0]!)];
 }
 
 function runOfficial(dir: string, name: string): Promise<void> {
@@ -84,16 +91,24 @@ function runOfficial(dir: string, name: string): Promise<void> {
   });
 }
 
+/**
+ * Cache files are named by program name plus a hash of the source, so runs from different checkouts sharing
+ * the reference dir never overwrite each other's files mid-run (that happened while two worktrees tested
+ * different versions of the same block). A file whose name matches always holds that exact source.
+ */
+function cacheName(name: string, src: string): string {
+  return `${name}-${createHash('sha256').update(src).digest('hex').slice(0, 12)}`;
+}
+
 async function assembleOfficial(programs: Map<string, string>): Promise<Map<string, string | null>> {
   mkdirSync(CACHE, { recursive: true });
+  const files = new Map([...programs].map(([name, src]) => [name, cacheName(name, src)] as const));
   const todo: string[] = [];
   for (const [name, src] of programs) {
-    const fxc = `${CACHE}/${name}.fxc`;
-    if (existsSync(fxc) && readFileSync(fxc, 'utf8') === src && existsSync(`${CACHE}/${name}.lst`)) continue;
-    writeFileSync(fxc, src);
-    for (const ext of ['hex', 'lst'])
-      if (existsSync(`${CACHE}/${name}.${ext}`)) writeFileSync(`${CACHE}/${name}.${ext}`, '');
-    todo.push(name);
+    const file = files.get(name)!;
+    if (existsSync(`${CACHE}/${file}.lst`) && readFileSync(`${CACHE}/${file}.fxc`, 'utf8') === src) continue;
+    writeFileSync(`${CACHE}/${file}.fxc`, src);
+    todo.push(file);
   }
   let next = 0;
   const worker = async () => {
@@ -101,8 +116,8 @@ async function assembleOfficial(programs: Map<string, string>): Promise<Map<stri
   };
   await Promise.all(Array.from({ length: 6 }, worker));
   const res = new Map<string, string | null>();
-  for (const name of programs.keys()) {
-    const p = `${CACHE}/${name}.hex`;
+  for (const [name, file] of files) {
+    const p = `${CACHE}/${file}.hex`;
     const hex = existsSync(p) ? readFileSync(p, 'utf8') : '';
     res.set(name, hex.trim() ? hex : null);
   }
@@ -140,7 +155,7 @@ describe('every block variant is accepted by the official assembler, byte-identi
     for (const [key, src] of programs) {
       const theirs = official.get(key) ?? null;
       if (theirs === null) {
-        problems.push(`${key}: rejected by the official assembler (see ${CACHE}/${key}.lst)`);
+        problems.push(`${key}: rejected by the official assembler (see ${CACHE}/${cacheName(key, src)}.lst)`);
         continue;
       }
       const ours = toolchain.assemble(src, { name: key });
