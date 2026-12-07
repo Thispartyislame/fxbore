@@ -5463,6 +5463,90 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
 }
 `;
 
+exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > output.led with defaults 1`] = `
+{
+  "lines": [
+    {
+      "comment": "Light 1 (USER0): always on",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "USER0|31",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "set",
+    },
+  ],
+  "presets": [],
+  "resources": [],
+}
+`;
+
+exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > output.led with every bindable param bound 1`] = `
+{
+  "lines": [
+    {
+      "comment": "Light 1 (USER0): on while the signal is at or above 50%",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.signal",
+        },
+        {
+          "imm": -0.5,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "USER0|31",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "set",
+    },
+  ],
+  "presets": [],
+  "resources": [],
+}
+`;
+
 exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > time.allpass with defaults 1`] = `
 {
   "lines": [

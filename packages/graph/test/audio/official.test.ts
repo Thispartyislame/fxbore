@@ -49,8 +49,11 @@ function blockPatch(
   def.inputs
     .filter((p) => p.type === 'audio')
     .forEach((p, i) => wires.push([i % 2 ? 'in.r' : 'in.l', `b.${p.id}`]));
-  const outp = def.outputs[0]!;
-  if (outp.type === 'audio') {
+  const outp = def.outputs[0];
+  if (!outp) {
+    // No outputs (output.led): the sound passes In -> Out beside it.
+    wires.push(['in.l', 'out.l'], ['in.r', 'out.r']);
+  } else if (outp.type === 'audio') {
     wires.push([`b.${outp.id}`, 'out.l']);
     if (def.outputs[1]?.type === 'audio') wires.push([`b.${def.outputs[1].id}`, 'out.r']);
   } else {
@@ -76,6 +79,17 @@ function variants(def: BlockDef): Array<{ name: string; graph: PatchGraph }> {
   }
   const bindable = def.params.filter((p) => p.bindable).map((p) => p.id);
   if (bindable.length) add('bound', {}, bindable);
+  // Every enum option with every bool flipped, unbound and bound (e.g. output.led tap mode, inverted).
+  const flipped = Object.fromEntries(
+    def.params.filter((p) => p.kind === 'bool').map((p) => [p.id, c(!(p.default as boolean))]),
+  );
+  if (Object.keys(flipped).length)
+    for (const p of def.params.filter((x) => x.kind === 'enum'))
+      for (const o of p.options ?? []) {
+        add(`${p.id}-${o.value}-flipped`, { ...flipped, [p.id]: c(o.value) });
+        if (bindable.length)
+          add(`${p.id}-${o.value}-flipped-bound`, { ...flipped, [p.id]: c(o.value) }, bindable);
+      }
   // Codegen depends on the sample rate (coefficients, delay lengths, and which code path a coefficient needs,
   // e.g. filter.shelf above fs / 4): every variant again at 32 kHz, and the defaults at 24 and 44.1 kHz.
   const at = (fs: number, v: { name: string; graph: PatchGraph }) => ({

@@ -30,6 +30,7 @@ import { timeMultitap } from './time-multitap/index.ts';
 import { timePingpong } from './time-pingpong/index.ts';
 import { timeReverb } from './time-reverb/index.ts';
 import { utilPan } from './util-pan/index.ts';
+import { outputLed } from './output-led/index.ts';
 
 export {
   controlLfo,
@@ -63,6 +64,7 @@ export {
   timePingpong,
   timeReverb,
   utilPan,
+  outputLed,
 };
 export * from './shared/fx.ts';
 
@@ -98,6 +100,7 @@ const ALL: readonly BlockDef[] = [
   timePingpong,
   timeReverb,
   utilPan,
+  outputLed,
 ];
 
 /** The block library, keyed by type. Iteration order is sorted by type for determinism. */

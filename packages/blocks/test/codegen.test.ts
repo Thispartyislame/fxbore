@@ -246,7 +246,7 @@ describe('specific codegen', () => {
     const keys = [...BLOCKS.keys()];
     expect(keys).toEqual([...keys].sort());
     for (const [k, d] of BLOCKS) expect(d.type).toBe(k);
-    expect(keys).toHaveLength(31);
+    expect(keys).toHaveLength(32);
   });
 
   it('every block codegen is deterministic', () => {
