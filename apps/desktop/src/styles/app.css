@@ -1333,3 +1333,105 @@ p.meter-warn {
   display: block;
   margin-top: 4px;
 }
+
+/* ---------- Real pedal ---------- */
+.pedal-panel {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding-top: 6px;
+  font-size: 13px;
+}
+.pedal-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+  flex: 0 1 250px;
+  min-width: 210px;
+}
+.pedal-col-wide {
+  flex: 1 1 320px;
+}
+.pedal-col h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.pedal-col h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.pedal-col p {
+  margin: 0;
+}
+.pedal-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.pedal-device .btn {
+  justify-self: start;
+}
+.pedal-device select,
+.pedal-col .field select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.pedal-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pedal-confirm,
+.pedal-ask,
+.pedal-guide,
+.pedal-problem,
+.pedal-leftovers {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.pedal-confirm {
+  border-color: var(--warn);
+}
+.pedal-problem {
+  border-color: var(--danger);
+}
+.pedal-problem .btn {
+  justify-self: start;
+}
+.pedal-guide ol,
+.pedal-steps,
+.pedal-notes,
+.pedal-unverified ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.pedal-ask {
+  background: var(--hl);
+}
+.pedal-step-key {
+  padding: 4px 6px;
+  border-left: 3px solid var(--warn);
+  background: var(--panel-3);
+  border-radius: 4px;
+}
+.pedal-unverified summary {
+  cursor: pointer;
+  color: var(--text-dim);
+}
+.pedal-unverified[open] {
+  display: grid;
+  gap: 6px;
+}
