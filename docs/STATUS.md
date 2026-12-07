@@ -43,12 +43,12 @@
 
 ## Agents
 
-| Agent                | Last merged | Next tasks (not started)                                                                                         | Blocked by     |
-| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------- | -------------- |
-| A1 DSP & Toolchain   | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works             | Q1, PITCH note |
-| A2 Graph & Blocks    | `94cdd84`   | Idle. Next: User Out (LED) block; message fixes from A3's audit; snapshot param migrations; better shelf filter  | —              |
-| A3 Editor UI         | `838c95a`   | Idle. Pedal tab merged. Next: try in `tauri dev`; move the green-light question above the fold                   | —              |
-| A4 Hardware & Export | `4a2f76f`   | Next: make replug a standard step in `sandbox-guide.ts` (A3's proposal); first unsigned Windows/macOS test build | —              |
+| Agent                | Last merged | Next tasks (not started)                                                                                                         | Blocked by     |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| A1 DSP & Toolchain   | `de431d2`   | Idle. Next: PITCH once the app note arrives; hardware capture comparison once the Sandbox test works                             | Q1, PITCH note |
+| A2 Graph & Blocks    | `94cdd84`   | Working: User Out (LED) block; message fixes from A3's audit; snapshot param migrations; better shelf filter                     | —              |
+| A3 Editor UI         | `838c95a`   | Idle. Pedal tab merged. Next: try in `tauri dev`; move the green-light question above the fold                                   | —              |
+| A4 Hardware & Export | `4a2f76f`   | Working: replug as a standard step in `sandbox-guide.ts` (A3's proposal). Unsigned Windows/macOS test build waits for Steve's go | —              |
 
 ## Questions for Steve (batched)
 
