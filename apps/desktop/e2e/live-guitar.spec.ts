@@ -77,6 +77,17 @@ const openStreams = (page: Page) =>
 const maxOver = async (loc: Locator, attr: string, ms = 1200) =>
   Math.max(...(await peaksOver(loc, ms, attr)));
 
+/**
+ * After a level drop, wait until the meter has come down to `target` (a slow machine can still be on its way
+ * from the louder level), then measure the loudest value over the usual window. A wrong level still fails.
+ */
+async function levelAt(loc: Locator, attr: string, target: number, ms = 1200) {
+  await expect
+    .poll(async () => Number(await loc.getAttribute(attr)), { timeout: 8000 })
+    .toBeLessThanOrEqual(target + 0.5);
+  return maxOver(loc, attr, ms);
+}
+
 async function settle(page: Page) {
   // A source or trim change reaches the meter within a block; wait past the ramp and a few reports.
   await page.waitForTimeout(500);
@@ -129,7 +140,7 @@ test('live guitar: device, inputs 1/2/both, trim, Gain −12 dB, clip light, bac
   // Input 2: −20 dBFS on both.
   await page.getByText('Input 2', { exact: true }).click();
   await settle(page);
-  const in2 = [await maxOver(meter, 'data-peak-l'), await maxOver(meter, 'data-peak-r')];
+  const in2 = [await levelAt(meter, 'data-peak-l', -20), await levelAt(meter, 'data-peak-r', -20)];
   console.log(`input 2: meter L ${in2[0]} R ${in2[1]}`);
   expect(Math.abs(in2[0]! + 20)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(in2[1]! + 20)).toBeLessThanOrEqual(0.5);
@@ -150,7 +161,7 @@ test('live guitar: device, inputs 1/2/both, trim, Gain −12 dB, clip light, bac
   await page.getByTestId('live-trim').fill('-6');
   await expect(page.getByTestId('live-trim-num')).toHaveValue('-6');
   await settle(page);
-  const inT = await maxOver(meter, 'data-peak-l');
+  const inT = await levelAt(meter, 'data-peak-l', -12);
   console.log(`trim −6 dB: meter L ${inT}`);
   expect(Math.abs(inT + 12)).toBeLessThanOrEqual(0.5);
   await setNumber(page, 'Level trim value in dB', 0);
@@ -164,7 +175,7 @@ test('live guitar: device, inputs 1/2/both, trim, Gain −12 dB, clip light, bac
   await setNumber(page, 'Amount value in dB', -12);
   await page.getByTestId('live-open').click();
   await page.waitForTimeout(800);
-  const outG = await maxOver(out, 'data-peak-db');
+  const outG = await levelAt(out, 'data-peak-db', base - 12);
   const inG = await maxOver(meter, 'data-peak-l');
   console.log(`Gain −12 dB: output ${base} → ${outG} (change ${outG - base}), input meter ${inG}`);
   expect(Math.abs(outG - base + 12)).toBeLessThanOrEqual(0.5);
