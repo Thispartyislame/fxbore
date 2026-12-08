@@ -122,7 +122,9 @@ describe('output.led: follow a signal', () => {
       );
       const x = on(lights(g, n, changes), 0);
       const flips = x.slice(1).filter((v, i) => v !== x[i]).length;
-      console.log(`output.led follow, knob jiggling one step around 50% (${name}): ${flips} on/off changes in ${n} samples`);
+      console.log(
+        `output.led follow, knob jiggling one step around 50% (${name}): ${flips} on/off changes in ${n} samples`,
+      );
       expect(flips, name).toBeLessThanOrEqual(1);
     }
     // A fixed Signal against a Turn-on point on a pot jiggling around it: no flicker either.
@@ -139,7 +141,13 @@ describe('output.led: follow a signal', () => {
     const g = withLeds([led({ signal: knob, threshold: c(50) })]);
     // Up from 40% to 50.0% (reads 2048/4096): on. Back to 49%: still on (within 1/64 = 1.56%). 48%: off.
     const x = on(
-      lights(g, 5000, [pot(0, 0.4), pot(1000, 2048 / 4095), pot(2000, 0.49), pot(3000, 0.484), pot(4000, 0.49)]),
+      lights(g, 5000, [
+        pot(0, 0.4),
+        pot(1000, 2048 / 4095),
+        pot(2000, 0.49),
+        pot(3000, 0.484),
+        pot(4000, 0.49),
+      ]),
       0,
     );
     expect([x[999], x[1999], x[2999], x[3999], x[4999]]).toEqual([false, true, true, false, false]);
@@ -157,7 +165,10 @@ describe('output.led: follow a signal', () => {
     // Turn-on point 80%: on once (sin + 1) / 2 reaches 0.8 (sin >= 0.6) and off again below 0.8 - 1/64 (sin < 0.56875,
     // the hysteresis): (pi - asin 0.6 - asin 0.56875) / (2 pi) of the time.
     const y = on(lights(withLeds([led({ signal: lfo, threshold: c(80) })]), 2 * FS), 0);
-    expect(fractionOn(y)).toBeCloseTo((Math.PI - Math.asin(0.6) - Math.asin(2 * (0.8 - 1 / 64) - 1)) / (2 * Math.PI), 3);
+    expect(fractionOn(y)).toBeCloseTo(
+      (Math.PI - Math.asin(0.6) - Math.asin(2 * (0.8 - 1 / 64) - 1)) / (2 * Math.PI),
+      3,
+    );
   });
 
   it('wired from a Switch block in toggle mode, each press flips the light', () => {

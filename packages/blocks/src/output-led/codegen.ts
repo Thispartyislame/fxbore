@@ -151,7 +151,9 @@ function emitFollow(ctx: CodegenContext, invert: boolean, light?: string): 'lit'
   ctx.preset(dark, -1, 'int'); // all ones: the light starts dark
   const below = invert ? 'below' : 'at or above';
   if (isImm(signal)) {
-    say(`on while the point set by a control is ${invert ? 'above' : 'at or below'} ${signal.imm}%, 1/64 hysteresis`);
+    say(
+      `on while the point set by a control is ${invert ? 'above' : 'at or below'} ${signal.imm}%, 1/64 hysteresis`,
+    );
     ctx.emit('sr', dark, { imm: 7 });
     ctx.emit('adds', thrOp, ACC);
     ctx.emit('neg', ACC);
