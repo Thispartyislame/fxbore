@@ -26,7 +26,8 @@ export const controlLfo: BlockDef = {
         low: 'Under 0.5 Hz: a slow sweep that takes seconds to come back.',
         mid: '1 to 5 Hz: a steady, musical wobble.',
         high: 'Above 10 Hz: a fast flutter.',
-        sensibleRange: '0.2 to 8 Hz.',
+        sensibleRange:
+          '0.2 to 8 Hz. Link it to Tap Tempo and it makes one wave per tap: tap faster and it speeds up.',
       },
     },
     {

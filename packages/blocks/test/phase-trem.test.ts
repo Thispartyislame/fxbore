@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS } from '../src/index.ts';
 import { phaserRateShift } from '../src/mod-phaser/codegen.ts';
-import { SQUARE_POT_TOP } from '../src/mod-tremolo/codegen.ts';
+import { SQUARE_FULL_SCALE } from '../src/mod-tremolo/codegen.ts';
 import { ops, run } from './fakeCtx.ts';
 
 const phaser = BLOCKS.get('mod.phaser')!;
@@ -117,12 +117,30 @@ describe('mod.tremolo: Shape', () => {
     ]);
   });
 
-  it('Square with Depth on a control scales by 1 + 2^-12 so the top of a pot is full depth', () => {
+  it('Square with Depth on a control: the depth saturates at full, so the off half is exactly in - in', () => {
     const r = run(tremolo, { shape: 'square' }, ['depth']);
-    expect(r.lines).toContainEqual({ op: 'multri', args: [ACC, { imm: SQUARE_POT_TOP }] });
-    expect(r.lines).toContainEqual({ op: 'sls', args: [ACC, { imm: 1 }] });
-    // What the official assembler makes of the immediate (truncation, ADR-012): exactly 16388 / 32768.
-    expect(Math.floor(Math.trunc(SQUARE_POT_TOP * (2 ** 31 - 1)) / 65536)).toBe(16388);
+    expect(ops(r.lines)).toEqual([
+      'multri',
+      'sls',
+      'inv',
+      'cpy_cc',
+      'cpy_cs',
+      'sra',
+      'and',
+      'multrr',
+      'neg',
+      'subs',
+      'cpy_cc',
+    ]);
+    expect(r.lines).toContainEqual({
+      op: 'multri',
+      args: [{ sym: 'n::param.depth' }, { imm: SQUARE_FULL_SCALE }],
+    });
+    // What the official assembler makes of the immediate (truncation, ADR-012): exactly 16392 / 32768.
+    expect(Math.floor(Math.trunc(SQUARE_FULL_SCALE * (2 ** 31 - 1)) / 65536)).toBe(16392);
+    // The top of a pot (4095/4096) times 1 + 2^-11 passes 1.0, so SLS saturates it to full depth.
+    expect((4095 / 4096) * (1 + 2 ** -11)).toBeGreaterThan(1);
+    expect((4094 / 4096) * (1 + 2 ** -11)).toBeLessThan(1);
   });
 
   it('Shape on a control: both shapes computed, one picked (XOR, AND, XOR)', () => {

@@ -205,12 +205,15 @@ describe('lower', () => {
     const tap = lower(g, DEFS);
     expect(tap.diagnostics.map((d) => d.code)).toEqual(['GRAPH_NO_OUTPUT']);
     expect(tap.ir.instances[0]!.blockType).toBe('control.tap');
-    // range = 500 ms, so the tapped period maps onto Time 1:1 (Time can't go below its 1 ms minimum)
+    // range = 500 ms; Time is exactly the tapped period (ADR-023): x * 500 ms, then at least 1 ms (Time / 600).
     expect(tap.ir.instances[0]!.code).toContainEqual({ comment: 'Tap tempo: period / 24000 samples' });
-    expect(tap.ir.instances[1]!.code).toContainEqual({
-      op: 'multri',
-      args: [{ sym: 'd#time::out.out' }, { imm: 500 / 600 - 1 / 600 }],
-    });
+    const owner = tap.ir.instances[1]!.code;
+    expect(owner).toContainEqual({ comment: 'Time: the time between taps' });
+    const scale = owner.find((l) => 'op' in l && l.op === 'multri') as {
+      args: Array<{ sym?: string; imm?: number }>;
+    };
+    expect(scale.args[0]).toEqual({ sym: 'd#time::out.out' });
+    expect(scale.args[1]!.imm!).toBeCloseTo(500 / 600, 4);
 
     const lfo = lower(
       setParam(m1Patch(), 'gain', 'amount', {

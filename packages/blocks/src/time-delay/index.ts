@@ -24,7 +24,8 @@ export const timeDelay: BlockDef = {
         low: 'Under 50 ms the echo blends into the note and sounds like a thick double or a metallic ring.',
         mid: '100 to 300 ms gives the classic slapback and rhythmic echoes.',
         high: '400 to 600 ms gives long, spacious echoes you can play over.',
-        sensibleRange: '80 to 500 ms. Link it to Tap Tempo to match the song.',
+        sensibleRange:
+          '80 to 500 ms. Link it to Tap Tempo to match the song: the echo comes back exactly as long after the note as the time between your last two taps, so tap faster and the echoes come quicker (600 ms at most).',
       },
     },
     {

@@ -104,7 +104,8 @@ function variants(def: BlockDef): Array<{ name: string; graph: PatchGraph }> {
 
 /**
  * Binding shapes with their own code paths in lowering: Speed's emitRateShape on every curve, inverted, and with
- * a narrow span (ADDI, ADDSI -1.0, SRA), and times on tap tempo outside the tap block's 50..680 ms.
+ * a narrow span (ADDI, ADDSI -1.0, SRA), times and rates on tap tempo (ADR-023: P and 1/P, clamped; the
+ * MAXTEMPO write), a Tap Tempo block wired into a time and a rate, and all of it at 32 and 96 kHz.
  */
 function shapeVariants(): Array<{ name: string; graph: PatchGraph }> {
   const pot = (
@@ -160,13 +161,61 @@ function shapeVariants(): Array<{ name: string; graph: PatchGraph }> {
       }
   out.push({ name: 'time.comb-tap', graph: one('time.comb', { time: tap(1, 25) }) });
   out.push({ name: 'dyn.compressor-tap', graph: one('dyn.compressor', { release: tap(10, 2000) }) });
-  return [
-    ...out,
-    ...out.map((v) => ({
-      name: `${v.name}@32000`,
-      graph: { ...v.graph, globals: { ...v.graph.globals, sampleRate: 32000 } },
-    })),
-  ];
+  out.push({ name: 'time.delay-tap', graph: one('time.delay', { time: tap(1, 600) }) });
+  out.push({ name: 'time.delay-tap-narrow', graph: one('time.delay', { time: tap(200, 300) }) });
+  for (const [type, max] of [
+    ['mod.tremolo', 20],
+    ['mod.vibrato', 20],
+    ['mod.chorus', 20],
+    ['mod.flanger', 5],
+    ['mod.phaser', 5],
+  ] as const) {
+    out.push({ name: `${type}-speed-tap`, graph: one(type, { rate: tap(0.05, max) }) });
+    out.push({ name: `${type}-speed-tap-narrow`, graph: one(type, { rate: tap(1, 3) }) });
+  }
+  out.push({ name: 'filter.dcblock-tap', graph: one('filter.dcblock', { freq: tap(5, 80) }) });
+  const wiredTap = (type: string, port: string, rangeMs?: number): PatchGraph =>
+    patch(
+      [
+        ['in', 'io.input'],
+        ['tap', 'control.tap', rangeMs === undefined ? {} : { range: c(rangeMs) }],
+        ['b', type],
+        ['out', 'io.output'],
+      ],
+      [
+        ['in.l', 'b.in'],
+        ['tap.out', `b.${port}`],
+        ['b.out', 'out.l'],
+      ],
+    );
+  out.push({ name: 'control.lfo-tap', graph: wiredLfo() });
+  out.push({ name: 'wired-tap-delay', graph: wiredTap('time.delay', 'time') });
+  out.push({ name: 'wired-tap-delay-short', graph: wiredTap('time.delay', 'time', 300) });
+  out.push({ name: 'wired-tap-tremolo', graph: wiredTap('mod.tremolo', 'rate') });
+  out.push({ name: 'wired-tap-tremolo-longest', graph: wiredTap('mod.tremolo', 'rate', 20000) });
+  out.push({ name: 'wired-tap-tremolo-depth', graph: wiredTap('mod.tremolo', 'depth') });
+  const at = (fs: number) => (v: { name: string; graph: PatchGraph }) => ({
+    name: `${v.name}@${fs}`,
+    graph: { ...v.graph, globals: { ...v.graph.globals, sampleRate: fs } },
+  });
+  return [...out, ...out.map(at(32000)), ...out.filter((v) => /tap/.test(v.name)).map(at(96000))];
+
+  function wiredLfo(): PatchGraph {
+    return patch(
+      [
+        ['in', 'io.input'],
+        ['lfo', 'control.lfo', { rate: tap(0.05, 20) }],
+        ['g', 'util.gain'],
+        ['out', 'io.output'],
+        ['led', 'output.led', { mode: c('tap') }],
+      ],
+      [
+        ['in.l', 'g.in'],
+        ['lfo.out', 'g.amount'],
+        ['g.out', 'out.l'],
+      ],
+    );
+  }
 }
 
 function runOfficial(dir: string, name: string): Promise<void> {

@@ -364,7 +364,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
 {
   "lines": [
     {
-      "comment": "Tap tempo: period / 28800 samples",
+      "comment": "Tap tempo: period / 96000 samples",
     },
     {
       "args": [
@@ -383,7 +383,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
           "phys": "ACC32",
         },
         {
-          "imm": 16,
+          "imm": 14,
         },
       ],
       "op": "sls",
@@ -394,7 +394,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
           "phys": "ACC32",
         },
         {
-          "imm": 0.5688888888888889,
+          "imm": 0.6826666666666666,
         },
       ],
       "op": "multri",
@@ -11966,6 +11966,47 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
+          "sym": "n::param.depth",
+        },
+        {
+          "imm": 0.5002593994140625,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 1,
+        },
+      ],
+      "op": "sls",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::squaredepth",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "phys": "ACC32",
         },
         {
@@ -12002,7 +12043,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "sym": "n::param.depth",
+          "sym": "n::squaredepth",
         },
       ],
       "op": "multrr",
@@ -12012,22 +12053,8 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
         {
           "phys": "ACC32",
         },
-        {
-          "imm": 0.5001373291015625,
-        },
       ],
-      "op": "multri",
-    },
-    {
-      "args": [
-        {
-          "phys": "ACC32",
-        },
-        {
-          "imm": 1,
-        },
-      ],
-      "op": "sls",
+      "op": "neg",
     },
     {
       "args": [
@@ -12173,6 +12200,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::square",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::squaredepth",
     },
   ],
 }
@@ -12679,13 +12711,68 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
     {
       "args": [
         {
+          "sym": "n::dark",
+        },
+        {
+          "imm": 7,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
           "sym": "n::param.signal",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "sym": "n::param.threshold",
         },
       ],
       "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.015625,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::dark",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
     },
     {
       "args": [
@@ -12751,6 +12838,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
       "sym": "n::count",
       "value": 0,
     },
+    {
+      "format": "int",
+      "sym": "n::dark",
+      "value": -1,
+    },
   ],
   "resources": [
     {
@@ -12777,6 +12869,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::tapsign",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::dark",
     },
   ],
 }

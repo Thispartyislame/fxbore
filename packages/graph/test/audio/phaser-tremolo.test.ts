@@ -308,7 +308,7 @@ describe('mod.tremolo: Square shape', () => {
     expect(half[1]).toBe(0.5);
   });
 
-  it('Speed and Depth on pots work with Square (the top of the Depth pot silences to -144 dB)', () => {
+  it('Speed and Depth on pots work with Square (the top of the Depth pot is exactly silent)', () => {
     // A bound Speed used to be 0.9% slow (the 20 Hz LFO coefficient alone is 85.8 S.15 steps, truncated to 85);
     // setupLfo now scales it up by 2^k first (speed-accuracy.test.ts).
     const want = atPot(0.05, 20, 0.25);
@@ -320,11 +320,68 @@ describe('mod.tremolo: Square shape', () => {
         `Depth pot at the top: off half peak ${off === 0 ? 'exactly 0' : `${db(off / 0.5).toFixed(1)} dB`}`,
     );
     expect(Math.abs(m.hz / want - 1)).toBeLessThan(0.001);
-    expect(off === 0 || db(off / 0.5) < -140).toBe(true);
+    expect(off).toBe(0);
     const half = env({ rate: c(5), depth: onPot(1, 0, 100) }, FS, pots(0, 0.5));
     const low = Math.min(...half);
     log(`mod.tremolo square, Depth pot at 0.5: off level ${(low / 0.5).toFixed(4)} of full`);
     expect(low / 0.5).toBeCloseTo(1 - atPot(0, 100, 0.5) / 100, 3);
+  });
+
+  it('Depth at full on any control (pot top, switch, wire, LFO peak) is exactly silent, never inverted', () => {
+    // Before: the off half was in - in * d * (1 + 2^-12). A switch or a wire at full holds d = 1 - 2^-31, so the
+    // product overshot the input by 2^-12 and the off half came out at -72 dB with the sign flipped; the top of
+    // a pot (4095/4096) left -144 dB. Now the depth itself is scaled and saturates, and the off half is in plus
+    // in * INV(g), with INV(0x7FFFFFFF) = -1.0 exactly, so full depth is in - in = 0.
+    const dc = () => 0.5;
+    const swPatch = patch(
+      [
+        ['in', 'io.input'],
+        ['sw', 'control.switch', { index: c(1) }],
+        ['b', 'mod.tremolo', { rate: c(5), shape: c('square') }],
+        ['out', 'io.output'],
+      ],
+      [
+        ['in.l', 'b.in'],
+        ['sw.out', 'b.depth'],
+        ['b.out', 'out.l'],
+      ],
+    );
+    const lfoDepth: ParamBinding = {
+      kind: 'lfo',
+      shape: 'sine',
+      rateHz: 0.7,
+      min: 0,
+      max: 100,
+      curve: 'linear',
+      smoothingMs: 0,
+      invert: false,
+    };
+    const cases: Array<[string, PatchGraph, Controls]> = [
+      [
+        'pot at the top',
+        chainOf('mod.tremolo', { rate: c(5), shape: c('square'), depth: onPot(1, 0, 100) }),
+        pots(0, 1),
+      ],
+      [
+        'switch on (0 / 100%)',
+        chainOf('mod.tremolo', { rate: c(5), shape: c('square'), depth: onSwitch(0, 0, 100) }),
+        switches(true),
+      ],
+      ['wire from a switch block, on', swPatch, switches(true)],
+      ['LFO 0..100%', chainOf('mod.tremolo', { rate: c(5), shape: c('square'), depth: lfoDepth }), []],
+    ];
+    for (const [name, g, controls] of cases) {
+      const v = run(g, { n: FS * 2, left: dc, controls }).l;
+      const neg = v.filter((x) => x < 0).length;
+      const off = v.filter((x) => x < 0.49);
+      const quietest = Math.min(...off.map(Math.abs));
+      log(
+        `mod.tremolo square, Depth ${name}: ${neg} inverted samples; quietest off-half sample ${quietest === 0 ? 'exactly 0' : `${db(quietest / 0.5).toFixed(1)} dB`}`,
+      );
+      expect(neg, name).toBe(0);
+      expect(quietest, name).toBe(0);
+      if (name !== 'LFO 0..100%') expect([...new Set(v)].sort(), name).toEqual([0, 0.5]);
+    }
   });
 
   it('Shape on a switch is bit-exact against the fixed shape', () => {
