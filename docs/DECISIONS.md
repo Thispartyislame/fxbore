@@ -188,3 +188,21 @@ members: `listInputs()`, `onInputMeter()` and `latencyMs()`. They are optional s
 fakes keep compiling; the desktop engine (A4) implements all three. Browser audio has no ASIO, so the delay is
 whatever the operating system's shared audio path gives; the app shows the measured figure rather than a
 promise, and warns to use headphones to avoid feedback.
+
+## ADR-019 — Every sound setting can follow a pot or a switch; choices too (Accepted, Steve; amends ADR-011)
+
+Steve asked that every setting on every block be controllable by a pot or a switch. **Amends ADR-011:** every
+`bindable` param gets a control input port with the same id, not only numbers; `enum` and `bool` params are now
+bindable where the chip allows. No type change: a choice bound to a pot reads the pot in N equal zones with
+1/64-of-travel hysteresis at each boundary; a choice bound to a switch uses the existing
+`{ kind: 'switch', off, on }` with `off`/`on` holding **option indices**. Every option is computed each sample
+and one is selected, so switching is bit-exact against the constant setting. Stays fixed (structural or
+control-block configuration): Pot/Switch number, taper, min/max, smoothing, invert; Tap longest time; LED number;
+delay-line sizes (a controlled Time or Depth reserves its longest length). One switch is one bit (DS p.18–19), so
+three-way choices need a pot or two switches. **Cost (gate 6):** unbound programs are byte-identical to before;
+binding costs extra instructions and core registers per setting, recorded per block in
+`packages/blocks/BINDABILITY.md` (largest: resonant filter 19→55 instructions / 6→12 core registers, multi-tap
+22→61 / 3→9, shelf 15→41 / 4→9). Core registers, not instructions, are the tighter limit when many settings are
+bound at once. **Open:** `util.gain` bound to a control still covers −60…0 dB (cut only), because a boost range
+would change the pot feel that the Unit 1 lessons are built on; Drive, Makeup and Shelf boosts keep their full
+range. Switch polarity on hardware is UNVERIFIED (STATUS).
