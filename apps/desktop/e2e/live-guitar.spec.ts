@@ -319,6 +319,9 @@ test('live guitar: Learn mode adds a one-line explanation', async ({ page }) => 
   await pickSource(page, 'live');
   await expect(page.getByTestId('live-learn')).toHaveCount(0);
   await page.getByTestId('learn-toggle').click();
+  // The click outside folded the panel to its strip (headphones notice still shown); open it again.
+  await expect(page.getByTestId('live-headphones')).toBeVisible();
+  await page.getByTestId('live-open').click();
   await expect(page.getByTestId('live-learn')).toHaveText(
     /^Plug your guitar into an audio interface and you hear your own playing through the pedal you built/,
   );
