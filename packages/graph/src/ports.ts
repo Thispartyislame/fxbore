@@ -52,8 +52,8 @@ export function paramPort(def: BlockDef, port: string): ParamDef | undefined {
 
 /**
  * Default shape for a new wire into a param: the full param range, straight line (`boundRange`).
- * Ratio-dB params stop at 0 dB, because such a bound gain can't go above unity (see util.gain); dB-level params
- * (boosts such as Makeup) and choices (option 0 .. last) use their whole range. `type` is the block type, needed
+ * Ratio-dB params (cut-only levels) stop at 0 dB, because a bound ratio can't go above unity; dB-level params
+ * (boosts such as Makeup or Gain) and choices (option 0 .. last) use their whole range. `type` is the block type, needed
  * to tell dB-level params apart; without it a dB param is treated as a ratio.
  */
 export function defaultShape(p: ParamDef, type = ''): BindingShape {

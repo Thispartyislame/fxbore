@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IRLine } from '@fxstudio/contracts';
 import {
   BLOCKS,
+  boundRange,
   controlPot,
   controlSwitch,
   controlTap,
@@ -9,8 +10,10 @@ import {
   filterOnepole,
   ioInput,
   ioOutput,
+  isDbLevel,
   modChorus,
   modTremolo,
+  normalizeBound,
   S15_MAX,
   timeDelay,
   utilGain,
@@ -96,7 +99,19 @@ describe('specific codegen', () => {
     expect(ops(boost)).toEqual(['multri', 'sls', 'cpy_cc']);
     // +12 dB = 3.98x = 4 x 0.995
     expect(boost).toContainEqual({ op: 'sls', args: [{ phys: 'ACC32' }, { imm: 2 }] });
-    expect(ops(runCodegen(utilGain, {}, ['amount']))).toEqual(['multrr', 'cpy_cc']);
+    // Controlled: a dB level (dB / 60) turned into a gain with EXP2, 2 doublings of headroom for +12 dB.
+    const bound = runCodegen(utilGain, {}, ['amount']);
+    expect(ops(bound)).toEqual(['multri', 'addsi', 'exp2', 'multrr', 'sls', 'cpy_cc']);
+    expect(bound).toContainEqual({ op: 'sls', args: [{ phys: 'ACC32' }, { imm: 2 }] });
+  });
+
+  it('util.gain: a controlled Amount covers -60..+12 dB (a dB level, not a ratio capped at 0 dB)', () => {
+    const p = utilGain.params[0]!;
+    expect(isDbLevel('util.gain', p)).toBe(true);
+    expect(boundRange('util.gain', p)).toEqual({ min: -60, max: 12 });
+    expect(normalizeBound('util.gain', p, -60)).toBe(-1);
+    expect(normalizeBound('util.gain', p, 12)).toBeCloseTo(0.2, 12);
+    expect(normalizeBound('util.gain', p, 0)).toBe(0);
   });
 
   it('control.pot: identity reads the pot straight into the output; Pot 1..6 is POT0..POT5', () => {

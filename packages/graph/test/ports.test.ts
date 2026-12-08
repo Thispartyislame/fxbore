@@ -50,7 +50,7 @@ describe('ADR-011: params are control ports', () => {
       kind: 'wire',
       from: P('pot', 'out'),
       min: -60,
-      max: 0,
+      max: 12,
       curve: 'linear',
       smoothingMs: 0,
       invert: false,

@@ -98,7 +98,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
               "phys": "ACC32",
             },
             {
-              "imm": 0.989969482421875,
+              "imm": 0.6666666666666666,
             },
           ],
           "op": "multri",
@@ -109,7 +109,7 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
               "phys": "ACC32",
             },
             {
-              "imm": 0.01,
+              "imm": -0.6666666666666666,
             },
           ],
           "op": "addsi",
@@ -131,13 +131,54 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
         {
           "args": [
             {
-              "sym": "in::out.l",
+              "sym": "gain::param.amount",
             },
             {
-              "sym": "gain::param.amount",
+              "imm": 0.3114307588956902,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": -0.062530517578125,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "exp2",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "in::out.l",
             },
           ],
           "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 2,
+            },
+          ],
+          "op": "sls",
         },
         {
           "args": [
