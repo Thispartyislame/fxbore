@@ -27,10 +27,18 @@ function userSel(n: number): Operand {
 /**
  * LED (User Out). Every program pass ends with SET USERn|31 on a value whose sign bit (bit 31) says "lit".
  *
- * follow, Signal from a pot/switch/LFO/wire (a register holding 0..1, fx.ts paramScale for %):
- *   ADDSI sig, -threshold   (IS p.15)  ACC32 = sig - threshold, saturated: negative while below the threshold
- *   INV ACC32               (IS p.30)  sign bit set when sig >= threshold (left out when inverted)
+ * follow, Signal from a pot/switch/LFO/wire (a register holding 0..1, fx.ts paramScale for %), with a 1/64
+ * hysteresis below the turn-on point (the Schmitt trigger of emitZones, ADR-019) so a signal resting on the
+ * point with a little noise doesn't flicker: on once sig >= threshold, off again only once sig < threshold - 1/64.
+ * A persistent register `dark` holds all ones while dark (preset all ones, so the light starts dark):
+ *   SR dark, 7              (IS p.17)  2^-6 (= 1/64, less one LSB) while dark, 0 while lit
+ *   SUBS sig, ACC32         (IS p.15)  sig - 1/64 while dark
+ *   ADDSI ACC32, -(threshold - 1/64)  (IS p.15)  negative while dark and sig < threshold, or lit and
+ *                                      sig < threshold - 1/64
+ *   SRA ACC32, 31; CPY_CC dark, ACC32 (IS p.17, p.23)  the new state, sign bit set while dark
+ *   INV ACC32               (IS p.30)  sign bit set while lit (left out when inverted)
  *   SET USERn|31, ACC32     (IS p.38)
+ *   4 instructions and 1 core register more than without hysteresis (that was ADDSI, INV, SET).
  * follow, Signal a fixed value: lit or dark is known now, so the value is made without a register:
  *   ANDI ACC32, 0           (IS p.31)  ACC32 = 0 (dark);  then INV ACC32 (IS p.30) for lit;  then SET
  * tap (blink in time with the tap tempo, lit for the first half of each beat; IS p.47-48 tap tempo):
@@ -49,13 +57,14 @@ function userSel(n: number): Operand {
  *   Taps further apart than MAXTEMPO samples start over (IS p.47); its header default is 32767, about 0.68 s at
  *   48 kHz, and no block changes it yet. Integer counting: n never exceeds T.
  *
- * Turn-on point on a control (register thr, 0..1): follow uses SUBS sig, thr (IS p.15) in place of the ADDSI,
- * the same count. With a fixed Signal s it is ADDSI thr, -s (IS p.15), negative (lit) while thr < s: at exactly
- * thr = s the light stays dark where a fixed point would light it (one S.15 step).
+ * Turn-on point on a control (register thr, 0..1), with the same hysteresis: SUBS ACC32, thr; ADDSI ACC32, 1/64
+ * in place of the ADDSI (IS p.15). With a fixed Signal s: ADDS thr, ACC32 (thr + 1/64 while dark); NEG ACC32;
+ * ADDSI ACC32, s + 1/64 (IS p.14, p.21, p.15): negative (dark) while thr > s, or once lit only while
+ * thr > s + 1/64.
  * Mode on a control (a switch: off = follow, on = tap; a pot: lower / upper half): emitZones (5 instructions, 1
  * register), then both modes run every sample (so the tap counter keeps time while following), the tap result is
  * kept in a register, and emitPick (XOR/AND/XOR, IS p.31, p.30) chooses it or the follow result before the
- * [INV] and SET. Worst case 33 instructions, 5 core registers.
+ * [INV] and SET. Worst case 33 instructions, 6 core registers.
  */
 export function codegen(ctx: CodegenContext): void {
   const n = chipIndex(ctx.paramValue('led'), 2); // user number 1..2 -> USER0..USER1
@@ -113,6 +122,9 @@ function emitTap(ctx: CodegenContext): void {
   ctx.emit('sub', ACC, t);
 }
 
+/** Hysteresis of follow mode below the turn-on point, as a fraction of the signal's range (ADR-019's 1/64). */
+export const LED_HYSTERESIS = 1 / 64;
+
 /**
  * Follow mode into ACC32. Returns what its sign bit means: 'lit' (set while lit), 'dark' (set while dark), or
  * 'final' when Signal and Turn-on point are both fixed: then ACC32 is already the finished value, `invert`
@@ -134,18 +146,29 @@ function emitFollow(ctx: CodegenContext, invert: boolean, light?: string): 'lit'
     if (lit) ctx.emit('inv', ACC);
     return light ? 'final' : 'lit';
   }
+  const h = LED_HYSTERESIS;
+  const dark = ctx.alloc('dark', { cls: 'coreReg', lifetime: 'persistent' });
+  ctx.preset(dark, -1, 'int'); // all ones: the light starts dark
   const below = invert ? 'below' : 'at or above';
   if (isImm(signal)) {
-    say(`on while the point set by a control is ${invert ? 'at or above' : 'below'} ${signal.imm}%`);
-    ctx.emit('addsi', thrOp, { imm: s15(-signal.imm / 100) });
-    return 'lit';
-  }
-  if (thrBound) {
-    say(`on while the signal is ${below} the point set by a control`);
-    ctx.emit('subs', signal, thrOp);
+    say(`on while the point set by a control is ${invert ? 'above' : 'at or below'} ${signal.imm}%, 1/64 hysteresis`);
+    ctx.emit('sr', dark, { imm: 7 });
+    ctx.emit('adds', thrOp, ACC);
+    ctx.emit('neg', ACC);
+    ctx.emit('addsi', ACC, { imm: s15(signal.imm / 100 + h) });
+  } else if (thrBound) {
+    say(`on while the signal is ${below} the point set by a control, 1/64 hysteresis`);
+    ctx.emit('sr', dark, { imm: 7 });
+    ctx.emit('subs', signal, ACC);
+    ctx.emit('subs', ACC, thrOp);
+    ctx.emit('addsi', ACC, { imm: h });
   } else {
-    say(`on while the signal is ${below} ${Math.round(threshold * 100)}%`);
-    ctx.emit('addsi', signal, { imm: s15(-threshold) });
+    say(`on while the signal is ${below} ${Math.round(threshold * 100)}%, off again 1/64 below it`);
+    ctx.emit('sr', dark, { imm: 7 });
+    ctx.emit('subs', signal, ACC);
+    ctx.emit('addsi', ACC, { imm: s15(-(threshold - h)) });
   }
+  ctx.emit('sra', ACC, { imm: 31 });
+  ctx.emit('cpy_cc', dark, ACC);
   return 'dark';
 }

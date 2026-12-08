@@ -75,7 +75,7 @@ export const outputLed: BlockDef = {
       default: 50,
       bindable: true,
       docs: {
-        what: 'How high the Signal has to be before the light comes on.',
+        what: 'How high the Signal has to be before the light comes on. Once on, it stays on until the Signal drops a little below this point (about 1.6%), so a knob resting right on it does not make the light flicker.',
         low: '1 to 20%: the light comes on as soon as the signal rises a little. With a wobble it is on most of the time.',
         mid: '50%: on for the top half of the signal, off for the bottom half. A switch is on above it, off below.',
         high: '80 to 99%: the light only comes on near the very top. With a wobble you get short flashes.',
@@ -99,8 +99,9 @@ export const outputLed: BlockDef = {
     },
   ],
   // Unbound worst case (tap mode, inverted): 17 instructions, 3 core registers. Mode on a control: both modes
-  // run and one is picked (27 and 5, 28 inverted).
-  cost: { instructions: 28, coreRegs: 5 },
+  // run and one is picked. Follow mode on a control has a 1/64 hysteresis (+4 or +5 instructions, +1 register):
+  // with Mode, Signal and Turn-on point all on controls, 32 and 6 (33 inverted).
+  cost: { instructions: 33, coreRegs: 6 },
   codegen,
   docs: {
     oneLiner:

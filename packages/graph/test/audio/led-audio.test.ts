@@ -98,6 +98,53 @@ describe('output.led: follow a signal', () => {
     expect([at(0.75, 80), at(0.85, 80)]).toEqual([false, true]);
   });
 
+  it('a knob resting on the turn-on point with a little noise does not flicker (1/64 hysteresis)', () => {
+    // The pot reads 12 bits (DS_V1 p.21-22): positions 2047/4095 and 2049/4095 read one step below and above 50%.
+    // Jiggling between them every 50 samples is a knob sitting on the point with one step of noise.
+    const knob: ParamBinding = { kind: 'pot', index: 0, min: 0, max: 100, ...shape };
+    const jiggle = (centre: number, n: number): Change[] =>
+      Array.from({ length: n / 50 }, (_, k) => ({
+        at: k * 50,
+        set: { pots: [(centre + (k % 2 ? 1 : -1)) / 4095, 0, 0, 0, 0, 0] as ControlState['pots'] },
+      }));
+    const n = 8000;
+    for (const [name, g] of [
+      ['Turn-on point fixed at 50%', withLeds([led({ signal: knob, threshold: c(50) })])],
+      [
+        'Turn-on point on Pot 2 at 50%',
+        withLeds([led({ signal: knob, threshold: { kind: 'pot', index: 1, min: 1, max: 99, ...shape } })]),
+      ],
+    ] as const) {
+      const changes = jiggle(2048, n).map((ch) =>
+        name.includes('Pot 2')
+          ? { ...ch, set: { pots: [ch.set.pots![0], 0.5, 0, 0, 0, 0] as ControlState['pots'] } }
+          : ch,
+      );
+      const x = on(lights(g, n, changes), 0);
+      const flips = x.slice(1).filter((v, i) => v !== x[i]).length;
+      console.log(`output.led follow, knob jiggling one step around 50% (${name}): ${flips} on/off changes in ${n} samples`);
+      expect(flips, name).toBeLessThanOrEqual(1);
+    }
+    // A fixed Signal against a Turn-on point on a pot jiggling around it: no flicker either.
+    const thrPot: ParamBinding = { kind: 'pot', index: 0, min: 0, max: 100, ...shape };
+    const y = on(lights(withLeds([led({ signal: c(50), threshold: thrPot })]), n, jiggle(2048, n)), 0);
+    const yFlips = y.slice(1).filter((v, i) => v !== y[i]).length;
+    console.log(`output.led follow, Signal 50% fixed, Turn-on point jiggling around it: ${yFlips} changes`);
+    expect(yFlips).toBeLessThanOrEqual(1);
+  });
+
+  it('with hysteresis: on at the turn-on point, off again only 1/64 below it', () => {
+    const knob: ParamBinding = { kind: 'pot', index: 0, min: 0, max: 100, ...shape };
+    const pot = (at: number, v: number): Change => ({ at, set: { pots: [v, 0, 0, 0, 0, 0] } });
+    const g = withLeds([led({ signal: knob, threshold: c(50) })]);
+    // Up from 40% to 50.0% (reads 2048/4096): on. Back to 49%: still on (within 1/64 = 1.56%). 48%: off.
+    const x = on(
+      lights(g, 5000, [pot(0, 0.4), pot(1000, 2048 / 4095), pot(2000, 0.49), pot(3000, 0.484), pot(4000, 0.49)]),
+      0,
+    );
+    expect([x[999], x[1999], x[2999], x[3999], x[4999]]).toEqual([false, true, true, false, false]);
+  });
+
   it('linked to a 2 Hz wobble (LFO), the light flashes twice a second, on for the top half', () => {
     const lfo: ParamBinding = { kind: 'lfo', shape: 'sine', rateHz: 2, min: 0, max: 100, ...shape };
     const x = on(lights(withLeds([led({ signal: lfo })]), 2 * FS), 0);
@@ -107,9 +154,10 @@ describe('output.led: follow a signal', () => {
       .map((v, i) => v - risingEdges(x)[i]!);
     for (const gap of gaps) expect(Math.abs(gap - FS / 2)).toBeLessThan(10);
     expect(fractionOn(x)).toBeCloseTo(0.5, 2);
-    // Turn-on point 80%: on while (sin + 1) / 2 >= 0.8, i.e. sin >= 0.6: (pi - 2 asin 0.6) / (2 pi) of the time.
+    // Turn-on point 80%: on once (sin + 1) / 2 reaches 0.8 (sin >= 0.6) and off again below 0.8 - 1/64 (sin < 0.56875,
+    // the hysteresis): (pi - asin 0.6 - asin 0.56875) / (2 pi) of the time.
     const y = on(lights(withLeds([led({ signal: lfo, threshold: c(80) })]), 2 * FS), 0);
-    expect(fractionOn(y)).toBeCloseTo((Math.PI - 2 * Math.asin(0.6)) / (2 * Math.PI), 2);
+    expect(fractionOn(y)).toBeCloseTo((Math.PI - Math.asin(0.6) - Math.asin(2 * (0.8 - 1 / 64) - 1)) / (2 * Math.PI), 3);
   });
 
   it('wired from a Switch block in toggle mode, each press flips the light', () => {

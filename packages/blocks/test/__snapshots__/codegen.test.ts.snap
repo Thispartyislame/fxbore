@@ -12711,13 +12711,68 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
     {
       "args": [
         {
+          "sym": "n::dark",
+        },
+        {
+          "imm": 7,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
           "sym": "n::param.signal",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "sym": "n::param.threshold",
         },
       ],
       "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.015625,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::dark",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
     },
     {
       "args": [
@@ -12783,6 +12838,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
       "sym": "n::count",
       "value": 0,
     },
+    {
+      "format": "int",
+      "sym": "n::dark",
+      "value": -1,
+    },
   ],
   "resources": [
     {
@@ -12809,6 +12869,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::tapsign",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::dark",
     },
   ],
 }
