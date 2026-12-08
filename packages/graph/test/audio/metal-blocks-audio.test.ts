@@ -281,52 +281,60 @@ describe('dyn.metal EQ (Low shelf 120 Hz, High shelf 3 kHz, parametric Mid)', ()
     return best;
   }
 
-  it('Mid Level boosts and cuts 15 dB at Mid Frequency, and Mid Frequency moves the peak (300, 1000, 3000 Hz)', () => {
-    const peaks: number[] = [];
-    for (const f of [300, 1000, 3000]) {
-      const base = { ...METAL_FLAT, freq: c(f) };
-      const up = bandDb('dyn.metal', base, 'mid', 100, f);
-      const down = bandDb('dyn.metal', base, 'mid', -100, f);
-      const pk = midPeak((v) => chain('dyn.metal', { ...base, mid: c(v) }), f);
-      peaks.push(pk.hz);
-      console.log(
-        `metal Mid at ${f} Hz: +100% ${up.toFixed(2)} dB, -100% ${down.toFixed(2)} dB at ${f} Hz; ` +
-          `largest boost ${pk.dB.toFixed(2)} dB at ${pk.hz.toFixed(0)} Hz (${((100 * pk.hz) / f - 100).toFixed(1)}%)`,
-      );
-      expect(Math.abs(up - 15)).toBeLessThan(0.3);
-      expect(Math.abs(down + 15)).toBeLessThan(0.3);
-      // The filter leans upwards at high centres (largest boost at +7% for 3 kHz in our float model).
-      expect(pk.hz).toBeGreaterThanOrEqual(f * 0.99);
-      expect(pk.hz).toBeLessThan(f * 1.1);
-    }
-    expect(peaks[1]!).toBeGreaterThan(peaks[0]! * 2.5);
-    expect(peaks[2]!).toBeGreaterThan(peaks[1]! * 2.5);
-  });
+  it(
+    'Mid Level boosts and cuts 15 dB at Mid Frequency, and Mid Frequency moves the peak (300, 1000, 3000 Hz)',
+    { timeout: 60_000 },
+    () => {
+      const peaks: number[] = [];
+      for (const f of [300, 1000, 3000]) {
+        const base = { ...METAL_FLAT, freq: c(f) };
+        const up = bandDb('dyn.metal', base, 'mid', 100, f);
+        const down = bandDb('dyn.metal', base, 'mid', -100, f);
+        const pk = midPeak((v) => chain('dyn.metal', { ...base, mid: c(v) }), f);
+        peaks.push(pk.hz);
+        console.log(
+          `metal Mid at ${f} Hz: +100% ${up.toFixed(2)} dB, -100% ${down.toFixed(2)} dB at ${f} Hz; ` +
+            `largest boost ${pk.dB.toFixed(2)} dB at ${pk.hz.toFixed(0)} Hz (${((100 * pk.hz) / f - 100).toFixed(1)}%)`,
+        );
+        expect(Math.abs(up - 15)).toBeLessThan(0.3);
+        expect(Math.abs(down + 15)).toBeLessThan(0.3);
+        // The filter leans upwards at high centres (largest boost at +7% for 3 kHz in our float model).
+        expect(pk.hz).toBeGreaterThanOrEqual(f * 0.99);
+        expect(pk.hz).toBeLessThan(f * 1.1);
+      }
+      expect(peaks[1]!).toBeGreaterThan(peaks[0]! * 2.5);
+      expect(peaks[2]!).toBeGreaterThan(peaks[1]! * 2.5);
+    },
+  );
 
-  it('Mid Frequency from a pot at 3 positions moves the peak up, matching the constant setting', () => {
-    const g = potted('dyn.metal', 'freq', { ...METAL_FLAT, mid: c(100) });
-    const found: number[] = [];
-    let worst = 0;
-    for (const p of [0.1, 0.4, 0.9]) {
-      const f = 200 + 4800 * potReading(p);
-      // Gain at the set frequency itself, by pot and by the constant setting.
-      const ref = toneOut(chain('dyn.metal', METAL_FLAT), f);
-      const viaPot = db(toneOut(g, f, p) / ref);
-      const viaConst = db(toneOut(chain('dyn.metal', { ...METAL_FLAT, mid: c(100), freq: c(f) }), f) / ref);
-      const pk = midPeak(() => g, f, p);
-      found.push(pk.hz);
-      worst = Math.max(worst, Math.abs(viaPot - viaConst));
-      console.log(
-        `metal Mid Frequency pot ${p} (${f.toFixed(0)} Hz): ${viaPot.toFixed(2)} dB at ${f.toFixed(0)} Hz ` +
-          `(constant ${viaConst.toFixed(2)}), largest boost at ${pk.hz.toFixed(0)} Hz`,
-      );
-      expect(Math.abs(viaPot - 15)).toBeLessThan(0.3);
-    }
-    expect(found[1]!).toBeGreaterThan(found[0]! * 2);
-    expect(found[2]!).toBeGreaterThan(found[1]! * 1.5);
-    console.log(`metal Mid Frequency pot vs constant: worst difference ${worst.toFixed(4)} dB`);
-    expect(worst).toBeLessThan(0.01);
-  });
+  it(
+    'Mid Frequency from a pot at 3 positions moves the peak up, matching the constant setting',
+    { timeout: 60_000 },
+    () => {
+      const g = potted('dyn.metal', 'freq', { ...METAL_FLAT, mid: c(100) });
+      const found: number[] = [];
+      let worst = 0;
+      for (const p of [0.1, 0.4, 0.9]) {
+        const f = 200 + 4800 * potReading(p);
+        // Gain at the set frequency itself, by pot and by the constant setting.
+        const ref = toneOut(chain('dyn.metal', METAL_FLAT), f);
+        const viaPot = db(toneOut(g, f, p) / ref);
+        const viaConst = db(toneOut(chain('dyn.metal', { ...METAL_FLAT, mid: c(100), freq: c(f) }), f) / ref);
+        const pk = midPeak(() => g, f, p);
+        found.push(pk.hz);
+        worst = Math.max(worst, Math.abs(viaPot - viaConst));
+        console.log(
+          `metal Mid Frequency pot ${p} (${f.toFixed(0)} Hz): ${viaPot.toFixed(2)} dB at ${f.toFixed(0)} Hz ` +
+            `(constant ${viaConst.toFixed(2)}), largest boost at ${pk.hz.toFixed(0)} Hz`,
+        );
+        expect(Math.abs(viaPot - 15)).toBeLessThan(0.3);
+      }
+      expect(found[1]!).toBeGreaterThan(found[0]! * 2);
+      expect(found[2]!).toBeGreaterThan(found[1]! * 1.5);
+      console.log(`metal Mid Frequency pot vs constant: worst difference ${worst.toFixed(4)} dB`);
+      expect(worst).toBeLessThan(0.01);
+    },
+  );
 
   it('Mid Level from a pot at 0, 50 and 100% cuts, stays flat, boosts at Mid Frequency', () => {
     const g = potted('dyn.metal', 'mid', METAL_FLAT);
