@@ -395,6 +395,7 @@ code {
   justify-content: flex-end;
 }
 .port-label {
+  white-space: nowrap; /* "Speed range" wrapped out of its 24 px row onto the port below */
   font-size: 12px;
   color: var(--text-dim);
 }

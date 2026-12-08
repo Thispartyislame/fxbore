@@ -142,8 +142,11 @@ export function auditPage(scopeSel: string | null): Issue[] {
       continue;
     // The canvas pans: what is outside its box is reached by dragging, not scrolling.
     if (
-      el.closest('.react-flow__renderer, .react-flow__minimap, .react-flow__panel svg') ||
-      el.matches('.react-flow')
+      // (the blocks on it are still checked)
+      el.closest('.react-flow__minimap, .react-flow__panel svg, .react-flow__edges') ||
+      el.matches(
+        '.react-flow, .react-flow__renderer, .react-flow__viewport, .react-flow__pane, .react-flow__nodes, .react-flow__container',
+      )
     )
       continue;
     const cs = getComputedStyle(el);
@@ -183,6 +186,16 @@ export function auditPage(scopeSel: string | null): Issue[] {
       const right = Math.max(...kids.map((k) => k.getBoundingClientRect().right), r.left);
       if (right > r.right + 2 && kids.length)
         add('overflow', el, `a child sticks out ${Math.round(right - r.right)}px to the right`);
+    }
+    // The same downwards: e.g. a label wrapping out of a fixed-height row onto the row below.
+    if (cs.overflowY === 'visible' && overY && cs.display !== 'inline' && he.clientHeight > 0) {
+      const r = el.getBoundingClientRect();
+      const kids = Array.from(el.children).filter(
+        (k) => isShown(k) && !['absolute', 'fixed'].includes(getComputedStyle(k).position),
+      );
+      const bottom = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom), r.top);
+      if (bottom > r.bottom + 2 && kids.length)
+        add('overflow', el, `a child sticks out ${Math.round(bottom - r.bottom)}px at the bottom`);
     }
   }
 
