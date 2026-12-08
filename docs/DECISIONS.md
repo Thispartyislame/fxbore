@@ -218,3 +218,16 @@ unbound programs are byte-identical. **Behaviour change:** a saved project whose
 "log" curve now follows a curve in dB (about −45 dB at half-way instead of −12); there is no migration, because
 the app is pre-release. A user can pick the "antilog" curve for a feel close to the old one.
 `BOUND_GAIN_CAPPED` stays only as a safety net: no library block is cut-only now.
+
+## ADR-021 — Phaser 8 stages and Speed range, square tremolo; pot Speed fix (Accepted, Steve)
+
+For Steve's "Awkward Teen Phase" design: `mod.phaser` gains Stages '8' and a bindable `range` choice (Normal ×1,
+Fast ×4; 5 Hz × 4 = 20 Hz, the top of the LFOs' design range, DS_V1 p.13–14), and `mod.tremolo` gains a bindable
+`shape` choice (Smooth sine, default; Square from the sign of the sine LFO, hard edged as asked, with audible
+clicks on held notes; a soft-edge option can come later, off by default). Defaults keep every existing program
+byte-identical, so block versions are unchanged and old projects need no migration. **Bug fix:** with Speed on a
+control, the phaser and flanger ran 4× too fast (`setupLfo` assumed a 20 Hz top); the flanger now runs 2.1% slow
+and every 0–20 Hz block's pot Speed reads about 0.9% slow (a +1-instruction fix per block, not taken yet).
+**Cost (gate 6):** phaser fixed worst 26 → 30 instructions (8 stages, 8 MREGs), all-on-controls worst 49/9 →
+72/13; tremolo all-on-controls 9/1 → 24/3; fixed tremolo unchanged (Square is cheaper, 5–6/1). A patch with
+many phaser settings on controls is limited by core registers first (Awkward Teen Phase: 13 of 16).

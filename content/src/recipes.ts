@@ -52,16 +52,18 @@ function sw(n: GraphNode, id: string, index: SwitchIndex, off: number | string, 
  * Awkward Teen Phase (Steve's design): a phaser, then a hard square tremolo that a toggle switches in.
  * The footswitch (the pedal's own bypass) turns the whole effect on and off.
  *   Pot 1 phaser speed · Pot 2 phaser depth · Pot 3 tremolo speed · Pot 4 tremolo depth · Pot 5 phaser feedback
- *   Switch 1 tremolo on/off · Switch 2 phaser slow/fast · Switch 3 phaser 4 or 8 stages
+ *   Switch 1 tremolo on/off · Switch 2 phaser slow/fast (×4) · Switch 3 phaser 4 or 8 stages
  */
 function awkwardTeenPhase(): string {
   const phaser = node('phaser', 'mod.phaser', 384, 0, { stages: '4' });
   pot(phaser, 'rate', 0, { min: 0.05, max: 5, curve: 'log' });
   pot(phaser, 'depth', 1);
   pot(phaser, 'feedback', 4);
-  sw(phaser, 'stages', 2, '4', '6');
+  sw(phaser, 'stages', 2, '4', '8');
+  sw(phaser, 'range', 1, 'normal', 'fast');
 
-  const trem = node('trem', 'mod.tremolo', 768, 160, { depth: 100 });
+  // Hard on/off square, full depth at the top of Pot 4.
+  const trem = node('trem', 'mod.tremolo', 768, 160, { shape: 'square', depth: 100 });
   pot(trem, 'rate', 2, { min: 1, max: 15, curve: 'log' });
   pot(trem, 'depth', 3);
 

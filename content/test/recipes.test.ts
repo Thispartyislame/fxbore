@@ -130,6 +130,35 @@ describe('Awkward Teen Phase', () => {
     expect(20 * Math.log10(hi / Math.max(lo, 1e-9))).toBeGreaterThan(30);
   });
 
+  it('Switch 1 on: a hard square tremolo, silent about half the time and full level the rest', () => {
+    const { l } = render(g(), x, POTS, [true, false, false, false, false]);
+    const off = render(g(), x, POTS, [false, false, false, false, false]).l;
+    // Count samples that are silent (< -100 dBFS) where the phaser alone is clearly sounding.
+    let silent = 0,
+      same = 0,
+      n = 0;
+    for (let i = FS / 2; i < l.length; i++) {
+      if (Math.abs(off[i]!) < 0.01) continue;
+      n++;
+      if (Math.abs(l[i]!) < 1e-5) silent++;
+      else if (Math.abs(l[i]! - off[i]!) < 1e-3) same++;
+    }
+    expect(silent / n).toBeGreaterThan(0.4);
+    expect(silent / n).toBeLessThan(0.6);
+    expect((silent + same) / n).toBeGreaterThan(0.99);
+  });
+
+  it('Switch 2 (fast) and Switch 3 (8 stages) each change the sound', () => {
+    const base = render(g(), x, POTS, [false, false, false, false, false]).l;
+    const diff = (y: Float32Array) => {
+      let d = 0;
+      for (let i = FS / 2; i < y.length; i++) d += (y[i]! - base[i]!) ** 2;
+      return Math.sqrt(d / (y.length - FS / 2));
+    };
+    expect(diff(render(g(), x, POTS, [false, true, false, false, false]).l)).toBeGreaterThan(0.01);
+    expect(diff(render(g(), x, POTS, [false, false, true, false, false]).l)).toBeGreaterThan(0.01);
+  });
+
   it('the output is the same on Left and Right (mono pedal sound on both jacks)', () => {
     const { l, r } = render(g(), x, POTS, [true, false, false, false, false]);
     expect(Array.from(r)).toEqual(Array.from(l));

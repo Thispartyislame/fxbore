@@ -113,6 +113,12 @@
             "kind": "const",
             "value": 50
           },
+          "range": {
+            "index": 1,
+            "kind": "switch",
+            "off": 0,
+            "on": 1
+          },
           "rate": {
             "curve": "log",
             "index": 0,
@@ -126,7 +132,7 @@
             "index": 2,
             "kind": "switch",
             "off": 1,
-            "on": 2
+            "on": 3
           }
         },
         "position": {
@@ -156,6 +162,10 @@
             "max": 15,
             "min": 1,
             "smoothingMs": 10
+          },
+          "shape": {
+            "kind": "const",
+            "value": "square"
           }
         },
         "position": {

@@ -43,6 +43,7 @@ test('Home lists Awkward Teen Phase; Open asks "Save first?", loads it, plays it
     'Pot 4',
     'Pot 5',
     'Switch 1',
+    'Switch 2',
     'Switch 3',
     'Footswitch',
   ]);
@@ -83,7 +84,7 @@ test('Home lists Awkward Teen Phase; Open asks "Save first?", loads it, plays it
   await page.getByTestId('tab-sim').click();
   const note = page.getByTestId('sim-recipe-controls');
   await expect(note).toBeVisible();
-  await expect(note.locator('dt')).toHaveCount(8);
+  await expect(note.locator('dt')).toHaveCount(9);
   await expect(note).toContainText('Phaser stages');
 
   // Play my pedal: sound comes out.

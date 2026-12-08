@@ -54,6 +54,10 @@
           "rate": {
             "kind": "const",
             "value": 5
+          },
+          "shape": {
+            "kind": "const",
+            "value": "sine"
           }
         },
         "position": {

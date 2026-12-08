@@ -143,7 +143,7 @@ describe('choices on a pot or a switch', () => {
       'Pot 2: first quarter Low-pass, second quarter Band-pass, third quarter High-pass, last quarter Notch.',
     );
     expect(potZonesText(phaserStages, { index: 0, invert: false })).toBe(
-      'Pot 1: left third 2 stages, middle third 4 stages, right third 6 stages.',
+      'Pot 1: first quarter 2 stages, second quarter 4 stages, third quarter 6 stages, last quarter 8 stages.',
     );
     expect(potZones(flipLeft, true)).toEqual([
       { where: 'left half', label: 'On' },
