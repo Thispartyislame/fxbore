@@ -3,7 +3,7 @@ import { GlossaryText } from './Glossary.tsx';
 import type { BlockDef, GraphNode, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
-import { formatValue, sliderValue, toSlider, unitLabel } from '../lib/format.ts';
+import { formatValue, numberText, sliderValue, toSlider, unitLabel } from '../lib/format.ts';
 import { isBindable, isSugar, sugarSourceText } from '../lib/binding.ts';
 import { BindingEditor, SourcePicker } from './ParamBindingEditor.tsx';
 import { RESOURCE_INFO } from '../lib/resources.ts';
@@ -14,13 +14,14 @@ import { edgeIdFor } from '@fxstudio/graph';
 const SLIDER_STEPS = 1000;
 
 function NumberParam({ node, p, value }: { node: GraphNode; p: ParamDef; value: number }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [text, setText] = useState(numberText(value));
+  useEffect(() => setText(numberText(value)), [value]);
   const set = (v: number) => patchStore.getState().setParam(node.id, p.id, v);
   const commitText = () => {
+    if (text === numberText(value)) return; // unchanged: keep the exact value behind the rounded text
     const v = Number(text);
     if (Number.isFinite(v)) set(Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, v)));
-    else setText(String(value));
+    else setText(numberText(value));
   };
   const def = typeof p.default === 'number' ? p.default : undefined;
   const defPos = def === undefined ? undefined : toSlider(p, def);
