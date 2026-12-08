@@ -9,6 +9,7 @@ import type {
   PortDef,
   PortRef,
 } from '@fxstudio/contracts';
+import { boundRange } from '@fxstudio/blocks';
 
 /**
  * ADR-011: every `bindable` number param is also a control input port with the same id.
@@ -22,8 +23,12 @@ export type WireBinding = Extract<ParamBinding, { kind: 'wire' }> & {
   restore?: number | string | boolean;
 };
 
+/**
+ * Bindable number params, and (since every setting became bindable, packages/blocks/BINDABILITY.md) bindable
+ * choices (enum, bool): a control wired into a choice picks the option by zones.
+ */
 export function isParamPort(p: ParamDef): boolean {
-  return p.bindable && p.kind === 'number';
+  return p.bindable;
 }
 
 /** Ports drawn on a node: the def's audio/control/logic inputs, then one control input per bindable param. */
@@ -46,18 +51,27 @@ export function paramPort(def: BlockDef, port: string): ParamDef | undefined {
 }
 
 /**
- * Default shape for a new wire into a param: the full param range, straight line.
- * dB params stop at 0 dB by default, because a bound gain can't go above unity yet (see util.gain).
+ * Default shape for a new wire into a param: the full param range, straight line (`boundRange`).
+ * Ratio-dB params stop at 0 dB, because such a bound gain can't go above unity (see util.gain); dB-level params
+ * (boosts such as Makeup) and choices (option 0 .. last) use their whole range. `type` is the block type, needed
+ * to tell dB-level params apart; without it a dB param is treated as a ratio.
  */
-export function defaultShape(p: ParamDef): BindingShape {
-  const min = p.min ?? 0;
-  let max = p.max ?? 1;
-  if (p.unit === 'dB') max = Math.min(max, 0);
+export function defaultShape(p: ParamDef, type = ''): BindingShape {
+  const { min, max } = boundRange(type, p);
   return { min, max, curve: 'linear', smoothingMs: 0, invert: false };
 }
 
-export function wireBinding(from: PortRef, p: ParamDef, previous: ParamBinding | undefined): WireBinding {
-  const b: WireBinding = { kind: 'wire', from: { node: from.node, port: from.port }, ...defaultShape(p) };
+export function wireBinding(
+  from: PortRef,
+  p: ParamDef,
+  previous: ParamBinding | undefined,
+  type = '',
+): WireBinding {
+  const b: WireBinding = {
+    kind: 'wire',
+    from: { node: from.node, port: from.port },
+    ...defaultShape(p, type),
+  };
   if (previous?.kind === 'const') b.restore = previous.value;
   else if (previous?.kind === 'wire' && (previous as WireBinding).restore !== undefined) {
     b.restore = (previous as WireBinding).restore;
