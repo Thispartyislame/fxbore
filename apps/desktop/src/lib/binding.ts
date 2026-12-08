@@ -5,6 +5,7 @@
  * Their `index` is 0-based in the file; users always see it 1-based ("Pot 1" is `index: 0`).
  */
 import type { BindingShape, Curve, GraphNode, ParamBinding, ParamDef, PatchGraph } from '@fxstudio/contracts';
+import { boundRange, choiceCount, isDbLevel } from '@fxstudio/blocks';
 import { formatValue } from './format.ts';
 
 export type SourceKind = 'const' | 'pot' | 'switch' | 'lfo' | 'tap';
@@ -31,9 +32,67 @@ export const CURVE_LABELS: Record<'linear' | 'log' | 'antilog', string> = {
 /** Smoothing the app stores when "Smooth" is ticked. Lowering only reads it as on/off for knobs (control.pot). */
 export const SMOOTHING_ON_MS = 10;
 
-/** Only number params marked `bindable` can follow a control (structural params must stay fixed). */
+/**
+ * Every param marked `bindable` can follow a control: numbers, and since ADR-019 choices (enum, bool) too.
+ * Structural params (`bindable: false`) stay fixed.
+ */
 export function isBindable(p: ParamDef): boolean {
-  return p.kind === 'number' && p.bindable;
+  return p.bindable;
+}
+
+/** A choice setting (enum or bool): a control picks one of its options instead of moving a number. */
+export function isChoice(p: ParamDef): boolean {
+  return choiceCount(p) > 0;
+}
+
+/** The sources a setting can follow. A choice offers a pot or a switch only (ADR-019). */
+export function sourcesFor(p: ParamDef): SourceKind[] {
+  return isChoice(p) ? ['const', 'pot', 'switch'] : ['const', 'pot', 'switch', 'lfo', 'tap'];
+}
+
+/** A choice's options in order, with their stored values. A bool is Off (false), On (true). */
+export function choiceOptions(p: ParamDef): { value: string | boolean; label: string }[] {
+  if (p.kind === 'bool')
+    return [
+      { value: false, label: 'Off' },
+      { value: true, label: 'On' },
+    ];
+  return (p.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+}
+
+/** Option label without its explanation in brackets: "Low-pass (keeps the lows)" -> "Low-pass". */
+export function shortOptionLabel(label: string): string {
+  return label.replace(/\s*\([^)]*\)\s*$/, '') || label;
+}
+
+/** The option index of a stored choice value (enum value or bool); 0 if it isn't one of the options. */
+export function choiceIndex(p: ParamDef, v: unknown): number {
+  const i = choiceOptions(p).findIndex((o) => o.value === v);
+  return Math.max(0, i);
+}
+
+const ZONE_NAMES: Record<number, string[]> = {
+  2: ['left half', 'right half'],
+  3: ['left third', 'middle third', 'right third'],
+  4: ['first quarter', 'second quarter', 'third quarter', 'last quarter'],
+};
+
+/**
+ * How a pot's travel is split among a choice's options, left (pot down) to right (pot up): N equal zones
+ * (emitZones in @fxstudio/blocks), in reverse order when the binding is reversed.
+ */
+export function potZones(p: ParamDef, invert: boolean): { where: string; label: string }[] {
+  const opts = choiceOptions(p).map((o) => shortOptionLabel(o.label));
+  const n = opts.length;
+  const names = ZONE_NAMES[n] ?? opts.map((_, i) => `part ${i + 1} of ${n}`);
+  const order = invert ? [...opts].reverse() : opts;
+  return order.map((label, i) => ({ where: names[i]!, label }));
+}
+
+/** One plain sentence: "Pot 2: left third 2 stages, middle third 4 stages, right third 6 stages." */
+export function potZonesText(p: ParamDef, b: { index: number; invert: boolean }): string {
+  const zones = potZones(p, b.invert).map((z) => `${z.where} ${z.label}`);
+  return `Pot ${b.index + 1}: ${zones.join(', ')}.`;
 }
 
 export function isSugar(b: ParamBinding | undefined): b is Sugar {
@@ -55,18 +114,25 @@ export function sugarSourceText(b: Sugar): string {
 }
 
 /**
- * The range a new binding starts with: the whole param range, except that a bound dB param can only turn the
- * sound down (lowering caps it at 0 dB, A2's BOUND_GAIN_CAPPED), so the range stops at 0 dB.
+ * The range a new binding starts with, from the block library (`boundRange`, ADR-019): the whole param range,
+ * except a level that can only turn the sound down (e.g. Gain's Amount) stops at 0 dB. Boosts (Drive, Makeup,
+ * Sensitivity, Shelf Boost/Cut) keep their range above 0 dB. A choice runs from option 0 to the last option.
  */
-export function defaultRange(p: ParamDef): { min: number; max: number } {
-  const min = p.min ?? 0;
-  let max = p.max ?? 1;
-  if (p.unit === 'dB') max = Math.min(max, 0);
-  return { min, max: Math.max(min, max) };
+export function defaultRange(type: string, p: ParamDef): { min: number; max: number } {
+  return boundRange(type, p);
 }
 
-/** Volume and frequency feel even on a "slow start" curve; everything else starts linear. */
-export function defaultCurve(p: ParamDef): Curve {
+/** Does a bound `p` stop short of its own top (a cut-only dB level)? Then the editor says why. */
+export function isCappedWhenBound(type: string, p: ParamDef): boolean {
+  return p.kind === 'number' && p.max !== undefined && boundRange(type, p).max < p.max;
+}
+
+/**
+ * Volume and frequency feel even on a "slow start" curve; everything else starts linear. A boost set in dB
+ * (Drive, Makeup, ...) already moves evenly in dB, and a choice is split into equal zones: both are linear.
+ */
+export function defaultCurve(p: ParamDef, type = ''): Curve {
+  if (isChoice(p) || isDbLevel(type, p)) return 'linear';
   return p.unit === 'dB' || p.taper === 'log' ? 'log' : 'linear';
 }
 
@@ -95,24 +161,51 @@ export function firstFreeIndex(
 }
 
 /**
- * A binding of `kind` for param `p`, keeping what still makes sense from the current one (range, curve,
- * invert). `constValue` is the fixed value to fall back to (switching back to "Fixed value", or a switch's
- * "off" value).
+ * A binding of `kind` for param `p` of a block of `type`, keeping what still makes sense from the current one
+ * (range, curve, invert). `constValue` is the fixed value to fall back to when switching back to "Fixed value"
+ * (a number, or a choice's option value).
+ *
+ * Choices (ADR-019): a pot always spans every option (zones), straight and unsmoothed, so turning it never
+ * glides through the options in between; a switch starts with option 0 when off and option 1 when on.
  */
 export function makeBinding(
   kind: SourceKind,
   p: ParamDef,
   current: ParamBinding | undefined,
-  constValue: number,
+  constValue: number | string | boolean,
   freeIndex: { pot: number; switch: number },
+  type = '',
 ): ParamBinding {
   if (kind === 'const') return { kind: 'const', value: constValue };
-  const range = defaultRange(p);
+  const range = defaultRange(type, p);
   const prev = shapeOf(current);
+  if (isChoice(p)) {
+    const shape: BindingShape = {
+      min: range.min,
+      max: range.max,
+      curve: 'linear',
+      smoothingMs: 0,
+      invert: prev?.invert ?? false,
+    };
+    switch (kind) {
+      case 'pot':
+        return {
+          kind: 'pot',
+          index: (current?.kind === 'pot' ? current.index : freeIndex.pot) as 0 | 1 | 2 | 3 | 4 | 5,
+          ...shape,
+        };
+      case 'switch':
+        return { kind: 'switch', index: freeIndex.switch as 0 | 1 | 2 | 3 | 4, off: 0, on: 1 };
+      case 'lfo':
+        return { kind: 'lfo', shape: 'sine', rateHz: 2, ...shape };
+      case 'tap':
+        return { kind: 'tap', ...shape };
+    }
+  }
   const shape: BindingShape = prev ?? {
     min: range.min,
     max: range.max,
-    curve: defaultCurve(p),
+    curve: defaultCurve(p, type),
     smoothingMs: 0,
     invert: false,
   };
@@ -138,9 +231,13 @@ export function makeBinding(
   }
 }
 
-/** Clamp a range end typed by the user to the param's own limits (dB stays at or below 0 when bound). */
-export function clampRangeValue(p: ParamDef, v: number): number {
-  const r = defaultRange(p);
+/**
+ * Clamp a range end typed by the user to what a bound `p` can reach: its own limits, except a cut-only dB level
+ * stays at or below 0 dB (`boundRange`). Boosts keep their full range. A choice clamps to a whole option index.
+ */
+export function clampRangeValue(p: ParamDef, v: number, type = ''): number {
+  const r = defaultRange(type, p);
+  if (isChoice(p)) return Math.min(r.max, Math.max(r.min, Math.round(v)));
   const lo = p.min ?? -Infinity;
   const hi = p.unit === 'dB' ? r.max : (p.max ?? Infinity);
   return Math.min(hi, Math.max(lo, v));

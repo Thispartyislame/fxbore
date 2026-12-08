@@ -1194,6 +1194,21 @@ p.meter-warn {
   gap: 16px;
   font-size: 12px;
 }
+.bind-zones {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.bind-zones p {
+  margin: 0 0 2px;
+  color: var(--text-dim);
+}
+.bind-zones ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.bind-zone-where {
+  color: var(--text-dim);
+}
 .bind-note {
   grid-column: 1 / -1;
   margin: 0;
