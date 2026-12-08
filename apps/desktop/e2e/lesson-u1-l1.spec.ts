@@ -106,7 +106,17 @@ test('hint ladder, show me, reset to step and skip on u1-l1', async ({ page }) =
   // Skip moves on even though the goal isn't met; "show me" on reconnect restores the wire.
   await page.getByTestId('lesson-skip').click();
   await stepIs(page, 'reconnect');
-  await page.getByTestId('lesson-reset').click();
+  // The wire is still there (Reset step brought it back), so this step's goal is already met: the card is
+  // compact, with no hints to offer.
+  await expect(page.getByTestId('lesson-goal')).toHaveText('✓ Nice! Press Next.');
+  await expect(page.getByTestId('lesson-hint')).toHaveCount(0);
+  // Cut it again; the hints come back.
+  const edge = page.locator('.react-flow__edge[data-id="in-out"]');
+  const box = (await edge.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.react-flow__edge')).toHaveCount(0);
+  await expect(page.getByTestId('lesson-next')).toBeDisabled();
   await page.getByTestId('lesson-hint').click();
   await page.getByTestId('lesson-hint').click();
   await page.getByTestId('lesson-showme').click();

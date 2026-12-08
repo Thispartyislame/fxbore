@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -20,9 +20,10 @@ import type { PortRef } from '@fxstudio/contracts';
 import { blocks, validateEdge } from '../services.ts';
 import { patchStore, usePatch } from '../store/index.ts';
 import { useNotice } from '../store/notice.ts';
-import { portFromHandle, toFlowEdges, toFlowNodes, type BlockFlowNode } from '../lib/flow.ts';
+import { portFromHandle, readableFit, toFlowEdges, toFlowNodes, type BlockFlowNode } from '../lib/flow.ts';
 import { BlockNode } from './BlockNode.tsx';
 import { useLesson } from '../lessons/index.ts';
+import { useUi } from '../store/ui.ts';
 
 function GhostBlock() {
   const ghost = useLesson((s) => s.ghost);
@@ -43,6 +44,8 @@ function GhostBlock() {
 }
 
 export const GRID = 16;
+/** The overview map's size: small, so it never covers much of the canvas (it was 200 x 150). */
+export const MINIMAP = { width: 140, height: 90 } as const;
 export const BLOCK_MIME = 'application/x-fxstudio-block';
 const nodeTypes = { block: BlockNode };
 
@@ -59,13 +62,27 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
   const graph = usePatch((s) => s.graph);
   const selection = usePatch((s) => s.selection);
   const showNotice = useNotice((s) => s.show);
-  const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow();
+  const { screenToFlowPosition, zoomIn, zoomOut, getNodes, getNodesBounds, setViewport } = useReactFlow();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  /**
+   * Zoom so every block fits, but never so far out that the text on blocks gets too small to read
+   * (MIN_FIT_ZOOM): on a small screen the canvas then scrolls instead.
+   */
+  const fitView = useCallback(() => {
+    const el = wrapRef.current;
+    const ns = getNodes();
+    if (!el || ns.length === 0) return;
+    const { width, height } = el.getBoundingClientRect();
+    void setViewport(readableFit(getNodesBounds(ns), width, height));
+  }, [getNodes, getNodesBounds, setViewport]);
   const [showMap, setShowMap] = useState(true);
+  // Learn mode keeps the canvas quiet: no overview map (and no button for it).
+  const learn = useUi((s) => s.learnMode === 'beginner');
   const loadSeq = usePatch((s) => s.loadSeq);
   // Zoom to fit whenever a whole patch is opened (file, lesson, reset).
   useEffect(() => {
     if (loadSeq === 0) return;
-    const t = setTimeout(() => void fitView({ maxZoom: 1.2, padding: 0.3 }), 50);
+    const t = setTimeout(fitView, 50);
     return () => clearTimeout(t);
   }, [loadSeq, fitView]);
 
@@ -198,23 +215,26 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
         <button
           type="button"
           className="btn btn-small"
-          onClick={() => void fitView({ maxZoom: 1.2, padding: 0.3 })}
-          title="Zoom so every block fits on screen"
+          onClick={fitView}
+          title="Zoom so every block fits on screen (on a small screen, as far as the text stays readable)"
         >
           Fit all
         </button>
         <span className="spacer" />
-        <button
-          type="button"
-          className={`btn btn-small toggle-btn${showMap ? ' is-on' : ''}`}
-          aria-pressed={showMap}
-          onClick={() => setShowMap((v) => !v)}
-          title="Show or hide the small overview map in the corner"
-        >
-          Overview map
-        </button>
+        {!learn && (
+          <button
+            type="button"
+            className={`btn btn-small toggle-btn${showMap ? ' is-on' : ''}`}
+            aria-pressed={showMap}
+            onClick={() => setShowMap((v) => !v)}
+            title="Show or hide the small overview map in the corner"
+            data-testid="overview-map"
+          >
+            Overview map
+          </button>
+        )}
       </div>
-      <div className="canvas-wrap" data-tour="canvas" onDragOver={onDragOver} onDrop={onDrop}>
+      <div className="canvas-wrap" ref={wrapRef} data-tour="canvas" onDragOver={onDragOver} onDrop={onDrop}>
         <ReactFlow<BlockFlowNode, Edge>
           nodes={nodes}
           edges={edges}
@@ -236,10 +256,11 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
           defaultEdgeOptions={{ type: 'default' }}
         >
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} />
-          {showMap && (
+          {showMap && !learn && (
             <MiniMap
               pannable
               zoomable
+              style={{ width: MINIMAP.width, height: MINIMAP.height }}
               nodeClassName={(n) => `mm-node cat-${(n as BlockFlowNode).data.def?.category}`}
             />
           )}

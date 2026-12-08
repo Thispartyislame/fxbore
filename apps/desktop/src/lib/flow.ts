@@ -65,3 +65,45 @@ export function toFlowEdges(
     className: `wire wire-${portType(g, defs, e.from, 'out') ?? 'audio'}`,
   }));
 }
+
+/** The smallest text drawn on a block, in CSS px at zoom 1 (port labels, settings, block id). */
+export const SMALLEST_BLOCK_TEXT_PX = 12;
+/** Text on blocks must render at least this big after "fit to view" (UI review: about 12 px). */
+export const MIN_READABLE_TEXT_PX = 12;
+/** "Fit all" and opening a patch never zoom out further than this, so block text stays readable. */
+export const MIN_FIT_ZOOM = MIN_READABLE_TEXT_PX / SMALLEST_BLOCK_TEXT_PX;
+/** ...nor zoom in further than this. */
+export const MAX_FIT_ZOOM = 1.2;
+/** Space around the blocks when they fit (a fraction of the view), and from the edge when they don't (px). */
+export const FIT_PADDING = 0.3;
+export const FIT_EDGE_PX = 32;
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface Viewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/**
+ * Where "fit to view" puts the blocks: centred and zoomed to fit, but never below `MIN_FIT_ZOOM`. When they
+ * don't fit at that zoom, the view starts at their left (and top) edge, where the signal starts (Input); the
+ * rest is reached by scrolling or dragging the canvas.
+ */
+export function readableFit(bounds: Rect, width: number, height: number): Viewport {
+  const fitZoom = Math.min(
+    width / (1 + FIT_PADDING) / Math.max(bounds.width, 1),
+    height / (1 + FIT_PADDING) / Math.max(bounds.height, 1),
+  );
+  const zoom = Math.max(MIN_FIT_ZOOM, Math.min(MAX_FIT_ZOOM, fitZoom));
+  let x = width / 2 - (bounds.x + bounds.width / 2) * zoom;
+  let y = height / 2 - (bounds.y + bounds.height / 2) * zoom;
+  if (bounds.width * zoom + 2 * FIT_EDGE_PX > width) x = FIT_EDGE_PX - bounds.x * zoom;
+  if (bounds.height * zoom + 2 * FIT_EDGE_PX > height) y = FIT_EDGE_PX - bounds.y * zoom;
+  return { x, y, zoom };
+}

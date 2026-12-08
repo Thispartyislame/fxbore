@@ -195,6 +195,19 @@ code {
   color: var(--accent-ink);
   font-weight: 600;
 }
+/*
+ * A disabled main button is plain grey, not a pale accent that still looks clickable (UI review): its text
+ * stays readable (contrast measured in e2e/ui-review.spec.ts) but it no longer looks like the main action.
+ */
+.btn-primary:disabled,
+.btn-primary[aria-disabled='true'] {
+  opacity: 1;
+  background: var(--panel-2);
+  border: 1px dashed var(--border);
+  color: var(--text-dim);
+  font-weight: 500;
+  cursor: not-allowed;
+}
 .btn-primary:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
@@ -348,7 +361,7 @@ code {
 }
 .block-id {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px; /* no block text below 12 px at zoom 1 (lib/flow.ts SMALLEST_BLOCK_TEXT_PX) */
 }
 .block-ports {
   padding: 4px 0;
@@ -1173,7 +1186,7 @@ p.meter-warn {
   top: 50%;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 7px;
   border: 1px dashed var(--control);
   border-radius: 999px;
