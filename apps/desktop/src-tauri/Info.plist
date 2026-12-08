@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by Tauri into the app's Info.plist (tauri-utils 2.11 config.rs: "Tauri also looks for a Info.plist
+     file in the same directory as the Tauri configuration file"). macOS shows this text when the app first asks
+     for an audio input (live guitar input, ADR-018); without it macOS refuses audio input to the app. -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>FXCore Studio listens to your audio interface so you can play your guitar through the pedal you are designing. Nothing is recorded or sent anywhere.</string>
+</dict>
+</plist>
