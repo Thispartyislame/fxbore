@@ -257,6 +257,30 @@ test('snapshots are saved in the project file and come back on open', async ({ p
   await expect(page.getByLabel('Name of Snapshot 1')).toHaveValue('Snapshot 1');
 });
 
+test('"Fixed value" gives back the value from this patch only, never one from a patch opened before', async ({
+  page,
+}) => {
+  await buildInputGainOutput(page);
+  await page.getByTestId('node-gain-1').click();
+  await setNumber(page, 'Amount value in dB', -30);
+  await page.getByTestId('source-amount').selectOption('pot');
+  // In the same patch, Fixed value brings -30 back.
+  await page.getByTestId('source-amount').selectOption('const');
+  await expect(page.getByLabel('Amount value in dB')).toHaveValue('-30');
+  await page.getByTestId('source-amount').selectOption('pot');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('save').click();
+  const text = (await import('node:fs')).readFileSync((await (await download).path())!, 'utf8');
+  // Open a patch (here the same file) whose gain-1 is already on a pot: it has no earlier fixed value.
+  await page
+    .getByTestId('open-file')
+    .setInputFiles({ name: 'p.fxstudio', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByTestId('node-gain-1').click();
+  await expect(page.getByTestId('binding-amount')).toBeVisible();
+  await page.getByTestId('source-amount').selectOption('const');
+  await expect(page.getByLabel('Amount value in dB')).toHaveValue('0');
+});
+
 test('glossary: words in errors and block docs open a plain-language popover', async ({ page }) => {
   await openApp(page);
   for (let k = 0; k < 5; k++) await dropBlock(page, 'mod.tremolo', 120 + 150 * k, 120 + 60 * k);

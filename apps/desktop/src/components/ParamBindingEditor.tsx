@@ -31,12 +31,30 @@ import {
 
 type ConstValue = number | string | boolean;
 
-/** The fixed value each bound setting had, so choosing "Fixed value" again gives it back. */
+/**
+ * The fixed value each bound setting had, so choosing "Fixed value" again gives it back. Only for the patch
+ * it came from: node ids like gain-1 repeat in every patch, so a newly loaded patch starts with none.
+ */
 const lastConst = new Map<string, ConstValue>();
+let lastConstSeq = -1;
 const constKey = (node: string, param: string) => `${node}\u0000${param}`;
 
+function constsOfThisPatch() {
+  const seq = patchStore.getState().loadSeq;
+  if (seq !== lastConstSeq) {
+    lastConst.clear();
+    lastConstSeq = seq;
+  }
+  return lastConst;
+}
+
 export function rememberConst(node: string, param: string, v: ConstValue) {
-  lastConst.set(constKey(node, param), v);
+  constsOfThisPatch().set(constKey(node, param), v);
+}
+
+/** The fixed value `param` of `node` had before it was bound, in the patch loaded now. */
+export function rememberedConst(node: string, param: string): ConstValue | undefined {
+  return constsOfThisPatch().get(constKey(node, param));
 }
 
 /** The "Controlled by" menu. */
@@ -47,7 +65,7 @@ export function SourcePicker({ node, p }: { node: GraphNode; p: ParamDef }) {
   const choose = (k: SourceKind) => {
     if (k === kind) return;
     if (b?.kind === 'const') rememberConst(node.id, p.id, b.value);
-    const fallback = lastConst.get(constKey(node.id, p.id)) ?? (isChoice(p) ? p.default : Number(p.default));
+    const fallback = rememberedConst(node.id, p.id) ?? (isChoice(p) ? p.default : Number(p.default));
     const except = { node: node.id, param: p.id };
     const next = makeBinding(
       k,
