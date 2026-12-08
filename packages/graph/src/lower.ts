@@ -22,6 +22,7 @@ import {
   isDbLevel,
   isRateParam,
   normalizeBound,
+  paramScale,
   S15_MAX,
   type PresetFn,
   type Taper,
@@ -102,6 +103,7 @@ const SUGAR_WORDS = {
 function expandSugar(
   b: Exclude<ParamBinding, { kind: 'const' } | { kind: 'wire' }>,
   p: ParamDef,
+  hiddenDef: BlockDef,
   warn: (code: string, message: string, detail: string) => void,
 ): { params: Record<string, ParamBinding>; shape: BindingShape } {
   const c = (value: number | string | boolean): ParamBinding => ({ kind: 'const', value });
@@ -118,8 +120,13 @@ function expandSugar(
       };
     case 'tap': {
       // control.tap outputs (tap period / range); with range = the binding's max (in ms) and min 0 the param
-      // follows the tapped time exactly.
+      // follows the tapped time exactly. The range is limited to control.tap's own Longest time (50..680 ms), so
+      // the shape uses that same clamped time: a 2000 ms Release follows the tap up to 680 ms (instead of
+      // stretching every tap 2.9x), and a 25 ms Comb Time follows it up to 25 ms (normalizedShape lets the
+      // shape's top pass the param's max there, so the setting saturates instead of the slope changing).
       const isMs = p.unit === 'ms';
+      const r = hiddenDef.params.find((q) => q.id === 'range');
+      const max = isMs ? Math.min(r?.max ?? b.max, Math.max(r?.min ?? b.max, b.max)) : b.max;
       if (b.smoothingMs > 0)
         warn(
           'BINDING_SMOOTHING_IGNORED',
@@ -127,8 +134,8 @@ function expandSugar(
           'tap binding smoothingMs is not lowered yet.',
         );
       return {
-        params: isMs ? { range: c(b.max) } : {},
-        shape: { min: isMs ? 0 : b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
+        params: isMs ? { range: c(max) } : {},
+        shape: { min: isMs ? 0 : b.min, max, curve: b.curve, smoothingMs: 0, invert: b.invert },
       };
     }
     case 'lfo': {
@@ -196,7 +203,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       }
       const warn = (code: string, message: string, detail: string) =>
         diagnostics.push({ severity: 'warning', code, message, detail, ...where });
-      const { params: hp, shape } = expandSugar(b, p, warn);
+      const { params: hp, shape } = expandSugar(b, p, hiddenDef, warn);
       const hid = `${node.id}${HIDDEN_SEP}${p.id}`;
       const hiddenParams: Record<string, ParamBinding> = {};
       for (const q of hiddenDef.params) hiddenParams[q.id] = hp[q.id] ?? { kind: 'const', value: q.default };
@@ -283,7 +290,9 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       const b = w.params[p.id]!;
       if (b.kind !== 'wire') continue;
       const src: Operand = { sym: outSym(b.from.node, b.from.port) };
-      const shape = normalizedShape(w.type, p, b, (code, message, detail) =>
+      const from = work.get(b.from.node);
+      const tapTime = !!from?.owner && from.type === 'control.tap' && p.unit === 'ms';
+      const shape = normalizedShape(w.type, p, b, tapTime, (code, message, detail) =>
         diagnostics.push({ severity: 'warning', code, message, detail, nodeId: id, paramId: p.id }),
       );
       const dst: Operand = { sym: `${id}::param.${p.id}` };
@@ -380,6 +389,7 @@ function normalizedShape(
   type: string,
   p: ParamDef,
   b: Wire,
+  tapTime: boolean,
   warn: (code: string, message: string, detail: string) => void,
 ): { lo: number; hi: number; taper: Taper; invert: boolean } {
   let taper: Taper = 'linear';
@@ -396,6 +406,9 @@ function normalizedShape(
   const norm = (v: number): number => normalizeBound(type, p, v);
   let lo = norm(b.min);
   let hi = norm(b.max);
+  // A time on tap tempo follows the tapped time (expandSugar). When the tap block's shortest Longest time
+  // (50 ms) is above the param's max, the top passes 1.0 so the slope stays 1:1; emitShape saturates there.
+  if (tapTime && p.max !== undefined && b.max > p.max) hi = b.max / paramScale(p);
   const ratioDb = p.unit === 'dB' && !isDbLevel(type, p);
   if (ratioDb && (lo > 1 + 1e-9 || hi > 1 + 1e-9)) {
     warn(
