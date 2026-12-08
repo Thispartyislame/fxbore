@@ -43,7 +43,7 @@ export const outputLed: BlockDef = {
         what: 'Whether the light follows the Signal setting, or blinks in time with the beat you tap in.',
         low: 'Follow a signal: the light is on while the Signal is at or above the Turn-on point. Link Signal to a switch, a pot or a wobble (LFO).',
         mid: 'Either way the light only shows something; it never changes the sound.',
-        high: 'Blink with the tap tempo: tap the Tap button twice and the light blinks on each beat, starting again each time you tap.',
+        high: 'Blink with the tap tempo: tap the Tap button twice and the light blinks once per tap, starting again each time you tap. Tap faster and it blinks faster.',
         sensibleRange:
           'Follow a signal to show a switch or a wobble; Blink with the tap tempo for echo pedals.',
       },
@@ -129,7 +129,7 @@ export const outputLed: BlockDef = {
     commonMistakes: [
       'Expecting the light to change the sound: it never does. Use it to show what the sound is doing.',
       'Using two LED blocks for the same light: they fight, and the one that runs last wins. Give each its own light.',
-      'Choosing Blink with the tap tempo and not tapping, or tapping slower than about one tap every 0.7 seconds: the chip starts over after a long gap, so the light stays off until two taps come close enough together.',
+      'Choosing Blink with the tap tempo and not tapping, or tapping slower than one tap every 2 seconds: the chip starts over after a long gap, so the light stays off until two taps come close enough together.',
     ],
     related: { blocks: ['control.lfo', 'control.switch', 'control.tap'], lessons: [] },
   },

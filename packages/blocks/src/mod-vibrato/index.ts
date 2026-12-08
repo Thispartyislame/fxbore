@@ -26,7 +26,8 @@ export const modVibrato: BlockDef = {
         low: 'Under 2 Hz: a slow, seasick drift, like a warped record.',
         mid: '4 to 7 Hz: like a singer holding a note with vibrato.',
         high: 'Above 10 Hz: a fast, buzzy flutter.',
-        sensibleRange: '3 to 8 Hz.',
+        sensibleRange:
+          '3 to 8 Hz. Link it to Tap Tempo and it makes one wobble per tap: tap faster and it speeds up.',
       },
     },
     {
