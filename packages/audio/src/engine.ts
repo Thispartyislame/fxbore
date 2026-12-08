@@ -17,6 +17,13 @@ import { renderClip } from './clips.ts';
 import { shareUntilFailure } from './retry.ts';
 import { DEFAULT_LEVEL_DB, DEFAULT_SINE_HZ, type SignalParams } from './signals.ts';
 
+/**
+ * How long `load()` waits for the worklet's reply before giving up. Loading is one synchronous call in the
+ * audio thread and normally answers in milliseconds; 15 s leaves room for a slow machine whose audio thread
+ * is busy or still compiling the emulator, while still ending a wait on a worklet that will never answer.
+ */
+export const LOAD_TIMEOUT_MS = 15_000;
+
 /** The node running `EmulatorHost` in the audio thread, as seen from the main thread. */
 export interface HostNode {
   post(msg: ToWorklet, transfer?: Transferable[]): void;
@@ -158,39 +165,56 @@ export function createAudioEngineWithPlatform(
   const liveLost = new Emitter<void>();
   const scopes = new Emitter<[Float32Array, Float32Array]>();
   const ledsOut = new Emitter<[boolean, boolean]>();
-  const pendingLoads = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
+  const pendingLoads = new Map<
+    number,
+    { resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+  >();
   let nextLoadId = 1;
+  /**
+   * Set when the worklet posts an error with no request id: its processor could not start (e.g. no emulator
+   * matches the factory id, register.ts), so it will never answer. Every pending and later load fails with it.
+   */
+  let workletFailed: Error | null = null;
+  /** Settle one pending load (once): resolve, or reject with `err`. Unknown or already-settled ids are ignored. */
+  const settleLoad = (id: number, err?: Error) => {
+    const p = pendingLoads.get(id);
+    if (!p) return;
+    pendingLoads.delete(id);
+    clearTimeout(p.timer);
+    if (err) p.reject(err);
+    else p.resolve();
+  };
   let running = false;
   let live: { handle: LiveInput; info: LiveInputInfo } | null = null;
   /** setSource calls run one after another, so a fast device switch can't leave two streams open. */
   let sourceQueue: Promise<unknown> = Promise.resolve();
   // Made once and kept; a failed attempt is dropped so the next call tries again (retry.ts).
-  const node = shareUntilFailure(
-    (): Promise<HostNode> =>
-      platform.createHostNode({ ...opts, factoryId: factory.id }).then((n) => {
-        n.onMessage((msg) => {
-          switch (msg.type) {
-            case 'meter':
-              return meters.emit(msg.meter);
-            case 'inputMeter':
-              return inputMeters.emit(msg.meter);
-            case 'scope':
-              return scopes.emit([msg.l, msg.r]);
-            case 'leds':
-              return ledsOut.emit(msg.leds);
-            case 'loaded':
-            case 'error': {
-              const p = msg.id === undefined ? undefined : pendingLoads.get(msg.id);
-              if (!p) return;
-              pendingLoads.delete(msg.id!);
-              if (msg.type === 'loaded') p.resolve();
-              else p.reject(new Error(msg.message));
-              return;
-            }
+  const node = shareUntilFailure((): Promise<HostNode> =>
+    platform.createHostNode({ ...opts, factoryId: factory.id }).then((n) => {
+      n.onMessage((msg) => {
+        switch (msg.type) {
+          case 'meter':
+            return meters.emit(msg.meter);
+          case 'inputMeter':
+            return inputMeters.emit(msg.meter);
+          case 'scope':
+            return scopes.emit([msg.l, msg.r]);
+          case 'leds':
+            return ledsOut.emit(msg.leds);
+          case 'loaded':
+            return settleLoad(msg.id);
+          case 'error': {
+            if (msg.id !== undefined) return settleLoad(msg.id, new Error(msg.message));
+            workletFailed = new Error(
+              `The simulator could not start, so the program was not loaded (${msg.message}).`,
+            );
+            for (const id of [...pendingLoads.keys()]) settleLoad(id, workletFailed);
+            return;
           }
-        });
-        return n;
-      }),
+        }
+      });
+      return n;
+    }),
   );
 
   const closeLive = () => {
@@ -277,8 +301,22 @@ export function createAudioEngineWithPlatform(
 
     async load(image: ProgramImage) {
       const n = await node();
+      if (workletFailed) throw workletFailed;
       const id = nextLoadId++;
-      const done = new Promise<void>((resolve, reject) => pendingLoads.set(id, { resolve, reject }));
+      const done = new Promise<void>((resolve, reject) => {
+        // A worklet that never answers must not hang the app; a reply after this is ignored.
+        const timer = setTimeout(
+          () =>
+            settleLoad(
+              id,
+              new Error(
+                `The simulator did not answer within ${LOAD_TIMEOUT_MS / 1000} seconds, so the program may not be loaded. Try again.`,
+              ),
+            ),
+          LOAD_TIMEOUT_MS,
+        );
+        pendingLoads.set(id, { resolve, reject, timer });
+      });
       n.post({ type: 'load', id, image });
       await done;
     },

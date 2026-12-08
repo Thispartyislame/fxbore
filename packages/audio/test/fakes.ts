@@ -53,6 +53,8 @@ export class FakePlatform implements AudioPlatform {
   private createReleasers: (() => void)[] = [];
   /** How many times createHostNode has been called. */
   createCalls = 0;
+  /** The "worklet" swallows load requests and never replies (a stuck or dead processor). */
+  dropLoads = false;
   /** When set, openLiveInput rejects with it (once). */
   openError: Error | null = null;
   /** Hold openLiveInput until `releaseOpen()` (to test overlapping setSource calls). */
@@ -83,6 +85,7 @@ export class FakePlatform implements AudioPlatform {
     return {
       post: (msg) => {
         this.posted.push(msg);
+        if (this.dropLoads && msg.type === 'load') return;
         this.host!.handle(msg);
       },
       onMessage: (cb) => {
@@ -120,6 +123,11 @@ export class FakePlatform implements AudioPlatform {
         if (this.liveOpen === deviceId) this.liveOpen = null;
       },
     };
+  }
+
+  /** Deliver a message as if the worklet had posted it. */
+  fromWorklet(msg: FromWorklet): void {
+    this.listener?.(msg);
   }
 
   releaseCreate(): void {
