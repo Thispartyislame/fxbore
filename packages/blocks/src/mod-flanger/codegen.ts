@@ -8,6 +8,8 @@ import { emitMix } from '../util-mixer/codegen.ts';
 export const FL_DEPTH_MIN_MS = 0.5;
 export const FL_DEPTH_MAX_MS = 8;
 export const FL_FEEDBACK_MAX = 95;
+/** Top of the Speed param (the bound Speed register is F / FL_RATE_MAX). */
+export const FL_RATE_MAX = 5;
 
 /**
  * Flanger: a very short delay swept by an LFO, mixed with the dry sound, with feedback.
@@ -29,7 +31,7 @@ export function codegen(ctx: CodegenContext): void {
   const fb = ctx.param('feedback');
   const mix = ctx.param('mix');
   const depth = chorusDepth(ctx, ctx.param('depth'), FL_DEPTH_MAX_MS, 3);
-  const lfo = setupLfo(ctx, ctx.param('rate'));
+  const lfo = setupLfo(ctx, ctx.param('rate'), FL_RATE_MAX);
   const line = ctx.alloc('line', { cls: 'delay', size: depth.size, lifetime: 'persistent' });
   const emit = emitter(ctx);
 

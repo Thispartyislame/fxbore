@@ -117,8 +117,7 @@ export const modPhaser: BlockDef = {
       ],
       bindable: true,
       docs: {
-        what:
-          'Like the slow/fast switch on many phasers: Fast makes the swirl four times quicker than the Speed setting, so one flick jumps between a slow sweep and a fast, bubbly one.',
+        what: 'Like the slow/fast switch on many phasers: Fast makes the swirl four times quicker than the Speed setting, so one flick jumps between a slow sweep and a fast, bubbly one.',
         low: 'Normal: the swirl moves at the Speed you set.',
         mid: 'Put it on a switch to jump between your slow speed and four times that speed while you play.',
         high: 'Fast: four times the Speed, up to 20 Hz (Speed 5 Hz). 0.5 Hz becomes 2 Hz.',

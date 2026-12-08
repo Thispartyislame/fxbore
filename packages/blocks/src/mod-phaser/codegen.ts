@@ -1,6 +1,6 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { emitChoose, emitPick, emitZones } from '../shared/bound.ts';
+import { emitChoose, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, lfoCoefficient, s15, type Emit } from '../shared/fx.ts';
 import { RATE_MAX, RATE_MIN, setupLfo, type LfoHandle } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
@@ -140,7 +140,8 @@ export function codegen(ctx: CodegenContext): void {
  *   rate within 0.005% of the setting (a plain MULTRI r, c would be up to 2% off).
  * - Range on a control (2 zones, emitZones: 5 instructions, 1 register), Speed fixed: LFOn_F values for Normal
  *   and Fast preset in two registers as d = normal XOR fast and fast, then AND d, mask; XOR ACC32, fast
- *   (IS p.30-31) picks one bit-exactly; CPY_SC LFOn_F, ACC32. 3 instructions, 2 registers.
+ *   (IS p.30-31) picks one bit-exactly; CPY_SC LFOn_F, ACC32. 3 instructions, 2 registers. LFOn_F is also
+ *   preset to Normal for the very first sample.
  * - Both on controls: s = ANDI mask, 2 (IS p.31: 2 for Normal, 0 for Fast); X as above; SRA ACC32, k - 2;
  *   SRAR ACC32, s (IS p.17) shifts Normal down 2 more bits, so both choices equal the fixed-range code exactly.
  */
@@ -170,6 +171,10 @@ function phaserLfo(ctx: CodegenContext, emit: Emit, scratch: () => Operand): Lfo
     // (A1, ADR-012), as an integer preset; f is the same S.31 fraction the fixed Fast range presets.
     ctx.preset(d, (s31Bits(normal) ^ s31Bits(fast)) >>> 0, 'int');
     ctx.preset(f, fast, 'S.31');
+    // The LFO steps with LFOn_F before the program's first CPY_SC (UNVERIFIED on hardware; the emulator does
+    // this): start it at Normal, so Normal matches the fixed range exactly. With the range on Fast at power-up the
+    // first step is the Normal one, a phase offset of 3 Normal steps (2e-4 rad at 0.5 Hz), inaudible.
+    ctx.preset(freq, normal, 'S.31');
     emit('and', d, mask!);
     emit('xor', ACC, f);
     emit('cpy_sc', freq, ACC);

@@ -63,12 +63,13 @@ export const modTremolo: BlockDef = {
         low: 'Smooth (sine): the volume glides down and back up, a soft, wavy pulse.',
         mid: 'Put Shape on a switch to flip between a soft pulse and a hard chop while you play.',
         high: 'Square (hard on/off): the sound is full for half of each beat and cut for the other half. At 100% Depth it stops dead, like flicking a switch on and off very fast.',
-        sensibleRange: 'Smooth for a vintage amp feel; Square with Depth near 100% for a choppy, stuttering rhythm.',
+        sensibleRange:
+          'Smooth for a vintage amp feel; Square with Depth near 100% for a choppy, stuttering rhythm.',
       },
     },
   ],
-  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 22, 3 registers.
-  cost: { instructions: 22, coreRegs: 3, sineLfos: 1 },
+  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 24, 3 registers.
+  cost: { instructions: 24, coreRegs: 3, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',
@@ -88,7 +89,8 @@ export const modTremolo: BlockDef = {
         'far down it goes; Speed sets how fast the wave moves. Shape Square only looks at whether the wave is ' +
         'below or above the middle: below, the volume drops by Depth; above, it is full. That makes a hard ' +
         'on/off chop with the off and on halves exactly the same length.',
-      diagram: 'LFO wave -> (smooth, or square: below the middle?) -> (depth) -> volume;  In -> (x volume) -> Out',
+      diagram:
+        'LFO wave -> (smooth, or square: below the middle?) -> (depth) -> volume;  In -> (x volume) -> Out',
     },
     commonMistakes: [
       'Depth at 0% and wondering why nothing happens.',
