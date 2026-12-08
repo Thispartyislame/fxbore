@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ParamBinding, PatchGraph } from '@fxstudio/contracts';
 import { atRate, c, patch, run } from './harness.ts';
-import { chainOf, onPot, onSwitch, pots, potReading } from './bindable-harness.ts';
+import { chainOf, onPot, onSwitch, pots, potReading, switches } from './bindable-harness.ts';
 
 const log = (s: string) => console.log(s);
 const CARRIER = 500;
@@ -159,7 +159,7 @@ const CASES: Case[] = [
 
 const POTS = [0.1, 0.4, 1];
 
-describe('Speed on a pot reads the rate it says (within 0.1%)', () => {
+describe('Speed on a pot reads the rate it says (within 0.05% of the pot reading, 0.1% of the knob)', () => {
   for (const fs of [48000, 32000]) {
     for (const k of CASES) {
       it(`${k.name} at ${fs / 1000} kHz`, () => {
@@ -183,12 +183,101 @@ describe('Speed on a pot reads the rate it says (within 0.1%)', () => {
         }
         log(`SPEED ${k.name} @ ${fs / 1000} kHz: ${rows.join('; ')}`);
         for (const [got, setting, reading, p] of checks) {
-          // Against the knob position and against what the chip's 12-bit pot reading asks for (DS_V1 p.20).
-          expect(Math.abs(got / setting - 1), `${k.name} pot ${p}: ${got} vs ${setting}`).toBeLessThan(0.001);
-          expect(Math.abs(got / reading - 1), `${k.name} pot ${p}: ${got} vs ${reading}`).toBeLessThan(0.001);
+          // Against what the chip's 12-bit pot reading asks for (round(p * 4095) / 4096, DS_V1 p.20), and at the
+          // top (reading 4095/4096) against the knob's own top. In between, the reading itself is up to half a
+          // 12-bit step off the knob position (+0.09% at 0.1 of a 0.05..20 Hz pot), which is the pot, not the code.
+          expect(Math.abs(got / reading - 1), `${k.name} pot ${p}: ${got} vs ${reading}`).toBeLessThan(
+            0.0005,
+          );
+          if (p === 1)
+            expect(Math.abs(got / setting - 1), `${k.name} top: ${got} vs ${setting}`).toBeLessThan(0.001);
         }
       }, 60000);
     }
+  }
+});
+
+/** What a pot binding asks for at the chip's reading r of position p: the curves of emitShape (fx.ts). */
+function shaped(b: { min: number; max: number; curve: Curve; invert: boolean }, p: number): number {
+  const r = potReading(p);
+  const [a, z] = b.invert ? [b.max, b.min] : [b.min, b.max];
+  const f = b.curve === 'log' ? r * r : b.curve === 'antilog' ? 1 - (1 - r) * (1 - r) : r;
+  return a + (z - a) * f;
+}
+type Curve = 'linear' | 'log' | 'antilog';
+
+describe('Speed on a pot: the slow end, every curve, inverted (within 0.05%)', () => {
+  // The bottom of a binding is where the shape's offset (its S.15 immediate) mattered: 0.05 Hz of a 20 Hz top is
+  // 81.92 steps of 2^-15, so a plain ADDSI made it 1.1% slow. The UI's default curve for Speed is 'log'
+  // (defaultCurve in the app), which spends the first third of the pot below 2 Hz.
+  const BINDS: Array<[string, number, Curve, boolean, number]> = [
+    // [block, min, curve, invert, pot]
+    ['mod.tremolo', 0.05, 'linear', false, 0],
+    ['mod.tremolo', 0.2, 'linear', false, 0],
+    ['mod.tremolo', 0.05, 'log', false, 0.15],
+    ['mod.tremolo', 0.2, 'linear', true, 1],
+    ['mod.tremolo', 0.2, 'antilog', false, 0],
+    ['mod.tremolo', 0.3, 'log', true, 0.9],
+    ['mod.flanger', 0.1, 'linear', false, 0],
+    ['mod.flanger', 0.1, 'log', false, 0.1],
+    ['mod.phaser', 0.1, 'linear', true, 1],
+  ];
+  for (const fs of [48000, 32000]) {
+    it(`at ${fs / 1000} kHz`, () => {
+      const rows: string[] = [];
+      const checks: Array<[string, number, number]> = [];
+      for (const [type, min, curve, invert, p] of BINDS) {
+        const max = type === 'mod.tremolo' ? 20 : 5;
+        const b = { ...(onPot(0, min, max) as Extract<ParamBinding, { kind: 'pot' }>), curve, invert };
+        const want = shaped(b, p);
+        const params: Record<string, ParamBinding> =
+          type === 'mod.tremolo'
+            ? { rate: b, depth: c(50) }
+            : { rate: b, depth: c(1), feedback: c(0), mix: c(100) };
+        const g = atRate(chainOf(type, params), fs);
+        const skip = Math.round(fs / 4);
+        const n = skip + Math.round(fs * Math.max(3, 3.5 / want));
+        const out = run(g, { n, left: tone(fs), controls: pots(p) }).l;
+        const got = lfoHz(out, fs, skip, type === 'mod.tremolo' ? 'level' : 'phase');
+        const tag = `${type} ${min}..${max} ${curve}${invert ? ' inverted' : ''} pot ${p}`;
+        rows.push(
+          `${tag}: ${want.toFixed(4)} -> ${got.toFixed(4)} Hz (${((got / want - 1) * 100).toFixed(3)}%)`,
+        );
+        checks.push([tag, got, want]);
+      }
+      log(`SPEED low end @ ${fs / 1000} kHz: ${rows.join('; ')}`);
+      for (const [tag, got, want] of checks) expect(Math.abs(got / want - 1), tag).toBeLessThan(0.0005);
+    }, 120000);
+  }
+});
+
+describe('Speed on a switch: both settings (within 0.05%)', () => {
+  for (const fs of [48000, 32000]) {
+    it(`mod.tremolo 0.3 Hz off / 6 Hz on, mod.flanger 0.15 / 3 Hz, at ${fs / 1000} kHz`, () => {
+      const rows: string[] = [];
+      for (const [type, off, on] of [
+        ['mod.tremolo', 0.3, 6],
+        ['mod.flanger', 0.15, 3],
+      ] as const) {
+        for (const [sw, want] of [
+          [false, off],
+          [true, on],
+        ] as const) {
+          const params: Record<string, ParamBinding> =
+            type === 'mod.tremolo'
+              ? { rate: onSwitch(0, off, on), depth: c(50) }
+              : { rate: onSwitch(0, off, on), depth: c(1), feedback: c(0), mix: c(100) };
+          const skip = Math.round(fs / 4);
+          const n = skip + Math.round(fs * Math.max(3, 3.5 / want));
+          const controls = switches(sw);
+          const out = run(atRate(chainOf(type, params), fs), { n, left: tone(fs), controls }).l;
+          const got = lfoHz(out, fs, skip, type === 'mod.tremolo' ? 'level' : 'phase');
+          rows.push(`${type} switch ${sw ? 'on' : 'off'}: ${want} -> ${got.toFixed(4)} Hz`);
+          expect(Math.abs(got / want - 1), `${type} ${sw}`).toBeLessThan(0.0005);
+        }
+      }
+      log(`SPEED switch @ ${fs / 1000} kHz: ${rows.join('; ')}`);
+    }, 60000);
   }
 });
 

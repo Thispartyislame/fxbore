@@ -17,8 +17,10 @@ import type {
 import {
   choiceCount,
   dbToRatio,
+  emitRateShape,
   emitShape,
   isDbLevel,
+  isRateParam,
   normalizeBound,
   S15_MAX,
   type PresetFn,
@@ -287,7 +289,17 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       const dst: Operand = { sym: `${id}::param.${p.id}` };
       const startLen = code.length;
       code.push({ comment: `${p.label}: shape the control signal` });
-      if (emitShape(emit, src, dst, shape)) {
+      // An LFO rate keeps its slow end accurate: its offset may need an S.31 header preset (emitRateShape).
+      const constant = (value: number): Operand => {
+        const sym = `${id}::param.${p.id}.base`;
+        addRes({ sym, cls: 'coreReg', lifetime: 'persistent' });
+        presets.push({ sym, value, format: 'S.31' });
+        return { sym };
+      };
+      const shaped = isRateParam(w.type, p)
+        ? emitRateShape(emit, src, dst, shape, constant)
+        : emitShape(emit, src, dst, shape);
+      if (shaped) {
         addRes({ sym: dst.sym, cls: 'coreReg', lifetime: 'sample' });
         boundOperand.set(p.id, dst);
       } else {

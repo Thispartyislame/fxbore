@@ -1,8 +1,10 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { emitPick, emitZones } from '../shared/bound.ts';
+import { boundAsRate, emitPick, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
+
+boundAsRate('mod.tremolo', 'rate'); // Speed on a control: emitRateShape (bound.ts)
 
 /** The Shape options in order (index = option index of a bound Shape). */
 export const TREM_SHAPES = ['sine', 'square'] as const;
