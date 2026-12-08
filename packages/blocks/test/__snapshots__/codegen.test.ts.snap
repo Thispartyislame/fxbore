@@ -97,7 +97,73 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
       "op": "cpy_sc",
     },
     {
-      "comment": "LFO (sine) scaled to 0..1",
+      "comment": "LFO (sine or cosine, from a control) scaled to 0..1",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::phase1",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.waveform",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::phase1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::cos",
+        },
+        {
+          "sym": "n::lfo.C",
+        },
+      ],
+      "op": "cpy_cs",
     },
     {
       "args": [
@@ -109,6 +175,39 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
         },
       ],
       "op": "cpy_cs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::cos",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::phase1",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::cos",
+        },
+      ],
+      "op": "xor",
     },
     {
       "args": [
@@ -144,12 +243,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
       "op": "cpy_cc",
     },
   ],
-  "presets": [],
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "n::phase1",
+      "value": 0,
+    },
+  ],
   "resources": [
     {
       "cls": "sineLfo",
       "lifetime": "persistent",
       "sym": "n::lfo",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::phase1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::cos",
     },
   ],
 }
@@ -7797,15 +7912,37 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
 {
   "lines": [
     {
-      "comment": "Light 1 (USER0): on while the signal is at or above 50%",
+      "comment": "Light 1 (USER0): follows a signal or blinks with the tap tempo, picked by a control",
     },
     {
       "args": [
         {
-          "sym": "n::param.signal",
+          "sym": "n::mode1",
         },
         {
-          "imm": -0.5,
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.mode",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
         },
       ],
       "op": "addsi",
@@ -7815,8 +7952,247 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
         {
           "phys": "ACC32",
         },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::mode1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::beat",
+        },
+        {
+          "phys": "TAPTEMPO",
+        },
+      ],
+      "op": "cpy_cs",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::count",
+        },
+        {
+          "imm": 1,
+        },
+      ],
+      "op": "addi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::count",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "FLAGS",
+        },
+        {
+          "imm": 2,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 30,
+        },
+      ],
+      "op": "sl",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tapped",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::beat",
+        },
+        {
+          "sym": "n::count",
+        },
+      ],
+      "op": "sub",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -1,
+        },
+      ],
+      "op": "addi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::tapped",
+        },
+      ],
+      "op": "or",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
       ],
       "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::count",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::count",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::count",
+        },
+        {
+          "imm": 1,
+        },
+      ],
+      "op": "sl",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::beat",
+        },
+      ],
+      "op": "sub",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tapsign",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.signal",
+        },
+        {
+          "sym": "n::param.threshold",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::tapsign",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::mode1",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::tapsign",
+        },
+      ],
+      "op": "xor",
     },
     {
       "args": [
@@ -7830,8 +8206,45 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ou
       "op": "set",
     },
   ],
-  "presets": [],
-  "resources": [],
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "n::mode1",
+      "value": 0,
+    },
+    {
+      "format": "int",
+      "sym": "n::count",
+      "value": 0,
+    },
+  ],
+  "resources": [
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::mode1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::count",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::beat",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::tapped",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::tapsign",
+    },
+  ],
 }
 `;
 
@@ -11535,6 +11948,116 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
 {
   "lines": [
     {
+      "args": [
+        {
+          "sym": "n::invertL1",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.invertL",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::invertL1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::invertR1",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.invertR",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::invertR1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
       "comment": "Pan from control: equal-power curve",
     },
     {
@@ -11635,6 +12158,47 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
         },
       ],
       "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "neg",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "sym": "n::invertL1",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::invertL1",
+        },
+      ],
+      "op": "subs",
     },
     {
       "args": [
@@ -11749,6 +12313,47 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
     {
       "args": [
         {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "neg",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "sym": "n::invertR1",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::invertR1",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
           "sym": "n::out.r",
         },
         {
@@ -11758,8 +12363,34 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
       "op": "cpy_cc",
     },
   ],
-  "presets": [],
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "n::invertL1",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "n::invertR1",
+      "value": 0,
+    },
+  ],
   "resources": [
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::invertL1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::invertR1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::t",
+    },
     {
       "cls": "coreReg",
       "lifetime": "sample",

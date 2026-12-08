@@ -39,7 +39,7 @@ export const controlLfo: BlockDef = {
         { value: 'sine', label: 'Sine' },
         { value: 'cosine', label: 'Cosine (a quarter-cycle ahead)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Picks the smooth sine wave or the same wave a quarter of a cycle ahead (cosine).',
         low: 'Sine: starts in the middle and rises.',
@@ -49,7 +49,8 @@ export const controlLfo: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 1, sineLfos: 1 },
+  // Unbound: up to 6 instructions, 1 core register. Phase on a control: +7 and +2 (15 and 3 with Rate too).
+  cost: { instructions: 15, coreRegs: 3, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner:

@@ -1,5 +1,6 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
+import { choiceIndex, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, s15, type Emit } from '../shared/fx.ts';
 
 /** Equal-power pan law at pan p in -1..1: left = cos(theta), right = sin(theta), theta = (p + 1) * pi / 4. */
@@ -22,21 +23,33 @@ export function panCurve(u: number): number {
  *   MULTRI p, +-0.5; ADDSI ACC32, 0.5; CPY_CC u, ACC32                   (IS p.21, p.15, p.23)
  *   MULTRR u, u; MULTRI ACC32, -0.25; ADDSI ACC32, 0.75; MULTRR ACC32, u; SLS ACC32, 1   (IS p.20, p.21, p.15, p.16)
  *   MULTRR ACC32, in; [NEG ACC32]; CPY_CC out, ACC32                    (IS p.20, p.21, p.23)
+ * An invert on a control (a switch: off = normal, on = inverted; a pot: lower / upper half) gets a mask from
+ * emitZones (all ones while not inverted; 5 instructions, 1 register), and the side is made inverted (-x:
+ * MULTRI in, -g, or NEG) and then flipped back while the mask is set, bit-exactly and with no jump:
+ *   CPY_CC t, ACC32; XOR t, mask; SUBS ACC32, mask    (IS p.23, p.31, p.15): (-x XOR m) - m = x when m = -1
+ * (two's complement), -x when m = 0. +9 instructions per side and 1 shared temporary register.
  */
 export function codegen(ctx: CodegenContext): void {
   const input = ctx.input('in');
   const outL = ctx.output('l');
   const outR = ctx.output('r');
   const pan = ctx.param('pan');
-  const invL = ctx.paramValue('invertL') === true;
-  const invR = ctx.paramValue('invertR') === true;
   const emit = emitter(ctx);
+  /** false / true for a fixed invert, or the mask register (all ones = not inverted) for a controlled one. */
+  const invertOf = (id: string): boolean | Operand => {
+    const i = choiceIndex(ctx, id, [false, true]);
+    if (i !== undefined) return i === 1;
+    return emitZones(ctx, emit, ctx.param(id), 2, id)[0]!;
+  };
+  const invL = invertOf('invertL');
+  const invR = invertOf('invertR');
+  const t = typeof invL === 'object' || typeof invR === 'object' ? tempOf(ctx) : ACC;
 
   if (isImm(pan)) {
     const g = panGains(pan.imm / 100);
     ctx.comment(`Pan ${pan.imm}%: left x ${g.left.toFixed(4)}, right x ${g.right.toFixed(4)}`);
-    side(emit, input, outL, g.left, invL);
-    side(emit, input, outR, g.right, invR);
+    side(emit, input, outL, g.left, invL, t);
+    side(emit, input, outR, g.right, invR, t);
     return;
   }
   const u = ctx.alloc('u', { cls: 'coreReg', lifetime: 'sample' });
@@ -54,12 +67,38 @@ export function codegen(ctx: CodegenContext): void {
     emit('multrr', ACC, u);
     emit('sls', ACC, { imm: 1 });
     emit('multrr', ACC, input);
-    if (inv) emit('neg', ACC);
+    if (inv !== false) emit('neg', ACC);
+    if (typeof inv === 'object') flipBack(emit, inv, t);
     emit('cpy_cc', out, ACC);
   }
 }
 
-function side(emit: Emit, input: Operand, out: Operand, g: number, invert: boolean): void {
+function tempOf(ctx: CodegenContext): Operand {
+  return ctx.alloc('t', { cls: 'coreReg', lifetime: 'sample' });
+}
+
+/** ACC32 = -ACC32 back to +ACC32 while `mask` is all ones (see codegen). */
+function flipBack(emit: Emit, mask: Operand, t: Operand): void {
+  emit('cpy_cc', t, ACC);
+  emit('xor', t, mask);
+  emit('subs', ACC, mask);
+}
+
+function side(
+  emit: Emit,
+  input: Operand,
+  out: Operand,
+  g: number,
+  invert: boolean | Operand,
+  t: Operand,
+): void {
+  if (typeof invert === 'object') {
+    if (g >= 1 - 1e-12) emit('neg', input);
+    else emit('multri', input, { imm: -g });
+    flipBack(emit, invert, t);
+    emit('cpy_cc', out, ACC);
+    return;
+  }
   if (g >= 1 - 1e-12 && !invert) {
     emit('cpy_cc', out, input);
     return;

@@ -2,7 +2,8 @@
  * Helpers for the "every setting can follow a pot" audio tests (BINDABILITY.md in @fxstudio/blocks).
  */
 import type { ControlState, ParamBinding, PatchGraph } from '@fxstudio/contracts';
-import { patch, run, type RunOpts } from './harness.ts';
+import { createEmulator } from '@fxstudio/fxcore-core';
+import { build, FS, IDLE, patch, run, type RunOpts } from './harness.ts';
 
 export const dbr = (d: number) => 10 ** (d / 20);
 /** The chip reads a pot as 12 bits (DS_V1 p.20): position p reads round(p * 4095) / 4096. */
@@ -47,6 +48,28 @@ export function chainOf(type: string, params: Record<string, ParamBinding>): Pat
       ['b.out', 'out.l'],
     ],
   );
+}
+
+/** Run `n` samples of silence; returns light 1 after each sample (Emulator.userOutputs, see led-audio.test.ts). */
+export function light1(g: PatchGraph, n: number, controls: RunOpts['controls'] = []): boolean[] {
+  const { image } = build(g);
+  const e = createEmulator(FS);
+  let state: ControlState = { ...IDLE };
+  const pending = [...(controls ?? [])].sort((a, b) => a.at - b.at);
+  e.setControls(state);
+  e.load(image);
+  const zero = new Float32Array(1);
+  const out = new Float32Array(1);
+  const res: boolean[] = [];
+  for (let i = 0; i < n; i++) {
+    while (pending.length && pending[0]!.at <= i) {
+      state = { ...state, ...pending.shift()!.set };
+      e.setControls(state);
+    }
+    e.process(zero, zero, out, out, 1);
+    res.push(e.userOutputs()[0]);
+  }
+  return res;
 }
 
 /** Pots 1..6 at the given positions from sample 0. */

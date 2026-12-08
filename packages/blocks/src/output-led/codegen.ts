@@ -11,7 +11,8 @@
 // - the pins' state before the program first writes them (the program header has USR0/USR1 bits, SFR word 11
 //   per "Communicating with the FXCore"; their position is not documented, so we never preset them).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { ACC, isImm, s15 } from '../shared/fx.ts';
+import { choiceIndex, emitPick, emitZones } from '../shared/bound.ts';
+import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import { chipIndex } from '../shared/numbering.ts';
 
 const SFR_TAPTEMPO: Operand = { phys: 'TAPTEMPO' }; // SFR 45: samples between the last two taps (IS p.41, p.47)
@@ -47,53 +48,104 @@ function userSel(n: number): Operand {
  *   FXCore"), which the official assembler sets to 0 unless a program presets it; T = 0 keeps the light dark.
  *   Taps further apart than MAXTEMPO samples start over (IS p.47); its header default is 32767, about 0.68 s at
  *   48 kHz, and no block changes it yet. Integer counting: n never exceeds T.
+ *
+ * Turn-on point on a control (register thr, 0..1): follow uses SUBS sig, thr (IS p.15) in place of the ADDSI,
+ * the same count. With a fixed Signal s it is ADDSI thr, -s (IS p.15), negative (lit) while thr < s: at exactly
+ * thr = s the light stays dark where a fixed point would light it (one S.15 step).
+ * Mode on a control (a switch: off = follow, on = tap; a pot: lower / upper half): emitZones (5 instructions, 1
+ * register), then both modes run every sample (so the tap counter keeps time while following), the tap result is
+ * kept in a register, and emitPick (XOR/AND/XOR, IS p.31, p.30) chooses it or the follow result before the
+ * [INV] and SET. Worst case 33 instructions, 5 core registers.
  */
 export function codegen(ctx: CodegenContext): void {
   const n = chipIndex(ctx.paramValue('led'), 2); // user number 1..2 -> USER0..USER1
-  const mode = String(ctx.paramValue('mode') ?? 'follow');
+  const modeIdx = choiceIndex(ctx, 'mode', ['follow', 'tap']);
   const invert = ctx.paramValue('invert') === true;
   const sel = userSel(n);
+  const light = `Light ${n + 1} (USER${n})`;
 
-  if (mode === 'tap') {
-    ctx.comment(`Light ${n + 1} (USER${n}): blinks with the tap tempo${invert ? ', inverted' : ''}`);
-    const count = ctx.alloc('count', { cls: 'coreReg', lifetime: 'persistent' });
-    const t = ctx.alloc('beat', { cls: 'coreReg', lifetime: 'sample' });
-    const m = ctx.alloc('tapped', { cls: 'coreReg', lifetime: 'sample' });
-    ctx.preset(count, 0, 'int');
-    ctx.emit('cpy_cs', t, SFR_TAPTEMPO);
-    ctx.emit('addi', count, { imm: 1 });
-    ctx.emit('cpy_cc', count, ACC);
-    ctx.emit('andi', FLAGS, { imm: TAPPE });
-    ctx.emit('sl', ACC, { imm: 30 });
-    ctx.emit('cpy_cc', m, ACC);
-    ctx.emit('sub', t, count);
-    ctx.emit('addi', ACC, { imm: -1 });
-    ctx.emit('or', ACC, m);
-    ctx.emit('sra', ACC, { imm: 31 });
-    ctx.emit('inv', ACC);
-    ctx.emit('and', ACC, count);
-    ctx.emit('cpy_cc', count, ACC);
-    ctx.emit('sl', count, { imm: 1 });
-    ctx.emit('sub', ACC, t);
+  if (modeIdx === undefined) {
+    ctx.comment(`${light}: follows a signal or blinks with the tap tempo, picked by a control`);
+    const emit = emitter(ctx);
+    const [below] = emitZones(ctx, emit, ctx.param('mode'), 2, 'mode');
+    emitTap(ctx);
+    const tapSign = ctx.alloc('tapsign', { cls: 'coreReg', lifetime: 'sample' });
+    ctx.emit('cpy_cc', tapSign, ACC);
+    if (emitFollow(ctx, false) === 'dark') ctx.emit('inv', ACC);
+    emitPick(emit, below!, ACC, tapSign);
     if (invert) ctx.emit('inv', ACC);
     ctx.emit('set', sel, ACC);
     return;
   }
-
-  const signal = ctx.param('signal');
-  const threshold = Math.min(99, Math.max(1, Number(ctx.paramValue('threshold') ?? 50))) / 100;
-  if (isImm(signal)) {
-    const lit = signal.imm / 100 >= threshold !== invert;
-    ctx.comment(`Light ${n + 1} (USER${n}): always ${lit ? 'on' : 'off'}`);
-    ctx.emit('andi', ACC, { imm: 0 });
-    if (lit) ctx.emit('inv', ACC);
+  if (modeIdx === 1) {
+    ctx.comment(`${light}: blinks with the tap tempo${invert ? ', inverted' : ''}`);
+    emitTap(ctx);
+    if (invert) ctx.emit('inv', ACC);
     ctx.emit('set', sel, ACC);
     return;
   }
-  ctx.comment(
-    `Light ${n + 1} (USER${n}): on while the signal is ${invert ? 'below' : 'at or above'} ${Math.round(threshold * 100)}%`,
-  );
-  ctx.emit('addsi', signal, { imm: s15(-threshold) });
-  if (!invert) ctx.emit('inv', ACC);
+  const sign = emitFollow(ctx, invert, light);
+  if (sign === 'dark' && !invert) ctx.emit('inv', ACC);
+  if (sign === 'lit' && invert) ctx.emit('inv', ACC);
   ctx.emit('set', sel, ACC);
+}
+
+/** Tap mode, up to ACC32 = 2n - T: the sign bit is set (lit) in the first half of the beat. */
+function emitTap(ctx: CodegenContext): void {
+  const count = ctx.alloc('count', { cls: 'coreReg', lifetime: 'persistent' });
+  const t = ctx.alloc('beat', { cls: 'coreReg', lifetime: 'sample' });
+  const m = ctx.alloc('tapped', { cls: 'coreReg', lifetime: 'sample' });
+  ctx.preset(count, 0, 'int');
+  ctx.emit('cpy_cs', t, SFR_TAPTEMPO);
+  ctx.emit('addi', count, { imm: 1 });
+  ctx.emit('cpy_cc', count, ACC);
+  ctx.emit('andi', FLAGS, { imm: TAPPE });
+  ctx.emit('sl', ACC, { imm: 30 });
+  ctx.emit('cpy_cc', m, ACC);
+  ctx.emit('sub', t, count);
+  ctx.emit('addi', ACC, { imm: -1 });
+  ctx.emit('or', ACC, m);
+  ctx.emit('sra', ACC, { imm: 31 });
+  ctx.emit('inv', ACC);
+  ctx.emit('and', ACC, count);
+  ctx.emit('cpy_cc', count, ACC);
+  ctx.emit('sl', count, { imm: 1 });
+  ctx.emit('sub', ACC, t);
+}
+
+/**
+ * Follow mode into ACC32. Returns what its sign bit means: 'lit' (set while lit), 'dark' (set while dark), or
+ * 'final' when Signal and Turn-on point are both fixed: then ACC32 is already the finished value, `invert`
+ * included (ANDI ACC32, 0 and [INV], as before). `light` names the light for the comment.
+ */
+function emitFollow(ctx: CodegenContext, invert: boolean, light?: string): 'lit' | 'dark' | 'final' {
+  const signal = ctx.param('signal');
+  const thrOp = ctx.param('threshold');
+  const thrValue = ctx.paramValue('threshold');
+  const thrBound = thrValue === undefined && !isImm(thrOp);
+  const threshold = Math.min(99, Math.max(1, Number(thrValue ?? 50))) / 100;
+  const say = (s: string) => {
+    if (light) ctx.comment(`${light}: ${s}`);
+  };
+  if (isImm(signal) && !thrBound) {
+    const lit = signal.imm / 100 >= threshold !== invert;
+    say(`always ${lit ? 'on' : 'off'}`);
+    ctx.emit('andi', ACC, { imm: 0 });
+    if (lit) ctx.emit('inv', ACC);
+    return light ? 'final' : 'lit';
+  }
+  const below = invert ? 'below' : 'at or above';
+  if (isImm(signal)) {
+    say(`on while the point set by a control is ${invert ? 'at or above' : 'below'} ${signal.imm}%`);
+    ctx.emit('addsi', thrOp, { imm: s15(-signal.imm / 100) });
+    return 'lit';
+  }
+  if (thrBound) {
+    say(`on while the signal is ${below} the point set by a control`);
+    ctx.emit('subs', signal, thrOp);
+  } else {
+    say(`on while the signal is ${below} ${Math.round(threshold * 100)}%`);
+    ctx.emit('addsi', signal, { imm: s15(-threshold) });
+  }
+  return 'dark';
 }
