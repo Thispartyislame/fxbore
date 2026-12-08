@@ -18,7 +18,7 @@ export const dynAsym: BlockDef = {
       max: ASYM_DRIVE_MAX,
       default: 12,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How hard the sound is pushed into the clipper. More drive means more distortion.',
         low: '0 to 6 dB: mostly clean, with a little warmth on loud notes.',
@@ -36,7 +36,7 @@ export const dynAsym: BlockDef = {
       max: ASYM_BIAS_MAX,
       default: 25,
       step: 1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How lopsided the clipping is: how much sooner the top of the wave hits the ceiling than the bottom.',
         low: '0%: both halves clip the same, like the plain Drive block.',
@@ -64,7 +64,8 @@ export const dynAsym: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 18, coreRegs: 4 },
+  // Unbound: 18 instructions, 4 core registers. Drive and Bias on controls: 26 and 5.
+  cost: { instructions: 26, coreRegs: 5 },
   codegen,
   breaksCycles: true,
   docs: {

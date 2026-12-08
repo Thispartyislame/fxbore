@@ -1,5 +1,5 @@
 import type { BlockDef } from '@fxstudio/contracts';
-import { codegen } from './codegen.ts';
+import { codegen, DRIVE_MAX_DB } from './codegen.ts';
 
 export const dynDrive: BlockDef = {
   type: 'dyn.drive',
@@ -15,10 +15,10 @@ export const dynDrive: BlockDef = {
       kind: 'number',
       unit: 'dB',
       min: 0,
-      max: 36,
+      max: DRIVE_MAX_DB,
       default: 12,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How hard the sound is pushed into the clipper. More drive means more distortion.',
         low: '0 to 6 dB: clean to slightly warm, only the loudest notes get rounded off.',
@@ -46,7 +46,8 @@ export const dynDrive: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 10, coreRegs: 2 },
+  // Unbound: 10 instructions. Drive on a control: 13 (EXP2 gain).
+  cost: { instructions: 13, coreRegs: 2 },
   codegen,
   docs: {
     oneLiner: 'Adds warm, crunchy distortion by squashing the loudest parts of the sound.',

@@ -6,48 +6,9 @@
  * LOG2/EXP2 rounding on the chip is UNVERIFIED (STATUS question 3); these numbers are the emulator's.
  */
 import { describe, expect, it } from 'vitest';
-import type { ControlState, ParamBinding, PatchGraph } from '@fxstudio/contracts';
-import { c, db, FS, last, patch, run, type RunOpts } from './harness.ts';
-
-const dbr = (d: number) => 10 ** (d / 20);
-/** The chip reads a pot as 12 bits (DS_V1 p.20): position p reads round(p * 4095) / 4096. */
-const potReading = (p: number) => Math.round(p * 4095) / 4096;
-const maxAbsDiff = (a: number[], b: number[]) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i]!)), 0);
-
-/** Pot `index` (0-based) as a sugar binding over min..max, linear, no smoothing. */
-export const onPot = (index: number, min: number, max: number): ParamBinding => ({
-  kind: 'pot',
-  index: index as 0,
-  min,
-  max,
-  curve: 'linear',
-  smoothingMs: 0,
-  invert: false,
-});
-
-/** Engineering value a linear pot binding gives at position p. */
-export const atPot = (min: number, max: number, p: number) => min + (max - min) * potReading(p);
-
-/** In.l -> block -> Out.l. */
-function chainOf(type: string, params: Record<string, ParamBinding>): PatchGraph {
-  return patch(
-    [
-      ['in', 'io.input'],
-      ['b', type, params],
-      ['out', 'io.output'],
-    ],
-    [
-      ['in.l', 'b.in'],
-      ['b.out', 'out.l'],
-    ],
-  );
-}
-
-/** Pots 1..6 at the given positions from sample 0. */
-export const pots = (...ps: number[]): RunOpts['controls'] => {
-  const all = [0, 0, 0, 0, 0, 0].map((v, i) => ps[i] ?? v) as ControlState['pots'];
-  return [{ at: 0, set: { pots: all } }];
-};
+import type { ParamBinding } from '@fxstudio/contracts';
+import { c, db, FS, last, run } from './harness.ts';
+import { atPot, chainOf, dbr, maxAbsDiff, onPot, potReading, pots } from './bindable-harness.ts';
 
 describe('dyn.compressor: every setting on a pot', () => {
   interface Comp {
