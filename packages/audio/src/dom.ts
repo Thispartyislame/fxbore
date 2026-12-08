@@ -2,12 +2,15 @@
  * Main-thread Web Audio glue. This is the only file (with worklet-processor.ts on the audio-thread side) that
  * touches browser APIs; keep it thin. Nothing here runs at import time, so Node tests can import the package.
  */
-import type { AudioEngine } from '@fxstudio/contracts';
+import type { AudioInputDevice } from '@fxstudio/contracts';
 import {
+  LiveInputError,
   createAudioEngineWithPlatform,
   type AudioPlatform,
   type HostNode,
+  type LiveAudioEngine,
   type LiveInput,
+  type LiveInputChoice,
 } from './engine.ts';
 import {
   PROCESSOR_NAME,
@@ -15,6 +18,7 @@ import {
   type FromWorklet,
   type HostProcessorOptions,
 } from './protocol.ts';
+import { routeLiveInput } from './routing.ts';
 
 export interface DomEngineOptions extends Omit<HostProcessorOptions, 'factoryId'> {
   /**
@@ -27,6 +31,83 @@ export interface DomEngineOptions extends Omit<HostProcessorOptions, 'factoryId'
 /** Host node that also exposes the underlying Web Audio node, so live input can be routed into it. */
 interface DomHostNode extends HostNode {
   audioNode: AudioWorkletNode;
+}
+
+/** The constraints a guitar DI needs: no voice processing, both channels if the device has them. */
+export function liveConstraints(deviceId: string): MediaTrackConstraints {
+  return {
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+    // Ask for two channels so input 2 is reachable; a mono device still opens (ideal, not exact).
+    channelCount: { ideal: 2 },
+  };
+}
+
+function mediaDevices(): MediaDevices {
+  const md = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
+  if (!md?.getUserMedia || !md.enumerateDevices)
+    throw new LiveInputError(
+      'unsupported',
+      'This window cannot use audio inputs (no access to audio devices).',
+    );
+  return md;
+}
+
+/** Map getUserMedia's DOMException names to our codes, in plain words. */
+export function toLiveInputError(e: unknown): LiveInputError {
+  if (e instanceof LiveInputError) return e;
+  const name = (e as { name?: string } | null)?.name ?? '';
+  switch (name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return new LiveInputError(
+        'permission-denied',
+        'FXCore Studio is not allowed to use audio inputs. Allow microphone access for it in your system settings, then try again.',
+        e,
+      );
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return new LiveInputError(
+        'not-found',
+        'That audio interface was not found. Check that it is plugged in, then pick it again.',
+        e,
+      );
+    case 'NotReadableError':
+    case 'AbortError':
+      return new LiveInputError(
+        'busy',
+        'The audio interface could not be started. Close other apps that use it, or unplug it and plug it back in.',
+        e,
+      );
+    default:
+      return new LiveInputError(
+        'unknown',
+        `The audio input could not be opened (${e instanceof Error ? e.message : String(e)}).`,
+        e,
+      );
+  }
+}
+
+/**
+ * Audio inputs with labels. Until the page has been granted audio input once, browsers hide the labels (and
+ * Chromium also hides the ids, listing one placeholder entry with deviceId ''). So when every label is empty
+ * we ask for access once (this is what shows the permission prompt), stop that stream at once, and list again.
+ */
+export async function listAudioInputs(media: MediaDevices): Promise<AudioInputDevice[]> {
+  const inputs = async () => (await media.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  let list = await inputs();
+  if (list.length === 0 || list.every((d) => d.label === '')) {
+    try {
+      const s = await media.getUserMedia({ audio: true });
+      for (const t of s.getTracks()) t.stop();
+    } catch (e) {
+      throw toLiveInputError(e);
+    }
+    list = await inputs();
+  }
+  return list.map((d) => ({ deviceId: d.deviceId, label: d.label }));
 }
 
 function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform {
@@ -72,24 +153,59 @@ function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform
       return channels;
     },
 
-    async openLiveInput(deviceId: string, hostNode: HostNode): Promise<LiveInput> {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          deviceId: deviceId ? { exact: deviceId } : undefined,
-          // A guitar DI must reach the emulator untouched.
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
+    async openLiveInput(deviceId: string, hostNode: HostNode, input: LiveInputChoice): Promise<LiveInput> {
+      const media = mediaDevices();
+      let stream: MediaStream;
+      try {
+        stream = await media.getUserMedia({ audio: liveConstraints(deviceId) });
+      } catch (e) {
+        throw toLiveInputError(e);
+      }
+      const track = stream.getAudioTracks()[0];
       const src = ctx.createMediaStreamSource(stream);
-      src.connect((hostNode as DomHostNode).audioNode);
+      const routing = routeLiveInput(
+        ctx,
+        src,
+        (hostNode as DomHostNode).audioNode,
+        track?.getSettings().channelCount,
+      );
+      routing.setInput(input);
+      let closed = false;
+      let ended: (() => void) | null = null;
+      const onTrackEnded = () => {
+        if (!closed) ended?.();
+      };
+      track?.addEventListener('ended', onTrackEnded);
       return {
+        channels: routing.channels,
+        label: track?.label ?? '',
+        setInput: (i) => routing.setInput(i),
+        latencySec() {
+          // `latency` is a MediaTrackSettings member in Chromium (WebView2); other engines may omit it.
+          const l = (track?.getSettings() as { latency?: number } | undefined)?.latency;
+          return typeof l === 'number' ? l : null;
+        },
+        onEnded(cb) {
+          ended = cb;
+        },
         close() {
-          src.disconnect();
+          if (closed) return;
+          closed = true;
+          track?.removeEventListener('ended', onTrackEnded);
+          routing.disconnect();
           for (const t of stream.getTracks()) t.stop();
         },
       };
+    },
+
+    listInputs: () => listAudioInputs(mediaDevices()),
+
+    outputLatency() {
+      const c = ctx as AudioContext & { outputLatency?: number };
+      const base = typeof c.baseLatency === 'number' ? c.baseLatency : null;
+      // outputLatency only means something while the context runs (Chromium reports 0 before that).
+      const out = c.state === 'running' && typeof c.outputLatency === 'number' ? c.outputLatency : null;
+      return { baseSec: base, outputSec: out };
     },
 
     resume: () => ctx.resume(),
@@ -97,12 +213,12 @@ function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform
   };
 }
 
-/** Contract entry point (`@fxstudio/audio` → `createAudioEngine`). */
+/** Contract entry point (`@fxstudio/audio` → `createAudioEngine`). Returns the contract plus A4's extras. */
 export function createAudioEngine(
   ctx: AudioContext,
   emulatorFactory: EmulatorFactory,
   opts: DomEngineOptions = {},
-): AudioEngine {
+): LiveAudioEngine {
   const { workletUrl, ...hostOpts } = opts;
   const url = workletUrl ?? new URL('./worklet-processor.ts', import.meta.url).href;
   return createAudioEngineWithPlatform(createDomPlatform(ctx, url), emulatorFactory, hostOpts);

@@ -26,12 +26,16 @@ export type ToWorklet =
   | { type: 'source'; source: WorkletSource }
   | { type: 'controls'; controls: ControlState }
   | { type: 'monitor'; mode: 'wet' | 'dry' }
-  | { type: 'run'; running: boolean };
+  | { type: 'run'; running: boolean }
+  /** Live input trim (ADR-018): linear gain applied to the `input` source before the emulator. */
+  | { type: 'inputGain'; gain: number };
 
 export type FromWorklet =
   | { type: 'loaded'; id: number }
   | { type: 'error'; id?: number; message: string }
   | { type: 'meter'; meter: Meter }
+  /** Live input level after the trim, before the emulator (ADR-018). Sent only while the source is `input`. */
+  | { type: 'inputMeter'; meter: Meter }
   | { type: 'scope'; l: Float32Array; r: Float32Array }
   | { type: 'leds'; leds: [boolean, boolean] };
 
