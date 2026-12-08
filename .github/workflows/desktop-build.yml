@@ -6,8 +6,7 @@ name: Desktop build
 on:
   workflow_dispatch:
   push:
-    # agent/a4-live-input: temporary, to build the live-input branch (remove before merging to main).
-    branches: [agent/a4-desktop-build, agent/a4-live-input]
+    branches: [agent/a4-desktop-build]
 permissions:
   contents: read
 concurrency:
