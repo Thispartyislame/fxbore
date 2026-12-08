@@ -249,12 +249,10 @@ describe('mod.phaser: Speed and Speed range', () => {
   });
 });
 
-describe('mod.flanger: Speed on a pot follows 0.05..5 Hz (it used to run 4x fast)', () => {
-  it('pot 0.4 gives about 2 Hz, within the S.15 step of the 5 Hz LFO coefficient', () => {
+describe('mod.flanger: Speed on a pot follows 0.05..5 Hz (it used to run 4x fast, then 2.1% slow)', () => {
+  it('pot 0.4 gives the 2.03 Hz it says (setupLfo scales the coefficient up by 2^k, then SRA k)', () => {
     const p = 0.4;
-    // MULTRI rate, LFOn_F(5 Hz): 21.4 S.15 steps at 48 kHz, truncated to 21 by the assembler (ADR-012).
-    const steps = (2 * Math.PI * 5 * 32768) / FS;
-    const want = atPot(0.05, 5, p) * (Math.floor(steps) / steps);
+    const want = atPot(0.05, 5, p);
     const out = run(
       chainOf('mod.flanger', { rate: onPot(0, 0.05, 5), depth: c(3), feedback: c(0), mix: c(50) }),
       { n: FS * 6, left: sine(1000, 0.3), controls: pots(p) },
@@ -263,7 +261,7 @@ describe('mod.flanger: Speed on a pot follows 0.05..5 Hz (it used to run 4x fast
     log(
       `mod.flanger Speed on Pot 1 at ${p}: ${got.toFixed(4)} Hz (setting ${atPot(0.05, 5, p).toFixed(4)} Hz)`,
     );
-    expect(Math.abs(got / want - 1)).toBeLessThan(0.002);
+    expect(Math.abs(got / want - 1)).toBeLessThan(0.001);
   });
 });
 
@@ -311,11 +309,9 @@ describe('mod.tremolo: Square shape', () => {
   });
 
   it('Speed and Depth on pots work with Square (the top of the Depth pot silences to -144 dB)', () => {
-    // A bound Speed is an S.15 multiple of the 20 Hz LFO coefficient (setupLfo), truncated by the assembler:
-    // 85 steps instead of 85.8 at 48 kHz, so 0.9% slow. That is the shared 0-20 Hz Speed path (Smooth too).
-    const want =
-      atPot(0.05, 20, 0.25) *
-      (Math.floor((2 * Math.PI * 20 * 32768) / FS) / ((2 * Math.PI * 20 * 32768) / FS));
+    // A bound Speed used to be 0.9% slow (the 20 Hz LFO coefficient alone is 85.8 S.15 steps, truncated to 85);
+    // setupLfo now scales it up by 2^k first (speed-accuracy.test.ts).
+    const want = atPot(0.05, 20, 0.25);
     const v = env({ rate: onPot(0, 0.05, 20), depth: onPot(1, 0, 100) }, FS * 4, pots(0.25, 1));
     const m = measure(v);
     const off = Math.max(...v.filter((x) => x < 0.49).map(Math.abs));

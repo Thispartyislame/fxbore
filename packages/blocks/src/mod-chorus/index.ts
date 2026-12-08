@@ -67,7 +67,7 @@ export const modChorus: BlockDef = {
     },
   ],
   // Unbound: up to 9 instructions. Depth on a control: +4 (MULTRI/ADDSI/SR/SL/CPY_CC instead of WRDLD), line sized for 20 ms.
-  cost: { instructions: 13, coreRegs: 1, delayWords: 962, sineLfos: 1 },
+  cost: { instructions: 14, coreRegs: 1, delayWords: 962, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

@@ -102,6 +102,73 @@ function variants(def: BlockDef): Array<{ name: string; graph: PatchGraph }> {
   return [...out, ...out.map((v) => at(32000, v)), at(24000, out[0]!), at(44100, out[0]!)];
 }
 
+/**
+ * Binding shapes with their own code paths in lowering: Speed's emitRateShape on every curve, inverted, and with
+ * a narrow span (ADDI, ADDSI -1.0, SRA), and times on tap tempo outside the tap block's 50..680 ms.
+ */
+function shapeVariants(): Array<{ name: string; graph: PatchGraph }> {
+  const pot = (
+    min: number,
+    max: number,
+    curve: 'linear' | 'log' | 'antilog',
+    invert: boolean,
+  ): ParamBinding => ({
+    kind: 'pot',
+    index: 0,
+    min,
+    max,
+    curve,
+    smoothingMs: 0,
+    invert,
+  });
+  const tap = (min: number, max: number): ParamBinding => ({
+    kind: 'tap',
+    min,
+    max,
+    curve: 'linear',
+    smoothingMs: 0,
+    invert: false,
+  });
+  const one = (type: string, params: Record<string, ParamBinding>): PatchGraph =>
+    patch(
+      [
+        ['in', 'io.input'],
+        ['b', type, params],
+        ['out', 'io.output'],
+      ],
+      [
+        ['in.l', 'b.in'],
+        ['b.out', 'out.l'],
+      ],
+    );
+  const out: Array<{ name: string; graph: PatchGraph }> = [];
+  for (const [type, max] of [
+    ['mod.tremolo', 20],
+    ['mod.flanger', 5],
+    ['mod.phaser', 5],
+  ] as const)
+    for (const curve of ['linear', 'log', 'antilog'] as const)
+      for (const invert of [false, true]) {
+        out.push({
+          name: `${type}-speed-${curve}-${invert}`,
+          graph: one(type, { rate: pot(0.05, max, curve, invert) }),
+        });
+        out.push({
+          name: `${type}-speed-narrow-${curve}-${invert}`,
+          graph: one(type, { rate: pot(1, 1.5, curve, invert) }),
+        });
+      }
+  out.push({ name: 'time.comb-tap', graph: one('time.comb', { time: tap(1, 25) }) });
+  out.push({ name: 'dyn.compressor-tap', graph: one('dyn.compressor', { release: tap(10, 2000) }) });
+  return [
+    ...out,
+    ...out.map((v) => ({
+      name: `${v.name}@32000`,
+      graph: { ...v.graph, globals: { ...v.graph.globals, sampleRate: 32000 } },
+    })),
+  ];
+}
+
 function runOfficial(dir: string, name: string): Promise<void> {
   return new Promise((resolve) => {
     execFile('dotnet', [OFFICIAL_ASM, '-a', `${name}.fxc`], { cwd: dir, timeout: 60000 }, () => resolve());
@@ -148,8 +215,8 @@ describe('every block variant is accepted by the official assembler, byte-identi
   }
   it('all blocks', { timeout: 900_000 }, async () => {
     const programs = new Map<string, string>();
-    for (const def of BLOCKS.values()) {
-      for (const v of variants(def)) {
+    for (const vs of [...[...BLOCKS.values()].map(variants), shapeVariants()]) {
+      for (const v of vs) {
         const lowered = lower(v.graph, BLOCKS);
         expect(
           lowered.diagnostics.filter((d) => d.severity === 'error'),

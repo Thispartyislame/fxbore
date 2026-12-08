@@ -2,7 +2,17 @@
 // brief §4.2). Every instruction is cited to "FX Core Instruction Set" v1.2 (IS) by page. Research and the
 // per-param table: packages/blocks/BINDABILITY.md.
 import type { CodegenContext, Operand, ParamDef } from '@fxstudio/contracts';
-import { ACC, dbToRatio, isImm, msToSamples, paramScale, s15, type Emit } from './fx.ts';
+import {
+  ACC,
+  dbToRatio,
+  emitShape,
+  isImm,
+  msToSamples,
+  paramScale,
+  s15,
+  type Emit,
+  type Shape,
+} from './fx.ts';
 
 /**
  * Bound dB params normally reach codegen as a linear ratio 10^(dB/20), which a register can only hold up to
@@ -369,4 +379,93 @@ export function chorusDepth(
       emit('cpy_cc', { phys: 'R15' }, ACC);
     },
   };
+}
+
+/**
+ * Params whose bound value is an LFO rate (Speed), keyed `${blockType}.${paramId}`. Lowering shapes them with
+ * emitRateShape instead of emitShape, so the slow end of a binding is as accurate as the fast end.
+ */
+const RATE = new Set<string>();
+
+/** Mark `${type}.${param}` as an LFO rate (see RATE). Called by block modules at load time. */
+export function boundAsRate(type: string, param: string): void {
+  RATE.add(`${type}.${param}`);
+}
+
+export function isRateParam(type: string, p: ParamDef): boolean {
+  return RATE.has(`${type}.${p.id}`);
+}
+
+/** The value of the S.15 immediate the official assembler makes of `v`: truncate(v * (2^31 - 1)) >> 16 (ADR-012). */
+export function s15Encoded(v: number): number {
+  return Math.floor(Math.trunc(s15(v) * (2 ** 31 - 1)) / 65536) / 32768;
+}
+
+/**
+ * The binding shape of an LFO rate (the same curves as emitShape: dst = a + (b - a) * g(src), g = s, s^2 or
+ * 1 - (1 - s)^2, a and b swapped by invert), written so the error is a fraction of the VALUE, not of full scale.
+ * emitShape adds its offset with ADDSI, whose step is 2^-15 of full scale (IS p.15): 0.05 Hz of a 20 Hz top is
+ * 81.92 steps, truncated to 81 by the assembler (ADR-012), so the slow end of a pot ran 1.1% slow; an inverted or
+ * antilog curve, which reaches its slow end through a truncated scale, up to 0.8%. Here, with m the end nearer
+ * zero (the slow end) and dst = m + span * h, h the curve measured from m:
+ *   h or -h, exactly: s as is; s^2 by MULTRR src, src (IS p.20); 1 - s as s - 1 by ADDSI src, -1.0 (IS p.15;
+ *     -1.0 is exact in S.15, IS p.11); 1 - s^2 as s^2 - 1; (1 - s)^2 by ADDSI src, -1.0 then MULTRR ACC32, ACC32.
+ *   MULTRI ACC32, +-span * 2^j  (IS p.21)  j as large as S.15 allows, so the scale keeps 15 bits
+ *   SRA ACC32, j                (IS p.17)  only if j > 0
+ *   ADDI ACC32, r               (IS p.14)  r = m - k * 2^-15 in S.31 LSBs, |r| <= 2^15 (a signed 16-bit integer,
+ *                                          modulo, but ACC32 is far from full scale here); skipped if under 0.01%
+ *   ADDSI ACC32, k * 2^-15      (IS p.15)  k = m rounded to S.15 (saturating, so the sum never wraps)
+ *   CPY_CC dst, ACC32           (IS p.23)
+ * so m lands to 1 LSB of S.31 with no register. Against emitShape: +1 instruction (the ADDI) for a plain or log
+ * curve from the slow end, +1 more when inverted or antilog (the 1 - s step) and when the span is under 0.49 of
+ * full scale (the SRA). Returns false, emitting nothing, for the identity. Falls back to emitShape for a negative
+ * value or a span of 1 or more (no rate binding has one).
+ */
+export function emitRateShape(emit: Emit, src: Operand, dst: Operand, shape: Shape): boolean {
+  let a = shape.lo;
+  let b = shape.hi;
+  if (shape.invert) [a, b] = [b, a];
+  if (shape.taper === 'linear' && a === 0 && b === 1) return false;
+  const fromA = Math.abs(a) <= Math.abs(b);
+  const m = fromA ? a : b;
+  const span = fromA ? b - a : a - b;
+  if (a < 0 || b < 0 || span === 0 || Math.abs(span) >= 1) return emitShape(emit, src, dst, shape);
+  // `base` holds h, or -h when `neg`.
+  let base: Operand = ACC;
+  let neg = false;
+  if (shape.taper === 'linear') {
+    if (fromA) base = src;
+    else {
+      emit('addsi', src, { imm: -1 });
+      neg = true;
+    }
+  } else if (shape.taper === 'log') {
+    emit('multrr', src, src);
+    if (!fromA) {
+      emit('addsi', ACC, { imm: -1 });
+      neg = true;
+    }
+  } else {
+    emit('addsi', src, { imm: -1 });
+    emit('multrr', ACC, ACC);
+    if (fromA) {
+      emit('addsi', ACC, { imm: -1 });
+      neg = true;
+    }
+  }
+  const f = neg ? -span : span;
+  let j = 0;
+  while (j < 30 && Math.abs(f) * 2 ** (j + 1) < 0.98) j++;
+  emit('multri', base, { imm: s15(f * 2 ** j) });
+  if (j > 0) emit('sra', ACC, { imm: j });
+  if (m !== 0) {
+    const k = Math.round(m * 32768);
+    const r = Math.max(-32768, Math.min(32767, Math.trunc(m * (2 ** 31 - 1)) - k * 65536));
+    if (Math.abs(r) / 2 ** 31 > 1e-4 * m) emit('addi', ACC, { imm: r });
+    // The assembler truncates (v * (2^31 - 1)) >> 16 (ADR-012), so k/32768 itself would come out as k - 1:
+    // half a step up lands on k.
+    if (k !== 0) emit('addsi', ACC, { imm: (k + 0.5) / 32768 });
+  }
+  emit('cpy_cc', dst, ACC);
+  return true;
 }

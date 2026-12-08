@@ -1,8 +1,10 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
-import { choiceIndex, emitPick, emitZones } from '../shared/bound.ts';
+import { boundAsRate, choiceIndex, emitPick, emitZones } from '../shared/bound.ts';
 import { ACC, emitter } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
+
+boundAsRate('control.lfo', 'rate'); // Speed on a control: emitRateShape (bound.ts)
 
 /**
  * Control LFO, output 0..1: out = (wave + 1) / 2.
