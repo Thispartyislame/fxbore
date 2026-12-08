@@ -4,6 +4,7 @@ import '@xyflow/react/dist/style.css';
 import './styles/app.css';
 import './styles/lessons.css';
 import './styles/home.css';
+import './styles/live.css';
 import { App } from './App.tsx';
 import { patchStore } from './store/index.ts';
 import { usePlayer } from './store/player.ts';
