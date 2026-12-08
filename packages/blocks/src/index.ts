@@ -31,6 +31,8 @@ import { timePingpong } from './time-pingpong/index.ts';
 import { timeReverb } from './time-reverb/index.ts';
 import { utilPan } from './util-pan/index.ts';
 import { outputLed } from './output-led/index.ts';
+import { dynChainsaw } from './dyn-chainsaw/index.ts';
+import { dynMetal } from './dyn-metal/index.ts';
 
 export {
   controlLfo,
@@ -65,6 +67,8 @@ export {
   timeReverb,
   utilPan,
   outputLed,
+  dynChainsaw,
+  dynMetal,
 };
 export * from './shared/fx.ts';
 export * from './shared/bound.ts';
@@ -102,6 +106,8 @@ const ALL: readonly BlockDef[] = [
   timeReverb,
   utilPan,
   outputLed,
+  dynChainsaw,
+  dynMetal,
 ];
 
 /** The block library, keyed by type. Iteration order is sorted by type for determinism. */

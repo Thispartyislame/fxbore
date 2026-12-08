@@ -221,9 +221,11 @@ describe('specific codegen', () => {
     const breakers = [...BLOCKS.values()].filter((d) => d.breaksCycles).map((d) => d.type);
     expect(breakers).toEqual([
       'dyn.asym',
+      'dyn.chainsaw',
       'dyn.compressor',
       'dyn.envelope',
       'dyn.gate',
+      'dyn.metal',
       'filter.dcblock',
       'filter.onepole',
       'filter.shelf',
@@ -246,7 +248,7 @@ describe('specific codegen', () => {
     const keys = [...BLOCKS.keys()];
     expect(keys).toEqual([...keys].sort());
     for (const [k, d] of BLOCKS) expect(d.type).toBe(k);
-    expect(keys).toHaveLength(32);
+    expect(keys).toHaveLength(34);
   });
 
   it('every block codegen is deterministic', () => {
