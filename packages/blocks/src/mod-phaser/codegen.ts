@@ -1,8 +1,8 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { emitChoose, emitZones } from '../shared/bound.ts';
-import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
-import { setupLfo } from '../shared/lfo.ts';
+import { ACC, emitter, isImm, lfoCoefficient, s15, type Emit } from '../shared/fx.ts';
+import { RATE_MAX, RATE_MIN, setupLfo, type LfoHandle } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
 /** The sweep moves each stage's 90-degree point between these frequencies. */
@@ -16,6 +16,15 @@ export const PH_FEEDBACK_MAX = 80;
  * of resolution are left, well beyond the 16-bit delay memory and audio path.
  */
 export const PH_HEADROOM_BITS = 9;
+/** Top of the Speed param. Fast (x4) takes it to 20 Hz, the top of the LFO's design range (DS_V1 p.13-14). */
+export const PH_RATE_MAX = 5;
+/** The Speed range options and their multipliers. */
+export const PH_RANGES = [
+  { value: 'normal', mult: 1 },
+  { value: 'fast', mult: 4 },
+] as const;
+/** The Stages options in order (index = option index of a bound Stages). */
+export const PH_STAGES = ['2', '4', '6', '8'] as const;
 
 /**
  * Coefficient of a first-order all-pass H(z) = (a + z^-1) / (1 + a z^-1) whose phase is -90 degrees at `hz`
@@ -39,23 +48,28 @@ export function allpassCoefficient(hz: number, fs: number): number {
  *   feedback: CPY_CC xs, ACC32; MULTRI last, fb or MULTRR last, fbReg; ADDS ACC32, xs (IS p.14)
  *   N x (APMA, APMB); with feedback CPY_CC last, ACC32
  *   SLS ACC32, 9 (IS p.16, saturating) back to full level, then the util.mixer dry/wet mix.
- * Stages on a control (a pot in three zones, a switch between two of the options): emitZones (2 boundaries,
- * 10 instructions, 2 registers) before the sweep, then all 6 stages run, the outputs after stages 2, 4 and 6 are
- * copied to registers (CPY_CC, IS p.23) and emitChoose picks one (7 instructions) before the feedback copy, so
- * the feedback loop follows the chosen chain. Against 4 fixed stages: +24 instructions, +5 core registers.
+ * Stages on a control (a pot in four zones, a switch between two of the options): emitZones (3 boundaries,
+ * 15 instructions, 3 registers) before the sweep, then all 8 stages run, the outputs after stages 2, 4, 6 and 8
+ * are copied to registers (CPY_CC, IS p.23) and emitChoose picks one (11 instructions) before the feedback copy,
+ * so the feedback loop follows the chosen chain. Against 4 fixed stages: +38 instructions, +6 core registers,
+ * +4 MREGs.
+ * Speed and Speed range: see phaserLfo.
  */
 export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
   const stagesValue = ctx.paramValue('stages');
   const bound = stagesValue === undefined;
-  const stages = bound ? 6 : Math.max(2, Math.min(6, Number(stagesValue) || 4));
+  const stages = bound ? 8 : Math.max(2, Math.min(8, Number(stagesValue) || 4));
   const input = ctx.input('in');
   const out = ctx.output('out');
   const depth = ctx.param('depth');
   const fb = ctx.param('feedback');
   const mix = ctx.param('mix');
-  const lfo = setupLfo(ctx, ctx.param('rate'));
   const emit = emitter(ctx);
+  // `a` is free until the sweep writes it, so a bound Speed range borrows it for its shift (one register less).
+  let a: Operand | undefined;
+  const scratch = () => (a ??= ctx.alloc('a', { cls: 'coreReg', lifetime: 'sample' }));
+  const lfo = phaserLfo(ctx, emit, scratch);
 
   const aLo = allpassCoefficient(PH_SWEEP_LO_HZ, fs);
   const aHi = allpassCoefficient(PH_SWEEP_HI_HZ, fs);
@@ -65,10 +79,10 @@ export function codegen(ctx: CodegenContext): void {
   const mregs: Operand[] = Array.from({ length: stages }, (_, i) =>
     ctx.alloc(`ap${i}`, { cls: 'mreg', lifetime: 'persistent' }),
   );
-  const a = ctx.alloc('a', { cls: 'coreReg', lifetime: 'sample' });
+  const aReg = scratch();
 
-  ctx.comment(`Phaser: ${bound ? '2, 4 or 6 (from control)' : stages} all-pass stages swept by the LFO`);
-  const masks = bound ? emitZones(ctx, emit, ctx.param('stages'), 3) : [];
+  ctx.comment(`Phaser: ${bound ? '2, 4, 6 or 8 (from control)' : stages} all-pass stages swept by the LFO`);
+  const masks = bound ? emitZones(ctx, emit, ctx.param('stages'), PH_STAGES.length) : [];
   emit('cpy_cs', ACC, lfo.sin);
   if (isImm(depth)) {
     emit('multri', ACC, { imm: s15((depth.imm / 100) * aHalf) });
@@ -77,13 +91,14 @@ export function codegen(ctx: CodegenContext): void {
     emit('multri', ACC, { imm: s15(aHalf) });
   }
   emit('addsi', ACC, { imm: s15(aMid) });
-  emit('cpy_cc', a, ACC);
+  emit('cpy_cc', aReg, ACC);
 
   emit('sra', input, { imm: PH_HEADROOM_BITS });
   const withFb = !(isImm(fb) && fb.imm === 0);
   const last = withFb ? ctx.alloc('last', { cls: 'coreReg', lifetime: 'persistent' }) : undefined;
+  let xs: Operand | undefined;
   if (last) {
-    const xs = ctx.alloc('xs', { cls: 'coreReg', lifetime: 'sample' });
+    xs = ctx.alloc('xs', { cls: 'coreReg', lifetime: 'sample' });
     emit('cpy_cc', xs, ACC);
     if (isImm(fb)) emit('multri', last, { imm: s15(fb.imm / 100) });
     else emit('multrr', last, fb);
@@ -91,15 +106,16 @@ export function codegen(ctx: CodegenContext): void {
   }
   const taps: Operand[] = [];
   mregs.forEach((m, i) => {
-    emit('apma', a, m);
-    emit('apmb', a, m);
+    emit('apma', aReg, m);
+    emit('apmb', aReg, m);
     if (bound && i % 2 === 1) {
-      const t = ctx.alloc(`tap${i + 1}`, { cls: 'coreReg', lifetime: 'sample' });
+      // xs is done once the feedback is added, so it holds the first tap.
+      const t = i === 1 && xs ? xs : ctx.alloc(`tap${i + 1}`, { cls: 'coreReg', lifetime: 'sample' });
       emit('cpy_cc', t, ACC);
       taps.push(t);
     }
   });
-  if (bound) emitChoose(ctx, emit, masks, taps, [true, true, true]);
+  if (bound) emitChoose(ctx, emit, masks, taps, [true, true, true, true]);
   if (last) emit('cpy_cc', last, ACC);
   emit('sls', ACC, { imm: PH_HEADROOM_BITS });
 
@@ -112,4 +128,88 @@ export function codegen(ctx: CodegenContext): void {
     return;
   }
   emitMix(emit, input, ACC, isImm(mix) ? { imm: s15(mix.imm / 100) } : mix, out);
+}
+
+/**
+ * The phaser's sine LFO, at Speed x the Speed range multiplier (Normal x1, Fast x4).
+ * - Speed and range fixed: a header preset of LFOn_F (setupLfo), no instructions. Fast presets 4 x Speed,
+ *   clamped to RATE_MAX (20 Hz, DS_V1 p.13-14); with Speed at most 5 Hz it never needs the clamp.
+ * - Speed on a control (register r = F / PH_RATE_MAX): X = MULTRI r, c * 2^k (IS p.21), c the LFOn_F value
+ *   of PH_RATE_MAX (DS_V1 p.13), k as large as S.15 allows (10 at 48 kHz), then SRA ACC32, k (IS p.17) for
+ *   Normal or SRA ACC32, k - 2 for Fast (x4, exact), then CPY_SC LFOn_F, ACC32 (IS p.24). The shift keeps the
+ *   rate within 0.005% of the setting (a plain MULTRI r, c would be up to 2% off).
+ * - Range on a control (2 zones, emitZones: 5 instructions, 1 register), Speed fixed: LFOn_F values for Normal
+ *   and Fast preset in two registers as d = normal XOR fast and fast, then AND d, mask; XOR ACC32, fast
+ *   (IS p.30-31) picks one bit-exactly; CPY_SC LFOn_F, ACC32. 3 instructions, 2 registers. LFOn_F is also
+ *   preset to Normal for the very first sample.
+ * - Both on controls: s = ANDI mask, 2 (IS p.31: 2 for Normal, 0 for Fast); X as above; SRA ACC32, k - 2;
+ *   SRAR ACC32, s (IS p.17) shifts Normal down 2 more bits, so both choices equal the fixed-range code exactly.
+ */
+function phaserLfo(ctx: CodegenContext, emit: Emit, scratch: () => Operand): LfoHandle {
+  const rate = ctx.param('rate');
+  const rangeValue = ctx.paramValue('range');
+  const rangeBound = rangeValue === undefined;
+  const mult = PH_RANGES.find((r) => r.value === rangeValue)?.mult ?? 1;
+  if (isImm(rate) && !rangeBound) {
+    const hz = Math.max(RATE_MIN, Math.min(PH_RATE_MAX, rate.imm));
+    return setupLfo(ctx, { imm: Math.min(RATE_MAX, hz * mult) });
+  }
+  const lfo = ctx.alloc('lfo', { cls: 'sineLfo', lifetime: 'persistent' });
+  const sym = 'sym' in lfo ? lfo.sym : 'lfo';
+  const freq = { sym: `${sym}.F` };
+  const handle = { sel: lfo, sin: { sym: `${sym}.S` }, cos: { sym: `${sym}.C` } };
+  const fs = ctx.sampleRate;
+  if (isImm(rate)) {
+    const hz = Math.max(RATE_MIN, Math.min(PH_RATE_MAX, rate.imm));
+    ctx.comment('LFO speed range from control');
+    const [mask] = emitZones(ctx, emit, ctx.param('range'), PH_RANGES.length, 'range');
+    const normal = lfoCoefficient(hz, fs);
+    const fast = lfoCoefficient(Math.min(RATE_MAX, hz * 4), fs);
+    const d = ctx.alloc('rangeXor', { cls: 'coreReg', lifetime: 'persistent' });
+    const f = ctx.alloc('rangeFast', { cls: 'coreReg', lifetime: 'persistent' });
+    // d = the XOR of the two 32-bit patterns the assembler makes of the fractions: truncate(v * (2^31 - 1))
+    // (A1, ADR-012), as an integer preset; f is the same S.31 fraction the fixed Fast range presets.
+    ctx.preset(d, (s31Bits(normal) ^ s31Bits(fast)) >>> 0, 'int');
+    ctx.preset(f, fast, 'S.31');
+    // The LFO steps with LFOn_F before the program's first CPY_SC (UNVERIFIED on hardware; the emulator does
+    // this): start it at Normal, so Normal matches the fixed range exactly. With the range on Fast at power-up the
+    // first step is the Normal one, a phase offset of 3 Normal steps (2e-4 rad at 0.5 Hz), inaudible.
+    ctx.preset(freq, normal, 'S.31');
+    emit('and', d, mask!);
+    emit('xor', ACC, f);
+    emit('cpy_sc', freq, ACC);
+    return handle;
+  }
+  const c = lfoCoefficient(PH_RATE_MAX, fs);
+  const k = phaserRateShift(fs);
+  ctx.comment(rangeBound ? 'LFO rate and speed range from controls' : 'LFO rate from control');
+  let s: Operand | undefined;
+  if (rangeBound) {
+    const [mask] = emitZones(ctx, emit, ctx.param('range'), PH_RANGES.length, 'range');
+    emit('andi', mask!, { imm: 2 });
+    s = scratch();
+    emit('cpy_cc', s, ACC);
+  }
+  emit('multri', rate, { imm: s15(c * 2 ** k) });
+  if (s) {
+    emit('sra', ACC, { imm: k - 2 });
+    emit('srar', ACC, s);
+  } else {
+    emit('sra', ACC, { imm: mult === 4 ? k - 2 : k });
+  }
+  emit('cpy_sc', freq, ACC);
+  return handle;
+}
+
+/** Bits of the S.31 fraction v as the official assembler makes them (A1, ADR-012). */
+function s31Bits(v: number): number {
+  return Math.trunc(v * (2 ** 31 - 1)) >>> 0;
+}
+
+/** The shift k of the bound-Speed path at `fs`: the largest with LFOn_F(PH_RATE_MAX) * 2^k < 0.98. */
+export function phaserRateShift(fs: number): number {
+  const c = lfoCoefficient(PH_RATE_MAX, fs);
+  let k = 0;
+  while (k < 30 && c * 2 ** (k + 1) < 0.98) k++;
+  return k;
 }

@@ -1,6 +1,6 @@
 import type { BlockDef } from '@fxstudio/contracts';
 import { RATE_MIN } from '../shared/lfo.ts';
-import { codegen, FL_DEPTH_MAX_MS, FL_DEPTH_MIN_MS, FL_FEEDBACK_MAX } from './codegen.ts';
+import { codegen, FL_DEPTH_MAX_MS, FL_DEPTH_MIN_MS, FL_FEEDBACK_MAX, FL_RATE_MAX } from './codegen.ts';
 
 export const modFlanger: BlockDef = {
   type: 'mod.flanger',
@@ -16,7 +16,7 @@ export const modFlanger: BlockDef = {
       kind: 'number',
       unit: 'Hz',
       min: RATE_MIN,
-      max: 5,
+      max: FL_RATE_MAX,
       default: 0.25,
       step: 0.05,
       taper: 'log',

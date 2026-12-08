@@ -44,11 +44,32 @@ export const modTremolo: BlockDef = {
         low: 'Under 20%: a subtle shimmer you feel more than hear.',
         mid: 'Around 50%: a clear, musical pulse.',
         high: 'Near 100%: the sound chops all the way to silence, a choppy stutter.',
-        sensibleRange: '30 to 80%.',
+        sensibleRange: '30 to 80%. With Shape on Square, 100% switches the sound fully off and on.',
+      },
+    },
+    {
+      id: 'shape',
+      label: 'Shape',
+      kind: 'enum',
+      unit: 'none',
+      default: 'sine',
+      options: [
+        { value: 'sine', label: 'Smooth (sine)' },
+        { value: 'square', label: 'Square (hard on/off)' },
+      ],
+      bindable: true,
+      docs: {
+        what: 'How the volume moves: a smooth wave up and down, or a hard chop between two levels.',
+        low: 'Smooth (sine): the volume glides down and back up, a soft, wavy pulse.',
+        mid: 'Put Shape on a switch to flip between a soft pulse and a hard chop while you play.',
+        high: 'Square (hard on/off): the sound is full for half of each beat and cut for the other half. At 100% Depth it stops dead, like flicking a switch on and off very fast.',
+        sensibleRange:
+          'Smooth for a vintage amp feel; Square with Depth near 100% for a choppy, stuttering rhythm.',
       },
     },
   ],
-  cost: { instructions: 9, coreRegs: 1, sineLfos: 1 },
+  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 24, 3 registers.
+  cost: { instructions: 24, coreRegs: 3, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',
@@ -57,20 +78,25 @@ export const modTremolo: BlockDef = {
       'Tremolo was one of the first effects ever built into guitar amps. It shows up in surf, rockabilly, ' +
       'blues and indie music, and fast, deep tremolo is used for choppy, rhythmic parts.',
     tryThis: [
-      'Set Depth to 100% and Speed to 8 Hz. Hear the sound chop on and off.',
+      'Set Depth to 100% and Speed to 8 Hz. Hear the sound dip to silence and come back.',
       'Set Speed to 1 Hz and Depth to 40% for a slow, wave-like swell.',
-      'Link Speed to a Pot so you can speed the pulse up and slow it down while you play.',
+      'Set Shape to Square, Depth to 100% and Speed to 5 Hz: the sound chops hard on and off.',
     ],
     underTheHood: {
       concept:
         'An LFO (low-frequency oscillator) is a slow wave that goes up and down a few times per second. This ' +
         'block uses the wave to turn the volume down a little and back up again, over and over. Depth sets how ' +
-        'far down it goes; Speed sets how fast the wave moves.',
-      diagram: 'LFO wave -> (depth) -> volume control;  In -> (x volume) -> Out',
+        'far down it goes; Speed sets how fast the wave moves. Shape Square only looks at whether the wave is ' +
+        'below or above the middle: below, the volume drops by Depth; above, it is full. That makes a hard ' +
+        'on/off chop with the off and on halves exactly the same length.',
+      diagram:
+        'LFO wave -> (smooth, or square: below the middle?) -> (depth) -> volume;  In -> (x volume) -> Out',
     },
     commonMistakes: [
       'Depth at 0% and wondering why nothing happens.',
       'A very high Speed with full Depth can sound like a buzzing or ringing tone instead of a pulse.',
+      'Square at 100% Depth on a sustained note can click a little at each edge: the cut is instant. A lower ' +
+        'Depth or Smooth shape softens it.',
     ],
     related: { blocks: ['control.lfo', 'util.gain'], lessons: ['u2-l1-tremolo'] },
   },
