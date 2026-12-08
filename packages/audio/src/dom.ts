@@ -18,7 +18,7 @@ import {
   type FromWorklet,
   type HostProcessorOptions,
 } from './protocol.ts';
-import { routeLiveInput } from './routing.ts';
+import { routeLiveInput, type LiveRouting, type RoutingContext } from './routing.ts';
 
 export interface DomEngineOptions extends Omit<HostProcessorOptions, 'factoryId'> {
   /**
@@ -110,6 +110,111 @@ export async function listAudioInputs(media: MediaDevices): Promise<AudioInputDe
   return list.map((d) => ({ deviceId: d.deviceId, label: d.label }));
 }
 
+/** The parts of AudioContext `openLiveStream` needs (a fake one in tests). */
+export interface LiveStreamContext extends RoutingContext {
+  readonly state: AudioContextState;
+  createMediaStreamSource(stream: MediaStream): AudioNode;
+}
+
+/** Stop every track of a stream; one failing stop must not keep the others running. */
+function stopTracks(stream: MediaStream): void {
+  let tracks: MediaStreamTrack[] = [];
+  try {
+    tracks = stream.getTracks();
+  } catch {
+    return;
+  }
+  for (const t of tracks) {
+    try {
+      t.stop();
+    } catch {
+      // Keep stopping the rest.
+    }
+  }
+}
+
+/** Run a clean-up step; a throw there must not stop the steps after it (the tracks must still be stopped). */
+function quietly(step: () => void): void {
+  try {
+    step();
+  } catch {
+    // Ignored on purpose: the original error is the one the caller needs.
+  }
+}
+
+/**
+ * Open an input device and route it into `destination`. Rejects with `LiveInputError`.
+ *
+ * Once getUserMedia has returned a stream, any later failure disconnects what was wired and stops all the
+ * stream's tracks before rethrowing. Otherwise the operating system keeps the interface captured and every
+ * retry opens one more stream. Known trigger: Firefox's createMediaStreamSource throws NotSupportedError when
+ * the context's sample rate differs from the device's. Whether WebKit (the macOS web view) throws there too is
+ * UNVERIFIED.
+ */
+export async function openLiveStream(
+  media: Pick<MediaDevices, 'getUserMedia'>,
+  ctx: LiveStreamContext,
+  destination: AudioNode,
+  deviceId: string,
+  input: LiveInputChoice,
+): Promise<LiveInput> {
+  let stream: MediaStream;
+  try {
+    stream = await media.getUserMedia({ audio: liveConstraints(deviceId) });
+  } catch (e) {
+    throw toLiveInputError(e);
+  }
+  let track: MediaStreamTrack | undefined;
+  let src: AudioNode | null = null;
+  let routing: LiveRouting | null = null;
+  let closed = false;
+  let ended: (() => void) | null = null;
+  const onTrackEnded = () => {
+    if (!closed) ended?.();
+  };
+  try {
+    // The context may have been closed while the permission prompt or the device open was pending. Nothing
+    // would ever close this stream then, so let it go now rather than route it into a dead graph.
+    if (ctx.state === 'closed')
+      throw new LiveInputError('unknown', 'The audio engine was shut down while the input was opening.');
+    track = stream.getAudioTracks()[0];
+    src = ctx.createMediaStreamSource(stream);
+    routing = routeLiveInput(ctx, src, destination, track?.getSettings().channelCount);
+    routing.setInput(input);
+    track?.addEventListener('ended', onTrackEnded);
+  } catch (e) {
+    closed = true;
+    const [t, r, s] = [track, routing, src];
+    quietly(() => t?.removeEventListener('ended', onTrackEnded));
+    quietly(() => r?.disconnect());
+    // Also covers a throw inside routeLiveInput after the source was wired to its splitter.
+    quietly(() => s?.disconnect());
+    stopTracks(stream);
+    throw toLiveInputError(e);
+  }
+  const r = routing;
+  return {
+    channels: r.channels,
+    label: track?.label ?? '',
+    setInput: (i) => r.setInput(i),
+    latencySec() {
+      // `latency` is a MediaTrackSettings member in Chromium (WebView2); other engines may omit it.
+      const l = (track?.getSettings() as { latency?: number } | undefined)?.latency;
+      return typeof l === 'number' ? l : null;
+    },
+    onEnded(cb) {
+      ended = cb;
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      track?.removeEventListener('ended', onTrackEnded);
+      r.disconnect();
+      for (const t of stream.getTracks()) t.stop();
+    },
+  };
+}
+
 function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform {
   let moduleLoaded: Promise<void> | null = null;
   return {
@@ -153,50 +258,8 @@ function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform
       return channels;
     },
 
-    async openLiveInput(deviceId: string, hostNode: HostNode, input: LiveInputChoice): Promise<LiveInput> {
-      const media = mediaDevices();
-      let stream: MediaStream;
-      try {
-        stream = await media.getUserMedia({ audio: liveConstraints(deviceId) });
-      } catch (e) {
-        throw toLiveInputError(e);
-      }
-      const track = stream.getAudioTracks()[0];
-      const src = ctx.createMediaStreamSource(stream);
-      const routing = routeLiveInput(
-        ctx,
-        src,
-        (hostNode as DomHostNode).audioNode,
-        track?.getSettings().channelCount,
-      );
-      routing.setInput(input);
-      let closed = false;
-      let ended: (() => void) | null = null;
-      const onTrackEnded = () => {
-        if (!closed) ended?.();
-      };
-      track?.addEventListener('ended', onTrackEnded);
-      return {
-        channels: routing.channels,
-        label: track?.label ?? '',
-        setInput: (i) => routing.setInput(i),
-        latencySec() {
-          // `latency` is a MediaTrackSettings member in Chromium (WebView2); other engines may omit it.
-          const l = (track?.getSettings() as { latency?: number } | undefined)?.latency;
-          return typeof l === 'number' ? l : null;
-        },
-        onEnded(cb) {
-          ended = cb;
-        },
-        close() {
-          if (closed) return;
-          closed = true;
-          track?.removeEventListener('ended', onTrackEnded);
-          routing.disconnect();
-          for (const t of stream.getTracks()) t.stop();
-        },
-      };
-    },
+    openLiveInput: (deviceId: string, hostNode: HostNode, input: LiveInputChoice): Promise<LiveInput> =>
+      openLiveStream(mediaDevices(), ctx, (hostNode as DomHostNode).audioNode, deviceId, input),
 
     listInputs: () => listAudioInputs(mediaDevices()),
 
