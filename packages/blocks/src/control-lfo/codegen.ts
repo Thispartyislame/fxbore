@@ -11,7 +11,7 @@ import { setupLfo } from '../shared/lfo.ts';
  *   ADDSI ACC32, 0.5                   (IS p.15, saturating)
  *   CPY_CC out, ACC32                  (IS p.23)
  * Phase on a control (a switch: off = sine, on = cosine; a pot: lower / upper half): emitZones (5 instructions,
- * 1 register), CPY_CS c, LFOn_C; CPY_CS ACC32, LFOn_S; then emitPick (XOR/AND/XOR, IS p.31, p.30). +7
+ * 1 register), CPY_CS c, LFOn_C; CPY_CS ACC32, LFOn_S; then emitPick (XOR/AND/XOR, IS p.31, p.30). +9
  * instructions, +2 core registers.
  */
 export function codegen(ctx: CodegenContext): void {

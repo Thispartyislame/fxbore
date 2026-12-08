@@ -42,7 +42,8 @@ export const filterTilt: BlockDef = {
         low: '200 to 400 Hz: most of the guitar counts as "high", so tilting mostly changes the bass.',
         mid: '600 to 1200 Hz: the middle of the guitar, a balanced tone control.',
         high: '2000 to 4000 Hz: only the top counts as "high", so tilting mostly changes the sparkle.',
-        sensibleRange: '500 to 1500 Hz for a general tone control.',
+        sensibleRange:
+          '500 to 1500 Hz for a general tone control. On a pot the chip works the filter out from a close fit (within 0.1% of the shown frequency).',
       },
     },
   ],

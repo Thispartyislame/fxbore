@@ -64,7 +64,7 @@ export function shelfK(hz: number, fs: number): number {
  *   the second form with MULTRR ACC32, km1 (IS p.20). +11 instructions, +1 register.
  * - Mode (low/high; a pot picks by halves, a switch: off = low, on = high): SUBS in, s; CPY_CC hp; the pick of
  *   emitZones/emitPick between s and hp; CPY_CC band (IS p.15, p.23, p.31, p.30). The gain then works on band
- *   for both shelves: cut y = (x - band) + G * band, boost as above. +14 instructions, +3 registers.
+ *   for both shelves: cut y = (x - band) + G * band, boost as above. +11 instructions, +3 registers.
  * - Boost / Cut (dB level m = dB / 15): the boost form above covers cuts too, with (G - 1) / 4 made once per
  *   sample: MULTRI m, 15 / 6.02 / 32; ADDSI ACC32, -2/32 - guard; EXP2 ACC32 (G / 4, EXP2 needs a negative
  *   input); ADDSI ACC32, -0.25; CPY_CC gq (IS p.21, p.15, p.23), then MULTRR band, gq in place of the MULTRI.

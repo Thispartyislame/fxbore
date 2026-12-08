@@ -1,0 +1,185 @@
+# Every setting on a pot or a switch
+
+Steve asked for every control on a patch to be controllable by a pot or a switch. This page records, for each block setting, how it follows a control at runtime: the method, the cost and the accuracy. It also records which settings stay fixed and why. The code lives in `src/shared/bound.ts` and in each block's `codegen.ts`.
+
+Sources: "FX Core Instruction Set" v1.2 (**IS**) and the FXCore datasheet DS_V1 (**DS**), cited by page. Measurements come from the emulator, through the real lower → compile → assemble → run path, in `packages/graph/test/audio/bindable-*.test.ts`. The emulator follows IS v1.2; hardware parity is UNVERIFIED.
+
+## How a bound setting reaches the code
+
+Lowering turns a binding (pot, switch, LFO, tap or wire) into a register. It applies the binding's range, curve, smoothing and invert first, and then hands codegen a **normalized** value (`normalizeBound`):
+
+| Setting kind                                                     | Register holds                       | Notes                                                                                                               |
+| ---------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Number (Hz, ms, %, ratio, …)                                     | value / max(\|min\|, \|max\|)        | % is value / 100                                                                                                    |
+| dB, cut-only (levels, thresholds)                                | the ratio 10^(dB/20), kept below 1.0 | A register can't hold more than 1.0 (S.31). A binding above 0 dB is capped with a `BOUND_GAIN_CAPPED` warning       |
+| dB "level" (boosts: Drive, Makeup, Sensitivity, Shelf Boost/Cut) | dB / max(\|min\|, \|max\|), −1..1    | Codegen turns it into a gain with EXP2 (IS p.21), so boosts above 0 dB work. The list is kept with `boundAsDbLevel` |
+| Choice (enum, bool)                                              | option index / (N − 1)               | A **pot** picks among N equal zones, with hysteresis. A **switch** binding gives two option indices (off, on)       |
+
+For a number, a switch gives two engineering values (`{kind:'switch', off, on}`). For a choice, it gives two option indices. DS p.18–19: each SWx input is a single bit, so one switch picks between two options. Three or more need a pot, or two switches feeding a Math block.
+
+## Approaches
+
+- **(a) Linear.** The value already enters the code linearly (MULTRR, IS p.20, instead of MULTRI, IS p.21). This is exact apart from the last bit.
+- **(b) Runtime approximation** of a nonlinear mapping:
+  - **LOG2/EXP2 (IS p.21)** cover time constants, ratios, Q and dB:
+    - `emitTimeStep` gives k ≈ 1/(N + ½), within 0.02% of 1 − e^(−1/N).
+    - 1/R and 1/(2Q) come from LOG2, NEG and EXP2.
+    - `emitDbGain` gives 10^(dB/20).
+    - EXP2 needs a negative S5.26 input. `EXP2_GUARD` (2^−15) keeps it negative and costs −0.006 dB.
+    - The exact rounding of LOG2/EXP2 is UNVERIFIED (STATUS Q3). The emulator models it exactly.
+  - **Fitted polynomials** (`planScaledPoly` / `emitScaledPoly`) are used for filter coefficients that are a tan() of the frequency:
+    - fn(x) ≈ x·P(x), degree 2–3, fitted at build time for the program's sample rate on Chebyshev nodes;
+    - scaled by a power of two to stay inside S.15;
+    - Horner form with MULTRI, ADDSI and MULTRR, then SLS or SRA (IS p.21, 15, 20, 16, 17).
+- **(c) Choices.**
+  - `emitZones` gives each zone boundary a Schmitt-trigger mask register. The hysteresis is 1/64 of the travel, so a pot resting on a boundary doesn't flicker. It costs 5 instructions per boundary (SR, SUBS, ADDSI, SRA, CPY_CC; IS p.17, 15, 23).
+  - Every option is computed every sample.
+  - `emitPick` / `emitChoose` select one option bit-exactly with XOR/AND/XOR (IS p.31, 30), with no jumps, so the cycle count never changes.
+- **(d) Impossible at runtime.** See the end of this page.
+
+## Per setting (settings that became bindable on this branch)
+
+"Cost" is the change against the same block with that setting fixed. The full bound and unbound cost of each block is in the next section.
+
+| Block · setting                    | Approach                                                                                | Cost                                                                | Accuracy (emulated)                                                                                                          | Notes                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Compressor · Threshold             | (b) a ratio register taken to log2 with LOG2 (IS p.21)                                  | +2 instr, +1 reg                                                    | exact up to LOG2 rounding                                                                                                    |                                                     |
+| Compressor · Ratio                 | (b) 1/R with LOG2/NEG/EXP2                                                              | +6                                                                  | −6 dB in → −6.01 / −18.66 / −19.29 dB out at Ratio 1 / 10.5 / 20                                                             |                                                     |
+| Compressor · Attack, Release       | (b) `emitTimeStep`                                                                      | +6…9 (a fixed Release beside a bound Attack moves to a preset MREG) | 1/(N+½) vs 1−e^(−1/N): <0.02%                                                                                                |                                                     |
+| Compressor · Makeup                | (b) dB level folded into the exponent                                                   | +2                                                                  | 0 / +11.99 / +23.98 dB at pot 0 / ½ / 1                                                                                      |                                                     |
+| Envelope · Attack, Release         | (b) `emitTimeStep` (shared detector)                                                    | +6…9                                                                | see tests                                                                                                                    |                                                     |
+| Envelope · Sensitivity             | (b) dB level, EXP2                                                                      | +3                                                                  | 0 / 15.00 / 29.99 dB above pot 0                                                                                             |                                                     |
+| Drive · Drive                      | (b) dB level, EXP2, SLS 6                                                               | +3                                                                  | −2.48 / 15.51 / 33.49 dB vs model −2.48 / 15.52 / 33.51                                                                      | small-signal gain                                   |
+| Hard Clip · Drive                  | (b) same                                                                                | +3                                                                  | −9.01 / 10.99 / 30.98 vs −9.00 / 11.00 / 30.99 dB                                                                            |                                                     |
+| Asymmetric · Drive                 | (b) same                                                                                | +3                                                                  | −3.05 / 11.95 / 26.94 vs −3.04 / 11.96 / 26.95 dB                                                                            |                                                     |
+| Asymmetric · Asymmetry             | (a)+(b) bias term worked out at runtime                                                 | +5, +1 reg                                                          | 2nd harmonic −143 / −16.4 / −11.1 dB at 0 / 25 / 50%                                                                         |                                                     |
+| Gate · Release                     | (b) `emitTimeStep`, g − g·step                                                          | +5                                                                  | level 100 ms after the drop: −116.7 / −5.8 / −0.3 dB at 5 / 105 / 2000 ms                                                    |                                                     |
+| DC Blocker · Cutoff                | (b) fitted quadratic                                                                    | +7, +1                                                              | 0.003–0.014% in frequency                                                                                                    | constant k is S.15-rounded; the bound path is finer |
+| Tilt · Pivot                       | (b) fitted cubic                                                                        | +8, +1                                                              | 0.02–0.06%                                                                                                                   |                                                     |
+| Shelf · Corner                     | (b) fitted cubic, k − 1 form                                                            | +11, +1                                                             | 0.12% at 48 kHz, 0.32% at 32 kHz, 0.7% at 24 kHz                                                                             |                                                     |
+| Shelf · Type                       | (c) 2 zones, pick lows/highs                                                            | +11, +3                                                             | bit-exact                                                                                                                    | switch off = low, on = high                         |
+| Shelf · Boost/Cut                  | (b) dB level: (G − 1)/4 by EXP2, quarter-scale form                                     | +5, +1                                                              | 40 Hz: −13.14 / −1.48 / +11.91 dB at pot 0 / ½ / 1 (−15…+12 range)                                                           | was cut-only on a control before                    |
+| Tone Filter · Type                 | (c) 2 zones                                                                             | +10, +1                                                             | bit-exact                                                                                                                    |                                                     |
+| Resonant Filter · Resonance        | (b) 1/(2Q) by LOG2/NEG/EXP2; headroom fixed for Q = 10                                  | +8, +2                                                              | peak −6.02 / 14.41 / 20.01 dB vs 20 log Q −6.02 / 14.40 / 20.00                                                              |                                                     |
+| Resonant Filter · Type             | (c) 4 zones, tree of picks                                                              | +31, +5                                                             | bit-exact                                                                                                                    |                                                     |
+| Chorus / Vibrato / Flanger · Depth | (a) CHR depth in R15[30:16] (IS p.37) from MULTRI, ADDSI ½ sample, SR 17, SL 16, CPY_CC | +4                                                                  | rounded to the nearest sample, as a fixed depth is; bit-identical to the fixed depth at every tested pot and switch position | the line is sized for the largest depth             |
+| Phaser · Stages                    | (c) 3 zones; all 6 stages run, taps after 2/4/6                                         | +24, +5, +2 MREG                                                    | bit-exact                                                                                                                    | the feedback follows the chosen chain               |
+| Multi-Tap · Fade                   | (a) f, f², f³ by MULTRR                                                                 | +2…4, +1…2                                                          | echo levels match fⁱ within 0.001                                                                                            |                                                     |
+| Multi-Tap · Echoes                 | (c) 3 zones; each count's sum built, one picked                                         | +40, +4                                                             | bit-exact                                                                                                                    | the longest tap and feedback are shared             |
+| Reverb · Tone                      | (a) fraction bits by SR 16, ORed into each comb read (IS p.30, 38)                      | +2, +1                                                              | within 1/65536 of the fixed fraction                                                                                         |                                                     |
+| Pan · Flip left / right            | (c) 2 zones; inverted, then flipped back ((−x XOR m) − m)                               | +8 per side; +1 mask each, +1 shared temporary                      | last S.15 bit of the gain (1.5e−5)                                                                                           |                                                     |
+| LFO · Phase                        | (c) both outputs read, one picked                                                       | +9, +2                                                              | bit-exact                                                                                                                    |                                                     |
+| LED · Turn-on point                | (a) SUBS sig, thr in place of ADDSI                                                     | 0 (−1 with a fixed Signal)                                          | exact (with a fixed signal, at exactly the point it stays dark: one S.15 step)                                               |                                                     |
+| LED · Mode                         | (c) both modes run, one picked                                                          | +10, +2 against tap mode (27 / 5)                                   | bit-exact; the tap counter keeps time while following                                                                        |                                                     |
+
+The settings that were already bindable are not repeated here: Gain, Mixer, Pan, Delay, Comb, All-pass, Ping-pong, Tremolo, LFO speed, the filter cutoffs and the metal blocks. The one-pole and SVF cutoffs use the earlier straight-line mapping, which is exact only at the two ends of the range. A fitted curve, as for the shelf, is a possible follow-up.
+
+## Cost per block (instructions / core registers)
+
+"Default" is the block as dropped onto the canvas. "Unbound worst" is the declared cost before this work. "Bound worst" is the new declared cost (`cost.test.ts` checks it against every bound / alone / all-but-one variant). Unbound programs are byte-identical to before: the codegen snapshots for every default and constant variant are unchanged.
+
+| Block                    | Default          | Unbound worst | Bound worst       | Other                       |
+| ------------------------ | ---------------- | ------------- | ----------------- | --------------------------- |
+| dyn.compressor           | 23 / 6           | 25 / 7        | 45 / 9            | +1 MREG                     |
+| dyn.envelope             | 12 / 5           | 12 / 5        | 27 / 5            | +1 MREG                     |
+| dyn.drive                | 10 / 2           | 10 / 2        | 13 / 2            |                             |
+| dyn.hardclip             | 4 / 1            | 4 / 1         | 7 / 1             |                             |
+| dyn.asym                 | 18 / 4           | 18 / 4        | 26 / 5            |                             |
+| dyn.gate                 | 20 / 7           | 20 / 7        | 25 / 7            |                             |
+| dyn.chainsaw / dyn.metal | 64 / 10, 67 / 10 | unchanged     | 94 / 13, 111 / 12 | already bindable (main)     |
+| filter.dcblock           | 6 / 2            | 6 / 2         | 13 / 3            |                             |
+| filter.tilt              | 11 / 3           | 18 / 4        | 26 / 5            |                             |
+| filter.shelf             | 14 / 4           | 15 / 4        | 41 / 9            |                             |
+| filter.onepole           | 5 / 2            | 9 / 3         | 18 / 4            |                             |
+| filter.svf               | 13 / 4           | 19 / 6        | 55 / 12           |                             |
+| mod.chorus               | 7 / 1            | 9 / 1         | 13 / 1            | delay words unchanged (962) |
+| mod.vibrato              | 4 / 1            | 6 / 1         | 10 / 1            | 242                         |
+| mod.flanger              | 10 / 2           | 12 / 2        | 16 / 2            | 386                         |
+| mod.phaser               | 22 / 4           | 29 / 4        | 49 / 9            | 6 MREGs                     |
+| time.multitap            | 17 / 3           | 22 / 3        | 61 / 9            |                             |
+| time.reverb              | 57 / 5           | 60 / 6        | 62 / 7            |                             |
+| util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                             |
+| control.lfo              | 4 / 1            | 6 / 1         | 15 / 3            |                             |
+| output.led               | 3 / 0            | 17 / 3        | 28 / 5            |                             |
+
+The worst cases add up when everything is on a control at once. The largest single block, dyn.metal, uses 111 of the 1024 instructions. Core registers are the tighter limit: the resource meter shows them, and the allocator shares sample-lifetime registers between blocks.
+
+## Settings that stay fixed: control configuration
+
+These describe the control itself, not the sound, so they stay constants (confirmed with Steve via the coordinator):
+
+- **Pot:** Pot number, Taper, Minimum, Maximum, Smoothing, Invert.
+- **Switch:** Switch number, Mode (momentary / toggle), Invert.
+- **Tap Tempo:** Longest time. This sets MAXTEMPO, which is read with the tap logic (IS p.47–48).
+- **LED:** Light (USER0/1, chosen by the SET selector, IS p.38) and Invert, which follows how the LED is wired (polarity UNVERIFIED).
+
+## What can't follow a control at runtime, and the nearest alternative
+
+- **Delay-memory sizes.** The assembler lays out delay blocks (`.mem`, IS p.50) inside the fixed 32K-word memory (DS p.12). A program can't resize a line while it runs. _Alternative:_ a line whose length follows a control (Time, Depth) is reserved at its largest size, and the control moves the read point. The delay-word costs above already include this.
+- **Which pot, switch or light a block uses.** The register or SFR is encoded into each instruction (CPY_CS of POTn / SWITCH, IS p.23; the SET selector, IS p.38). _Alternative:_ none needed. This is control configuration (above).
+- **util.gain above 0 dB on a control.** This is possible (the same `emitDbGain` path as Drive), but **not changed on this branch**. Making Amount a dB-level setting changes the knob law of the M1 patch (Pot → Gain) and the lesson steps built on it: even dB steps across −60…+12 dB instead of the current ratio curve. _Today:_ a bound Amount covers −60…0 dB, cut only, with the `BOUND_GAIN_CAPPED` warning. Needs an Orchestrator decision (and A3 for the lessons).
+- **Three-position switches.** The FXCore switch inputs are single bits (DS p.18–19), so a three-way choice from one switch input can't exist. _Alternative:_ a pot in three zones, or two switches combined with a Math block into a control.
+
+## Sandbox pedal: which controls are wired
+
+From the MIT-licensed Sandbox design files (described here, not copied):
+
+- **`SandboxFX_dev/BOMs/Panel.csv`:**
+  - POT0–POT5 are six linear 10 kΩ pots, one per FXCore pot input (DS p.20: 12-bit pot inputs with selectable smoothing).
+  - SW0–SW4 and the bypass switch are mini-toggle footprints.
+  - A one-pole, eight-position rotary selects the program.
+  - Two-pin headers break out the SW4, bypass and tap footswitches.
+- **`SandboxFX_dev/Schematics/FXCore_Sandbox_Panel.pdf`:**
+  - SW4 can be left off and a footswitch fitted to its header instead, giving a second stomp switch.
+  - The bypass footswitch drives a D flip-flop that toggles ENABLE.
+  - The tap footswitch goes to TAP.
+  - The two user outputs light two panel LEDs. There are also an overflow LED and a power LED.
+- **`SandboxFX_dev/README_FIRST.pdf`:**
+  - Both stomp switches are momentary.
+  - Bypass latches in the flip-flop.
+  - DIP switches set mono/stereo and the sample rate, which is read only at power-up.
+- **`SandboxFX_dev/BOMs/Main.csv`:** the board has the two DIP switches.
+- **`SandboxFX_dev/Firmware/src/code.py`:** the RP2040 only watches the TAP and SW4 lines; it doesn't drive them.
+
+**So on a Sandbox, every block setting can be put on any of the six pots, the five switches (SW0–SW3 toggles, SW4 toggle or footswitch) or the tap.** DS p.18–19 describes the switch inputs as pulled up and closed to ground, with debounced levels in the SWITCH register. Which level the emulator's SWnDB treats as "on" is UNVERIFIED (see `fxcore-core` emulator notes), so a switch binding's off/on may need swapping on hardware.
+
+## Block × setting table
+
+✓ = can follow that control. Every setting made bindable on this branch has a codegen snapshot, an emulated pot test with numbers and an emulated switch test (`bindable-*.test.ts`); settings that were bindable before keep their tests in `blocks-audio`, `m3-blocks-audio` and the metal tests, and a switch binding goes through the same lowering as a pot. "config" = control configuration, fixed by design (above).
+
+| Block               | Setting                                                     | Pot                    | Switch                |
+| ------------------- | ----------------------------------------------------------- | ---------------------- | --------------------- |
+| util.gain           | Amount                                                      | ✓ (−60…0 dB, cut only) | ✓ (two values ≤ 0 dB) |
+| util.mixer          | Mix                                                         | ✓                      | ✓                     |
+| util.pan            | Pan / Flip left / Flip right                                | ✓ / ✓ / ✓              | ✓ / ✓ / ✓             |
+| dyn.drive           | Drive / Level                                               | ✓ / ✓                  | ✓ / ✓                 |
+| dyn.hardclip        | Drive / Level                                               | ✓ / ✓                  | ✓ / ✓                 |
+| dyn.asym            | Drive / Asymmetry / Level                                   | ✓ / ✓ / ✓              | ✓ / ✓ / ✓             |
+| dyn.compressor      | Threshold / Ratio / Attack / Release / Makeup               | ✓ ×5                   | ✓ ×5                  |
+| dyn.envelope        | Attack / Release / Sensitivity                              | ✓ ×3                   | ✓ ×3                  |
+| dyn.gate            | Threshold / Release                                         | ✓ / ✓                  | ✓ / ✓                 |
+| dyn.chainsaw        | Drive / Low / Mid / High / Level                            | ✓ ×5                   | ✓ ×5                  |
+| dyn.metal           | Distortion / Low / High / Mid Level / Mid Frequency / Level | ✓ ×6                   | ✓ ×6                  |
+| filter.onepole      | Type / Cutoff                                               | ✓ / ✓                  | ✓ / ✓                 |
+| filter.svf          | Type / Cutoff / Resonance                                   | ✓ / ✓ / ✓              | ✓ / ✓ / ✓             |
+| filter.shelf        | Type / Corner / Boost-Cut                                   | ✓ / ✓ / ✓              | ✓ / ✓ / ✓             |
+| filter.tilt         | Tilt / Pivot                                                | ✓ / ✓                  | ✓ / ✓                 |
+| filter.dcblock      | Cutoff                                                      | ✓                      | ✓                     |
+| mod.tremolo         | Speed / Depth                                               | ✓ / ✓                  | ✓ / ✓                 |
+| mod.chorus          | Speed / Depth / Mix                                         | ✓ ×3                   | ✓ ×3                  |
+| mod.vibrato         | Speed / Depth                                               | ✓ / ✓                  | ✓ / ✓                 |
+| mod.flanger         | Speed / Sweep / Feedback / Mix                              | ✓ ×4                   | ✓ ×4                  |
+| mod.phaser          | Speed / Depth / Feedback / Mix / Stages                     | ✓ ×5                   | ✓ ×5                  |
+| time.delay          | Time / Feedback                                             | ✓ / ✓                  | ✓ / ✓                 |
+| time.multitap       | Time / Echoes / Fade / Repeats                              | ✓ ×4                   | ✓ ×4                  |
+| time.pingpong       | Time / Feedback / Mix                                       | ✓ ×3                   | ✓ ×3                  |
+| time.comb           | Time / Feedback                                             | ✓ / ✓                  | ✓ / ✓                 |
+| time.allpass        | Time / Amount                                               | ✓ / ✓                  | ✓ / ✓                 |
+| time.reverb         | Decay / Tone / Mix                                          | ✓ ×3                   | ✓ ×3                  |
+| control.lfo         | Speed / Phase                                               | ✓ / ✓                  | ✓ / ✓                 |
+| control.pot         | Pot number, Taper, Min, Max, Smoothing, Invert              | config                 | config                |
+| control.switch      | Switch number, Mode, Invert                                 | config                 | config                |
+| control.tap         | Longest time                                                | config                 | config                |
+| output.led          | Signal / Mode / Turn-on point                               | ✓ / ✓ / ✓              | ✓ / ✓ / ✓             |
+| output.led          | Light, Invert                                               | config                 | config                |
+| io.input, io.output | (no settings)                                               | —                      | —                     |

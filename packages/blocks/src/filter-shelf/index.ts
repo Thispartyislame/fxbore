@@ -43,7 +43,8 @@ export const filterShelf: BlockDef = {
         low: '60 to 150 Hz: only the deepest bass is changed.',
         mid: '200 to 800 Hz: the body of the guitar is included.',
         high: '3000 to 8000 Hz: only the top sparkle and hiss is changed.',
-        sensibleRange: '100 to 300 Hz for a low shelf, 2000 to 5000 Hz for a high shelf.',
+        sensibleRange:
+          '100 to 300 Hz for a low shelf, 2000 to 5000 Hz for a high shelf. On a pot the chip works the filter out from a close fit (within 0.2% of the shown frequency at 48 kHz, 0.7% at 24 kHz).',
       },
     },
     {

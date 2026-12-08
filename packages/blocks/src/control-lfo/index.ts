@@ -49,7 +49,7 @@ export const controlLfo: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 6 instructions, 1 core register. Phase on a control: +7 and +2 (15 and 3 with Rate too).
+  // Unbound: up to 6 instructions, 1 core register. Phase on a control: +9 and +2 (15 and 3 with Rate too).
   cost: { instructions: 15, coreRegs: 3, sineLfos: 1 },
   codegen,
   docs: {

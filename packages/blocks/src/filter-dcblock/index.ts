@@ -24,7 +24,8 @@ export const filterDcblock: BlockDef = {
         low: '5 Hz: removes only the steady offset and leaves every note untouched.',
         mid: '10 to 20 Hz: also removes very slow wobbles and thumps you feel more than hear.',
         high: '80 Hz: starts to thin out the lowest bass notes a little.',
-        sensibleRange: '5 to 20 Hz. It is a clean-up tool, not a tone control.',
+        sensibleRange:
+          '5 to 20 Hz. It is a clean-up tool, not a tone control. On a pot the chip works the filter out from a close fit (within 0.02% of the shown frequency).',
       },
     },
   ],
