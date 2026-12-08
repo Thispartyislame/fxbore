@@ -241,3 +241,14 @@ registered with `boundAsRate` in all six LFO blocks. Measured within 0.02% of th
 32 kHz on every curve. **Cost (gate 6):** +2 instructions per bound Speed (+1 on the phaser), no core
 registers; constant and unbound programs byte-identical. Also fixed: a time on tap tempo used the wrong slope
 outside 50–680 ms (e.g. compressor Release 2.9× too long).
+
+## ADR-023 — What tap tempo means for a setting (Accepted, Steve: "Fix all issues")
+
+A setting on tap tempo follows the time between the last two taps, P. **Time settings (ms, s):** the value is
+exactly P, clamped to the setting's range; it is no longer `lo + (R − lo)·P/R` (which was off by up to the
+setting's minimum). **Rate settings (Hz):** one cycle per tap, value = 1/P, clamped to the setting's range, so
+tapping faster makes the effect faster (before, it ran backwards). Beat divisions (½, 2, 3, 4 cycles per tap) are
+a later addition to the binding and would need a contract change. Other units on tap keep today's mapping across
+the binding's range. Tap Longest time is clamped so it never exceeds the chip's longest tap count (MAXTEMPO)
+at the program's sample rate. Existing projects with a setting on tap change behaviour accordingly; there is no
+migration (pre-release).
