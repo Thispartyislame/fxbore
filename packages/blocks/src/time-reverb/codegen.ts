@@ -41,6 +41,9 @@ export function reverbLengths(fs: number): { combs: number[]; allpasses: number[
  *   sum += y: ADDS y, sum; CPY_CC sum, ACC32 (IS p.14, p.23); the first comb just copies.
  * Then sum goes through two all-passes (emitAllpass, gain 0.5) and the wet/dry mix (util.mixer's emitMix).
  * A controlled Decay sets g = 0.70 + 0.28 * decay with MULTRI, ADDSI, CPY_CC (IS p.21, p.15, p.23).
+ * A controlled Tone (register t = tone / 100) gives the fraction bits once per sample: SR t, 16 (IS p.17) leaves
+ * t * 32768 = round(0.5 * t * 65536) in bits 15:0 (within 1/65536 of the fixed value); CPY_CC fr, ACC32; then each
+ * comb read is WRDLD ACC32, D; OR ACC32, fr (IS p.30); INTERP. +2 instructions and 1 core register.
  * Delay memory at 48 kHz: 1205 + 1291 + 1358 + 1426 + 240 + 82 samples, plus 2 per line = 5614 words (17%).
  */
 export function codegen(ctx: CodegenContext): void {
@@ -49,7 +52,10 @@ export function codegen(ctx: CodegenContext): void {
   const out = ctx.output('out');
   const decay = ctx.param('decay');
   const mix = ctx.param('mix');
-  const tone = Math.min(100, Math.max(0, Number(ctx.paramValue('tone') ?? 30)));
+  const toneOp = ctx.param('tone');
+  const toneValue = ctx.paramValue('tone');
+  const toneBound = toneValue === undefined && !isImm(toneOp);
+  const tone = Math.min(100, Math.max(0, Number(toneValue ?? 30)));
   const frac = (REVERB_TONE_FRAC_MAX * tone) / 100;
   const lens = reverbLengths(fs);
   const emit = emitter(ctx);
@@ -75,10 +81,20 @@ export function codegen(ctx: CodegenContext): void {
     emit('cpy_cc', gReg, ACC);
     g = gReg;
   }
+  let fr: ReturnType<CodegenContext['param']> | undefined;
+  if (toneBound) {
+    fr = ctx.alloc('fr', { cls: 'coreReg', lifetime: 'sample' });
+    emit('sr', toneOp, { imm: 16 });
+    emit('cpy_cc', fr, ACC);
+  }
   emit('multri', input, { imm: REVERB_INPUT_GAIN });
   emit('cpy_cc', xin, ACC);
   combs.forEach((c, i) => {
-    emitReadFixed(emit, c.line, c.d, frac);
+    if (fr) {
+      emit('wrdld', ACC, { imm: c.d });
+      emit('or', ACC, fr);
+      emit('interp', ACC, c.line);
+    } else emitReadFixed(emit, c.line, c.d, frac);
     emit('cpy_cc', i === 0 ? sum : y, ACC);
     emit(isImm(g) ? 'multri' : 'multrr', ACC, g);
     emit('adds', ACC, xin);

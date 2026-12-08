@@ -1,6 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
-import type { CodegenContext } from '@fxstudio/contracts';
+import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
+import { emitChoose, emitZones } from '../shared/bound.ts';
 import { emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
 
 export const MULTITAP_TIME_MIN = 20;
@@ -26,6 +27,14 @@ export function tapLevel(i: number, fade: number): number {
  *                or WRDEL line, in with no feedback.
  * A controlled Time reads every tap at its share of Time * 300 ms, so the taps stay evenly spaced. The line
  * holds D + 2 words (INTERP reads one past the offset); a controlled Time reserves the full 300 ms.
+ *
+ * Fade on a control (register f = fade / 100): the levels f^j are made once per sample, MULTRR f, f; CPY_CC
+ * f2, ACC32 (and f^3 the same way) (IS p.20, p.23), and each [MULTRI ACC32, level] becomes MULTRR ACC32, f^j.
+ * Exact up to rounding; +2 instructions and 1 core register per power above f.
+ * Echoes on a control (a pot in three zones, a switch between two of the counts): emitZones (2 boundaries) picks
+ * 2, 3 or 4. The longest tap (Time) is read once into `last`; each count's sum is built in its own register from
+ * `last` and its own shorter taps (1 + 2 + 3 reads), and emitChoose picks one (bit-exact, see bound.ts).
+ * The feedback still comes from the longest tap, which every count shares.
  */
 export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
@@ -33,8 +42,13 @@ export function codegen(ctx: CodegenContext): void {
   const out = ctx.output('out');
   const time = ctx.param('time');
   const fb = ctx.param('feedback');
-  const n = Math.min(4, Math.max(2, Number(ctx.paramValue('taps') ?? '3')));
-  const fade = Math.min(100, Math.max(10, Number(ctx.paramValue('fade') ?? 70))) / 100;
+  const tapsValue = ctx.paramValue('taps');
+  const tapsBound = tapsValue === undefined;
+  const n = tapsBound ? 4 : Math.min(4, Math.max(2, Number(tapsValue ?? '3')));
+  const fadeOp = ctx.param('fade');
+  const fadeValue = ctx.paramValue('fade');
+  const fadeBound = fadeValue === undefined && !isImm(fadeOp);
+  const fade = Math.min(100, Math.max(10, Number(fadeValue ?? 70))) / 100;
   const maxWords = DELAY_WORDS_MAX - 2;
   const dMax = Math.min(maxWords, msToSamples(MULTITAP_TIME_MAX, fs));
   const d = isImm(time) ? Math.min(dMax, msToSamples(time.imm, fs)) : dMax;
@@ -43,29 +57,67 @@ export function codegen(ctx: CodegenContext): void {
   const sum = ctx.alloc('sum', { cls: 'coreReg', lifetime: 'sample' });
   const emit = emitter(ctx);
 
-  const read = (i: number) => {
-    if (isImm(time)) emitReadFixed(emit, line, tapDelay(i, n, d));
-    else emitReadControlled(emit, line, time, (i * dMax) / n);
+  const read = (i: number, of = n) => {
+    if (isImm(time)) emitReadFixed(emit, line, tapDelay(i, of, d));
+    else emitReadControlled(emit, line, time, (i * dMax) / of);
   };
+  /** Powers of a controlled Fade: pow[j] = f^j (pow[1] is the control itself). */
+  const pow: Operand[] = [];
   const scale = (i: number) => {
+    if (fadeBound) {
+      if (i > 1) emit('multrr', ACC, pow[i - 1]!);
+      return;
+    }
     const lv = tapLevel(i, fade);
     if (lv < 1) emit('multri', ACC, { imm: s15(lv) });
   };
 
+  const taps = tapsBound ? '2, 3 or 4 (from control)' : `${n}`;
   ctx.comment(
     isImm(time)
-      ? `Multi-tap echo: ${n} taps, longest ${d} samples`
-      : `Multi-tap echo: ${n} taps, controlled time up to ${dMax} samples`,
+      ? `Multi-tap echo: ${taps} taps, longest ${d} samples`
+      : `Multi-tap echo: ${taps} taps, controlled time up to ${dMax} samples`,
   );
-  read(n);
-  emit('cpy_cc', last, ACC);
-  scale(n);
-  emit('cpy_cc', sum, ACC);
-  for (let i = 1; i < n; i++) {
-    read(i);
-    scale(i);
-    emit('adds', ACC, sum);
-    emit('cpy_cc', i === n - 1 ? out : sum, ACC);
+  if (fadeBound) {
+    pow[1] = fadeOp;
+    for (let j = 2; j < n; j++) {
+      pow[j] = ctx.alloc(`f${j}`, { cls: 'coreReg', lifetime: 'sample' });
+      emit('multrr', pow[j - 1]!, fadeOp);
+      emit('cpy_cc', pow[j]!, ACC);
+    }
+  }
+  if (tapsBound) {
+    const masks = emitZones(ctx, emit, ctx.param('taps'), 3);
+    read(n);
+    emit('cpy_cc', last, ACC);
+    const sums = [2, 3, 4].map((k) => {
+      const s = k === 2 ? sum : ctx.alloc(`sum${k}`, { cls: 'coreReg', lifetime: 'sample' });
+      if (fadeBound || tapLevel(k, fade) < 1) {
+        if (fadeBound) emit('multrr', last, pow[k - 1]!);
+        else emit('multri', last, { imm: s15(tapLevel(k, fade)) });
+        emit('cpy_cc', s, ACC);
+      } else emit('cpy_cc', s, last);
+      for (let i = 1; i < k; i++) {
+        read(i, k);
+        scale(i);
+        emit('adds', ACC, s);
+        emit('cpy_cc', s, ACC);
+      }
+      return s;
+    });
+    emitChoose(ctx, emit, masks, sums, [true, true, true]);
+    emit('cpy_cc', out, ACC);
+  } else {
+    read(n);
+    emit('cpy_cc', last, ACC);
+    scale(n);
+    emit('cpy_cc', sum, ACC);
+    for (let i = 1; i < n; i++) {
+      read(i);
+      scale(i);
+      emit('adds', ACC, sum);
+      emit('cpy_cc', i === n - 1 ? out : sum, ACC);
+    }
   }
   if (isImm(fb) && fb.imm === 0) {
     emit('wrdel', line, input);

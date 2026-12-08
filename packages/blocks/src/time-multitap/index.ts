@@ -38,13 +38,14 @@ export const timeMultitap: BlockDef = {
         { value: '3', label: '3 echoes' },
         { value: '4', label: '4 echoes' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How many echoes each note makes before the pattern repeats.',
         low: '2: a simple "da-dum" double echo.',
         mid: '3: a triplet-like rolling pattern.',
         high: '4: a busy, galloping pattern of four even echoes.',
-        sensibleRange: '3 or 4 for rhythmic patterns, 2 for a subtle double.',
+        sensibleRange:
+          '3 or 4 for rhythmic patterns, 2 for a subtle double. On a pot, the thirds of its turn pick 2, 3 and 4; on a switch, off and on pick two of them. Every count is then worked out at once, which costs more of the chip.',
       },
     },
     {
@@ -56,7 +57,7 @@ export const timeMultitap: BlockDef = {
       max: 100,
       default: 70,
       step: 1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How loud each echo is compared with the one before it.',
         low: '10 to 30%: only the first echo is clear, the rest are faint.',
@@ -84,7 +85,9 @@ export const timeMultitap: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 22, coreRegs: 3, delayWords: 14402 },
+  // Unbound: up to 22 instructions, 3 core registers. Fade on a control: up to +4 and +2 (f^2, f^3). Echoes on a
+  // control: every count is built and one picked. Everything on controls: 61 and 9.
+  cost: { instructions: 61, coreRegs: 9, delayWords: 14402 },
   codegen,
   breaksCycles: true,
   docs: {
