@@ -18,6 +18,7 @@ import {
   type FromWorklet,
   type HostProcessorOptions,
 } from './protocol.ts';
+import { shareUntilFailure } from './retry.ts';
 import { routeLiveInput, type LiveRouting, type RoutingContext } from './routing.ts';
 
 export interface DomEngineOptions extends Omit<HostProcessorOptions, 'factoryId'> {
@@ -216,15 +217,15 @@ export async function openLiveStream(
 }
 
 function createDomPlatform(ctx: AudioContext, workletUrl: string): AudioPlatform {
-  let moduleLoaded: Promise<void> | null = null;
+  // Loaded once per context and kept; a failed load is dropped so the next attempt loads again (retry.ts).
+  const loadModule = shareUntilFailure(() => ctx.audioWorklet.addModule(workletUrl));
   return {
     get sampleRate() {
       return ctx.sampleRate;
     },
 
     async createHostNode(processorOptions: HostProcessorOptions): Promise<HostNode> {
-      moduleLoaded ??= ctx.audioWorklet.addModule(workletUrl);
-      await moduleLoaded;
+      await loadModule();
       const node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
         numberOfInputs: 1,
         numberOfOutputs: 1,

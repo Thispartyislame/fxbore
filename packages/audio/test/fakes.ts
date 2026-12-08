@@ -46,6 +46,13 @@ export class FakePlatform implements AudioPlatform {
   /** Channel count the fake stream reports (null = unknown). Defaults to `liveInput.length`. */
   liveChannels: number | null | undefined = undefined;
   liveLatencySec: number | null = 0.01;
+  /** createHostNode rejects with these, one per call, before it starts succeeding. */
+  createErrors: Error[] = [];
+  /** Hold createHostNode until `releaseCreate()` (to test calls that overlap one attempt). */
+  holdCreate = false;
+  private createReleasers: (() => void)[] = [];
+  /** How many times createHostNode has been called. */
+  createCalls = 0;
   /** When set, openLiveInput rejects with it (once). */
   openError: Error | null = null;
   /** Hold openLiveInput until `releaseOpen()` (to test overlapping setSource calls). */
@@ -65,6 +72,10 @@ export class FakePlatform implements AudioPlatform {
   ) {}
 
   async createHostNode(opts: HostProcessorOptions): Promise<HostNode> {
+    this.createCalls++;
+    if (this.holdCreate) await new Promise<void>((r) => this.createReleasers.push(r));
+    const err = this.createErrors.shift();
+    if (err) throw err;
     this.options = opts;
     const factory = this.factories.find((f) => f.id === opts.factoryId);
     if (!factory) throw new Error(`no factory ${opts.factoryId}`);
@@ -109,6 +120,11 @@ export class FakePlatform implements AudioPlatform {
         if (this.liveOpen === deviceId) this.liveOpen = null;
       },
     };
+  }
+
+  releaseCreate(): void {
+    const r = this.createReleasers.splice(0);
+    for (const f of r) f();
   }
 
   releaseOpen(): void {

@@ -14,6 +14,7 @@ import type {
   WorkletSource,
 } from './protocol.ts';
 import { renderClip } from './clips.ts';
+import { shareUntilFailure } from './retry.ts';
 import { DEFAULT_LEVEL_DB, DEFAULT_SINE_HZ, type SignalParams } from './signals.ts';
 
 /** The node running `EmulatorHost` in the audio thread, as seen from the main thread. */
@@ -163,35 +164,34 @@ export function createAudioEngineWithPlatform(
   let live: { handle: LiveInput; info: LiveInputInfo } | null = null;
   /** setSource calls run one after another, so a fast device switch can't leave two streams open. */
   let sourceQueue: Promise<unknown> = Promise.resolve();
-  let nodePromise: Promise<HostNode> | null = null;
-
-  const node = (): Promise<HostNode> => {
-    nodePromise ??= platform.createHostNode({ ...opts, factoryId: factory.id }).then((n) => {
-      n.onMessage((msg) => {
-        switch (msg.type) {
-          case 'meter':
-            return meters.emit(msg.meter);
-          case 'inputMeter':
-            return inputMeters.emit(msg.meter);
-          case 'scope':
-            return scopes.emit([msg.l, msg.r]);
-          case 'leds':
-            return ledsOut.emit(msg.leds);
-          case 'loaded':
-          case 'error': {
-            const p = msg.id === undefined ? undefined : pendingLoads.get(msg.id);
-            if (!p) return;
-            pendingLoads.delete(msg.id!);
-            if (msg.type === 'loaded') p.resolve();
-            else p.reject(new Error(msg.message));
-            return;
+  // Made once and kept; a failed attempt is dropped so the next call tries again (retry.ts).
+  const node = shareUntilFailure(
+    (): Promise<HostNode> =>
+      platform.createHostNode({ ...opts, factoryId: factory.id }).then((n) => {
+        n.onMessage((msg) => {
+          switch (msg.type) {
+            case 'meter':
+              return meters.emit(msg.meter);
+            case 'inputMeter':
+              return inputMeters.emit(msg.meter);
+            case 'scope':
+              return scopes.emit([msg.l, msg.r]);
+            case 'leds':
+              return ledsOut.emit(msg.leds);
+            case 'loaded':
+            case 'error': {
+              const p = msg.id === undefined ? undefined : pendingLoads.get(msg.id);
+              if (!p) return;
+              pendingLoads.delete(msg.id!);
+              if (msg.type === 'loaded') p.resolve();
+              else p.reject(new Error(msg.message));
+              return;
+            }
           }
-        }
-      });
-      return n;
-    });
-    return nodePromise;
-  };
+        });
+        return n;
+      }),
+  );
 
   const closeLive = () => {
     const old = live;
@@ -289,7 +289,11 @@ export function createAudioEngineWithPlatform(
       return run;
     },
     setControls(c: ControlState) {
-      void node().then((n) => n.post({ type: 'controls', controls: c }));
+      // Fire and forget: if the node could not be made, the next awaited call (start, load) reports it.
+      node().then(
+        (n) => n.post({ type: 'controls', controls: c }),
+        () => undefined,
+      );
     },
 
     async start() {
@@ -308,7 +312,10 @@ export function createAudioEngineWithPlatform(
     },
 
     setMonitor(mode: 'wet' | 'dry') {
-      void node().then((n) => n.post({ type: 'monitor', mode }));
+      node().then(
+        (n) => n.post({ type: 'monitor', mode }),
+        () => undefined,
+      );
     },
 
     onMeter: (cb) => meters.on(cb),
