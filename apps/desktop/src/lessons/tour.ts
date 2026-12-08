@@ -48,7 +48,7 @@ The **Code** tab shows the program generated from your blocks. Click a block to 
 
 ## play
 
-Press **Play** to hear the patch in the simulator. The pots, switches and footswitch behave like the real pedal.
+Press **▶ Play my pedal**, up here in the top bar, to hear your whole patch in the simulator. Pick the sound that goes in next to it. The pots, switches and footswitch are in the **Simulator** tab and behave like the real pedal.
 
 ## lessons
 

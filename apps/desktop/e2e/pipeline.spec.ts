@@ -144,7 +144,7 @@ test('the simulator plays the real program, follows edits, and goes silent when 
   await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeLessThanOrEqual(-120);
 
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toHaveText('▶ Play my pedal');
 });
 
 test('turning a virtual pot changes what the emulator plays', async ({ page }) => {
