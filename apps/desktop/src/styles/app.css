@@ -813,6 +813,10 @@ p.meter-warn {
 }
 /* Narrow windows: the product name gives way so the play controls fit on one line. */
 @media (max-width: 1500px) {
+  /* Tighter spacing leaves room for wider system fonts (Windows, macOS) at 1366 px. */
+  .topbar {
+    gap: 6px;
+  }
   .brand {
     display: none;
   }
