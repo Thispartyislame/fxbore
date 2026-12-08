@@ -18,7 +18,7 @@ export const dynHardclip: BlockDef = {
       max: HARDCLIP_DRIVE_MAX,
       default: 18,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How hard the sound is pushed into the ceiling. Everything that would go past the ceiling is cut off flat.',
         low: '0 to 6 dB: only the loudest peaks are cut, a slight edge.',
@@ -46,7 +46,8 @@ export const dynHardclip: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 4, coreRegs: 1 },
+  // Unbound: 4 instructions. Drive on a control: 7 (EXP2 gain).
+  cost: { instructions: 7, coreRegs: 1 },
   codegen,
   docs: {
     oneLiner: 'A harsh, buzzy distortion: the tops of the sound wave are chopped off flat.',

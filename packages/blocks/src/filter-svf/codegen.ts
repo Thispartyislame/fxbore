@@ -1,6 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, emitScale, emitter, isImm, s15 } from '../shared/fx.ts';
+import { choiceIndex, emitChoose, emitZones, EXP2_GUARD } from '../shared/bound.ts';
 
 export const SVF_FREQ_MIN = 20;
 export const SVF_FREQ_MAX = 6000;
@@ -40,10 +41,21 @@ export function svfF(hz: number, fs: number): number {
  * clips cleanly at the output instead of inside the loop.
  * A bound cutoff arrives normalized (fc / 6000); f is then a straight line through the exact f at both ends of
  * the range (emitScale, ADDSI IS p.15), like the Tone Filter. f stays in range, so the filter stays stable.
+ * Resonance on a control (register r = Q / 10): q/2 = 1 / (2Q) = 2^(-log2(r) - log2(20)) with LOG2; NEG;
+ * ADDSI -log2(20)/32 - guard; EXP2; CPY_CC q2 (IS p.21, p.15, p.23; 0.99932 times the exact value, LOG2/EXP2
+ * rounding UNVERIFIED). q * bp is then MULTRR bp, q2; SLS ACC32, 1 (IS p.20, p.16). The headroom is set for
+ * the largest Resonance, Q = 10: n = 4 bits. +5 instructions, +1 register (+2 for the headroom copy).
+ * Mode on a control: the four outputs in pot order low-pass, band-pass, high-pass, notch, each a quarter of
+ * the travel (a switch: off = low-pass, on = notch unless the binding names two other options). emitZones
+ * (3 boundaries: 15 instructions, 3 registers), every output into a register, and emitChoose (a tree of three
+ * XOR/AND/XOR picks; IS p.31, p.30). +31 instructions, +5 registers.
  */
 export function codegen(ctx: CodegenContext): void {
-  const mode = String(ctx.paramValue('mode') ?? 'lowpass');
-  const Q = Math.min(Q_MAX, Math.max(Q_MIN, Number(ctx.paramValue('q') ?? 0.707)));
+  const MODES = ['lowpass', 'bandpass', 'highpass', 'notch'];
+  const modeIdx = choiceIndex(ctx, 'mode', MODES);
+  const mode = modeIdx === undefined ? 'mode from control' : MODES[modeIdx]!;
+  const qOp = ctx.param('q');
+  const Q = isImm(qOp) ? Math.min(Q_MAX, Math.max(Q_MIN, qOp.imm)) : Q_MAX;
   const q = 1 / Q;
   const fs = ctx.sampleRate;
   const input = ctx.input('in');
@@ -72,9 +84,28 @@ export function codegen(ctx: CodegenContext): void {
     emit('cpy_cc', f, ACC);
   }
   const mulF = (x: Operand) => (isImm(f) ? emit('multri', x, f) : emit('multrr', x, f));
+  let q2: Operand | undefined;
+  if (!isImm(qOp)) {
+    ctx.comment('Resonance from control: q / 2 = 1 / (2 Q) = 2^-log2(2 Q)');
+    emit('log2', qOp);
+    emit('neg', ACC);
+    emit('addsi', ACC, { imm: s15(-Math.log2(2 * Q_MAX) / 32 - EXP2_GUARD) });
+    emit('exp2', ACC);
+    q2 = ctx.alloc('q2', { cls: 'coreReg', lifetime: 'sample' });
+    emit('cpy_cc', q2, ACC);
+  }
+  /** ACC32 = q * v. */
+  const mulQ = (v: Operand) => {
+    if (q2) {
+      emit('multrr', v, q2);
+      emit('sls', ACC, { imm: 1 });
+    } else emitScale(emit, v, q);
+  };
+  const masks = modeIdx === undefined ? emitZones(ctx, emit, ctx.param('mode'), 4) : [];
 
   const n = Math.max(0, Math.ceil(Math.log2(Q) - 1e-9));
-  ctx.comment(`State-variable filter (${mode}), Q ${Q}${n ? `, ${n} bits of headroom` : ''}`);
+  const qText = q2 ? 'from control' : `${Q}`;
+  ctx.comment(`State-variable filter (${mode}), Q ${qText}${n ? `, ${n} bits of headroom` : ''}`);
   let x: Operand = input;
   if (n > 0) {
     x = ctx.alloc('x', { cls: 'coreReg', lifetime: 'sample' });
@@ -84,7 +115,7 @@ export function codegen(ctx: CodegenContext): void {
   mulF(bp);
   emit('adds', ACC, lp);
   emit('cpy_cc', lp, ACC);
-  emitScale(emit, bp, q);
+  mulQ(bp);
   emit('cpy_cc', hp, ACC);
   emit('subs', x, lp);
   emit('subs', ACC, hp);
@@ -94,18 +125,29 @@ export function codegen(ctx: CodegenContext): void {
   emit('cpy_cc', bp, ACC);
   // Result into ACC32 (or a register), then undo the headroom shift.
   let y: Operand = ACC;
-  switch (mode) {
-    case 'highpass':
-      y = hp;
-      break;
-    case 'bandpass':
-      emitScale(emit, bp, q);
-      break;
-    case 'notch':
-      emit('adds', hp, lp);
-      break;
-    default:
-      y = lp;
+  if (modeIdx === undefined) {
+    ctx.comment('Pick the output: low-pass, band-pass, high-pass or notch');
+    const bq = ctx.alloc('bq', { cls: 'coreReg', lifetime: 'sample' });
+    const nt = ctx.alloc('nt', { cls: 'coreReg', lifetime: 'sample' });
+    mulQ(bp);
+    emit('cpy_cc', bq, ACC);
+    emit('adds', hp, lp);
+    emit('cpy_cc', nt, ACC);
+    emitChoose(ctx, emit, masks, [lp, bq, hp, nt], [false, true, false, true]);
+  } else {
+    switch (mode) {
+      case 'highpass':
+        y = hp;
+        break;
+      case 'bandpass':
+        mulQ(bp);
+        break;
+      case 'notch':
+        emit('adds', hp, lp);
+        break;
+      default:
+        y = lp;
+    }
   }
   if (n > 0) emit('sls', y, { imm: n });
   else if (y !== ACC) {

@@ -36,7 +36,7 @@ export const utilPan: BlockDef = {
       kind: 'bool',
       unit: 'none',
       default: false,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Turns the left output upside down (phase invert): every push becomes a pull.',
         low: 'Off: the left output is the right way up.',
@@ -51,7 +51,7 @@ export const utilPan: BlockDef = {
       kind: 'bool',
       unit: 'none',
       default: false,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Turns the right output upside down (phase invert): every push becomes a pull.',
         low: 'Off: the right output is the right way up.',
@@ -61,7 +61,9 @@ export const utilPan: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 22, coreRegs: 3 },
+  // Unbound: up to 22 instructions, 3 core registers. Each invert on a control: +9 (zones, then flip) and a
+  // mask register, plus one shared temporary. Everything on controls: 38 and 6.
+  cost: { instructions: 38, coreRegs: 6 },
   codegen,
   docs: {
     oneLiner: 'Places the sound between the left and right speakers, and can flip either side upside down.',

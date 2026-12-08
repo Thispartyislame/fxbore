@@ -1,8 +1,8 @@
 // Helpers for params that follow a pot, a switch or another control at runtime ("everything is tweakable",
 // brief §4.2). Every instruction is cited to "FX Core Instruction Set" v1.2 (IS) by page. Research and the
 // per-param table: packages/blocks/BINDABILITY.md.
-import type { BlockDef, CodegenContext, Operand, ParamDef } from '@fxstudio/contracts';
-import { ACC, dbToRatio, paramScale, s15, type Emit } from './fx.ts';
+import type { CodegenContext, Operand, ParamDef } from '@fxstudio/contracts';
+import { ACC, dbToRatio, isImm, msToSamples, paramScale, s15, type Emit } from './fx.ts';
 
 /**
  * Bound dB params normally reach codegen as a linear ratio 10^(dB/20), which a register can only hold up to
@@ -184,12 +184,189 @@ export function emitPick(emit: Emit, below: Operand, low: Operand, high: Operand
   emit('xor', ACC, high);
 }
 
-/** The constant choice index of an enum/bool param (option order), or undefined when bound. */
-export function choiceIndex(ctx: CodegenContext, def: BlockDef, id: string): number | undefined {
+/**
+ * The constant choice of an enum/bool param as an index into `values` (the options in their order; for a bool
+ * [false, true]), or undefined when the param is bound. An unknown value reads as option 0.
+ */
+export function choiceIndex(
+  ctx: CodegenContext,
+  id: string,
+  values: ReadonlyArray<string | boolean>,
+): number | undefined {
   const v = ctx.paramValue(id);
   if (v === undefined) return undefined;
-  const p = def.params.find((x) => x.id === id)!;
-  if (p.kind === 'bool') return v === true ? 1 : 0;
-  const i = p.options?.findIndex((o) => o.value === v) ?? -1;
-  return Math.max(0, i);
+  return Math.max(0, values.indexOf(v as string | boolean));
+}
+
+/**
+ * Least-squares polynomial (degree `deg`) of g(x) = fn(x) / x over [x0, x1], on 64 Chebyshev nodes, so that
+ * fn(x) ~= x * poly(x). Fitting fn / x keeps the relative error small where fn is small (low cutoffs).
+ * Deterministic: plain IEEE arithmetic in a fixed order. Coefficients lowest power first.
+ */
+export function fitScaled(fn: (x: number) => number, x0: number, x1: number, deg: number): number[] {
+  const nodes = Array.from({ length: 64 }, (_, i) => {
+    const t = Math.cos((Math.PI * (i + 0.5)) / 64);
+    return x0 + ((x1 - x0) * (t + 1)) / 2;
+  });
+  const m = deg + 1;
+  const a = Array.from({ length: m }, () => Array<number>(m + 1).fill(0));
+  for (const x of nodes) {
+    const g = fn(x) / x;
+    for (let r = 0; r < m; r++) {
+      for (let c = 0; c < m; c++) a[r]![c]! += x ** (r + c);
+      a[r]![m]! += g * x ** r;
+    }
+  }
+  // Gauss-Jordan elimination with partial pivoting.
+  for (let col = 0; col < m; col++) {
+    let piv = col;
+    for (let r = col + 1; r < m; r++) if (Math.abs(a[r]![col]!) > Math.abs(a[piv]![col]!)) piv = r;
+    [a[col], a[piv]] = [a[piv]!, a[col]!];
+    for (let r = 0; r < m; r++) {
+      if (r === col) continue;
+      const f = a[r]![col]! / a[col]![col]!;
+      for (let c = col; c <= m; c++) a[r]![c]! -= f * a[col]![c]!;
+    }
+  }
+  return a.map((row, i) => row[m]! / row[i]!);
+}
+
+/** A fitted runtime mapping: coefficients divided by 2^shift so every S.15 immediate and Horner partial fits. */
+export interface ScaledPoly {
+  /** Coefficients / 2^shift, lowest power first. */
+  coef: number[];
+  /** > 0: SLS by shift at the end; < 0: SRA by -shift (small results keep more S.15 precision that way). */
+  shift: number;
+}
+
+/** What the official assembler makes of an S.15 immediate v: truncate(v * (2^31 - 1)) >> 16 (A1, ADR-012). */
+export function q15(v: number): number {
+  return Math.floor(Math.trunc(s15(v) * (2 ** 31 - 1)) / 65536) / 32768;
+}
+
+/**
+ * Plan fn(x) ~= x * poly(x) for emitScaledPoly: the smallest power-of-two scale (2^-8 .. 2^7) that keeps every
+ * coefficient and every Horner partial (checked on a grid of 201 points) within -0.98..0.98, so the
+ * coefficients are as large as possible and S.15 rounding costs least.
+ */
+export function planScaledPoly(fn: (x: number) => number, x0: number, x1: number, deg = 3): ScaledPoly {
+  const c = fitScaled(fn, x0, x1, deg);
+  for (let shift = -8; shift < 8; shift++) {
+    const s = 2 ** shift;
+    const coef = c.map((v) => v / s);
+    if (coef.some((v) => Math.abs(v) > 0.98)) continue;
+    let ok = true;
+    for (let i = 0; i <= 200 && ok; i++) {
+      const x = x0 + ((x1 - x0) * i) / 200;
+      let acc = coef[deg]! * x;
+      for (let j = deg - 1; j >= 0; j--) {
+        acc += coef[j]!;
+        if (Math.abs(acc) > 0.98) ok = false;
+        acc *= x;
+      }
+    }
+    if (ok) return { coef, shift };
+  }
+  throw new Error('planScaledPoly: no scale fits');
+}
+
+/** What emitScaledPoly computes (in exact arithmetic, S.15-rounded coefficients aside) at x. */
+export function evalScaledPoly(p: ScaledPoly, x: number): number {
+  let acc = 0;
+  for (let j = p.coef.length - 1; j >= 0; j--) acc = acc * x + q15(p.coef[j]!);
+  return acc * x * 2 ** p.shift;
+}
+
+/**
+ * ACC32 = x * poly(x) (approach (b) in BINDABILITY.md), Horner from the highest power:
+ *   MULTRI x, c_d; ADDSI ACC32, c_(d-1); MULTRR ACC32, x; ... ADDSI ACC32, c_0   (IS p.21, p.15, p.20)
+ *   MULTRR ACC32, x; SLS ACC32, shift or SRA ACC32, -shift                     (IS p.20, p.16, p.17)
+ * Degree 3: 8 instructions (7 without a shift), no registers.
+ */
+export function emitScaledPoly(emit: Emit, x: Operand, p: ScaledPoly): void {
+  const d = p.coef.length - 1;
+  emit('multri', x, { imm: s15(p.coef[d]!) });
+  for (let j = d - 1; j >= 0; j--) {
+    emit('addsi', ACC, { imm: s15(p.coef[j]!) });
+    emit('multrr', ACC, x);
+  }
+  if (p.shift > 0) emit('sls', ACC, { imm: p.shift });
+  else if (p.shift < 0) emit('sra', ACC, { imm: -p.shift });
+}
+
+/**
+ * Pick between option registers with the masks from emitZones, as a balanced tree of emitPick (3 instructions
+ * per pick, plus a CPY_CC into a temporary register below the top). Result in ACC32. `opts` must be registers
+ * other than ACC32. `scratch[i]` marks option registers that may be overwritten: a pick below the top stores
+ * its result in its own high option when that one is scratch, instead of a new temporary register.
+ */
+export function emitChoose(
+  ctx: CodegenContext,
+  emit: Emit,
+  masks: Operand[],
+  opts: Operand[],
+  scratch: boolean[] = [],
+  local = 'pick',
+): void {
+  let temps = 0;
+  const go = (lo: number, hi: number, top: boolean): Operand => {
+    if (hi - lo === 1) return opts[lo]!;
+    const mid = (lo + hi) >> 1;
+    const a = go(lo, mid, false);
+    const b = go(mid, hi, false);
+    emitPick(emit, masks[mid - 1]!, a, b);
+    if (top) return ACC;
+    const t =
+      hi - mid === 1 && scratch[mid]
+        ? b
+        : ctx.alloc(`${local}${temps++}`, { cls: 'coreReg', lifetime: 'sample' });
+    emit('cpy_cc', t, ACC);
+    return t;
+  };
+  go(0, opts.length, true);
+}
+
+/**
+ * CHR's depth for a depth param in ms (IS p.37: R15[30:16] = depth in samples, R15[31] = 0, less than the line
+ * length). Constant: WRDLD R15, D (IS p.28); the line holds D + 2 words, as before. On a control (register d =
+ * ms / maxMs, from normalizeBound), with D = d * Dmax:
+ *   MULTRI d, 2 Dmax / 32768   ACC32 = 2D in bits 31:17 (2D, not D, so that half a sample is one S.15 step) (IS p.21)
+ *   ADDSI ACC32, 1 / 32768     + half a sample, so the next step rounds to the nearest sample           (IS p.15)
+ *   SR ACC32, 17; SL ACC32, 16 the whole samples into bits 30:16, bits 15:0 cleared (their use by CHR is
+ *                              not described)                                                        (IS p.17)
+ *   CPY_CC R15, ACC32                                                                               (IS p.23)
+ * so the depth is d * Dmax rounded to the nearest sample, as a fixed depth is (at most Dmax, as d < 1). The
+ * assembler truncates immediates (q15, ADR-012), so both are written half an S.15 step above their value.
+ * Needs 2 Dmax < 32768 (341 ms at 48 kHz; the CHR blocks stop at 20 ms). Delay memory is laid out when the
+ * program is assembled (.mem, IS p.50), so a controlled depth sizes the line for the largest depth, Dmax + 2
+ * words. +4 instructions, no extra registers. Bindings stay inside the param range, so d is never negative.
+ */
+export function chorusDepth(
+  ctx: CodegenContext,
+  depth: Operand,
+  maxMs: number,
+  fallbackMs: number,
+): { size: number; label: string; emitR15(emit: Emit): void } {
+  const dMax = msToSamples(maxMs, ctx.sampleRate);
+  if (2 * dMax >= 32768) throw new RangeError(`chorusDepth: ${maxMs} ms is too long for a controlled depth`);
+  const ms = ctx.paramValue('depth');
+  if (ms !== undefined || isImm(depth)) {
+    const d = Math.max(1, Math.min(dMax, msToSamples(Number(ms ?? fallbackMs), ctx.sampleRate)));
+    return {
+      size: d + 2,
+      label: `${d} samples`,
+      emitR15: (emit) => emit('wrdld', { phys: 'R15' }, { imm: d }),
+    };
+  }
+  return {
+    size: dMax + 2,
+    label: `up to ${dMax} samples, set by a control`,
+    emitR15: (emit) => {
+      emit('multri', depth, { imm: (2 * dMax + 0.5) / 32768 });
+      emit('addsi', ACC, { imm: 1.5 / 32768 });
+      emit('sr', ACC, { imm: 17 });
+      emit('sl', ACC, { imm: 16 });
+      emit('cpy_cc', { phys: 'R15' }, ACC);
+    },
+  };
 }

@@ -181,11 +181,13 @@ describe('filter.shelf', () => {
     for (let i = 0; i < 300; i++) expect(o.l[i]).toBeCloseTo(Math.fround(sine(440, 0.7)(i)), 6);
   });
 
-  it('Boost / Cut on a knob cuts from -15 dB (knob at 0) to 0 dB (knob at full)', () => {
+  it('Boost / Cut on a knob goes from a -15 dB cut (knob at 0) to a +12 dB boost (knob at full)', () => {
     const g = knobbed('filter.shelf', 'gain', { mode: c('low'), freq: c(250) });
-    // Knob 0: ratio 10^(-15/20); full: just under 1.0 (bound dB params are capped at 0 dB, ADR in lower.ts).
+    // A controlled Boost / Cut is a dB level made into a gain with EXP2 (bound.ts), so the knob reaches the
+    // whole range, even steps in dB: -15 dB at 0, -1.5 dB in the middle, +12 dB at full (each -0.006 dB).
     expect(knobGainDb(g, 0, 40)).toBeCloseTo(shelfDb('low', dbr(-15), 250, 40), 1);
-    expect(Math.abs(knobGainDb(g, 1, 40))).toBeLessThan(0.1);
+    expect(knobGainDb(g, 0.5, 40)).toBeCloseTo(shelfDb('low', dbr(-1.5), 250, 40), 1);
+    expect(knobGainDb(g, 1, 40)).toBeCloseTo(shelfDb('low', dbr(12), 250, 40), 1);
     const { dc, top } = endsDb(g, 0.5); // knob at 0
     expect(dc).toBeCloseTo(-15, 1);
     expect(Math.abs(top)).toBeLessThan(0.05);

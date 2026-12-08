@@ -38,7 +38,7 @@ export const outputLed: BlockDef = {
         { value: 'follow', label: 'Follow a signal' },
         { value: 'tap', label: 'Blink with the tap tempo' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Whether the light follows the Signal setting, or blinks in time with the beat you tap in.',
         low: 'Follow a signal: the light is on while the Signal is at or above the Turn-on point. Link Signal to a switch, a pot or a wobble (LFO).',
@@ -73,7 +73,7 @@ export const outputLed: BlockDef = {
       min: 1,
       max: 99,
       default: 50,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How high the Signal has to be before the light comes on.',
         low: '1 to 20%: the light comes on as soon as the signal rises a little. With a wobble it is on most of the time.',
@@ -98,8 +98,9 @@ export const outputLed: BlockDef = {
       },
     },
   ],
-  // Worst case (tap mode, inverted): 17 instructions, 3 core registers.
-  cost: { instructions: 17, coreRegs: 3 },
+  // Unbound worst case (tap mode, inverted): 17 instructions, 3 core registers. Mode on a control: both modes
+  // run and one is picked (27 and 5, 28 inverted).
+  cost: { instructions: 28, coreRegs: 5 },
   codegen,
   docs: {
     oneLiner:

@@ -36,17 +36,19 @@ export const filterTilt: BlockDef = {
       max: TILT_FREQ_MAX,
       default: 800,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'The pitch the see-saw balances on: sounds well below it move one way, sounds well above it the other.',
         low: '200 to 400 Hz: most of the guitar counts as "high", so tilting mostly changes the bass.',
         mid: '600 to 1200 Hz: the middle of the guitar, a balanced tone control.',
         high: '2000 to 4000 Hz: only the top counts as "high", so tilting mostly changes the sparkle.',
-        sensibleRange: '500 to 1500 Hz for a general tone control.',
+        sensibleRange:
+          '500 to 1500 Hz for a general tone control. On a pot the chip works the filter out from a close fit (within 0.1% of the shown frequency).',
       },
     },
   ],
-  cost: { instructions: 18, coreRegs: 4 },
+  // Unbound: up to 18 instructions, 4 core registers. Tilt and Pivot on controls: 26 and 5.
+  cost: { instructions: 26, coreRegs: 5 },
   codegen,
   breaksCycles: true,
   docs: {

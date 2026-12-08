@@ -4,12 +4,11 @@ import { ACC, dbToRatio, emitScale, emitter, isImm, s15 } from '../shared/fx.ts'
 import {
   boundAsDbLevel,
   emitDbExponent,
-  emitTimeStep,
   EXP2_GUARD,
   EXP2_GUARD_FACTOR,
   headroomShift,
 } from '../shared/bound.ts';
-import { envCoefficient } from '../dyn-envelope/codegen.ts';
+import { emitDetectorSteps, presetDetectorSteps } from '../dyn-envelope/codegen.ts';
 
 export const COMP_THRESHOLD_MIN = -50;
 export const COMP_THRESHOLD_MAX = 0;
@@ -60,37 +59,31 @@ boundAsDbLevel('dyn.compressor', 'makeup');
  * Results of the controlled paths depend on the chip's LOG2/EXP2 rounding, UNVERIFIED (STATUS question 3).
  */
 export function codegen(ctx: CodegenContext): void {
-  const fs = ctx.sampleRate;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const input = ctx.input('in');
   const out = ctx.output('out');
   const thr = ctx.param('threshold');
   const ratioOp = ctx.param('ratio');
-  const attackOp = ctx.param('attack');
-  const releaseOp = ctx.param('release');
   const makeupOp = ctx.param('makeup');
   const ratio = isImm(ratioOp) ? clamp(ratioOp.imm, COMP_RATIO_MIN, COMP_RATIO_MAX) : undefined;
-  const attackMs = isImm(attackOp) ? clamp(attackOp.imm, COMP_ATTACK_MIN, COMP_ATTACK_MAX) : undefined;
-  const releaseMs = isImm(releaseOp) ? clamp(releaseOp.imm, COMP_RELEASE_MIN, COMP_RELEASE_MAX) : undefined;
   // A constant makeup arrives as a ratio (lowering folds dB); read the dB value itself.
   const makeupDb = isImm(makeupOp)
     ? clamp(Number(ctx.paramValue('makeup') ?? 6), 0, COMP_MAKEUP_MAX)
     : undefined;
   const env = ctx.alloc('env', { cls: 'coreReg', lifetime: 'persistent' });
   const d = ctx.alloc('d', { cls: 'coreReg', lifetime: 'sample' });
-  const kAttReg = ctx.alloc('katt', {
-    cls: 'coreReg',
-    lifetime: attackMs === undefined ? 'sample' : 'persistent',
+  const emit = emitter(ctx);
+  const steps = emitDetectorSteps(ctx, emit, {
+    attackOp: ctx.param('attack'),
+    releaseOp: ctx.param('release'),
+    attackMax: COMP_ATTACK_MAX,
+    releaseMax: COMP_RELEASE_MAX,
+    min: [COMP_ATTACK_MIN, COMP_RELEASE_MIN],
   });
-  const computedDiff = attackMs === undefined || releaseMs === undefined;
-  const kDiffReg = ctx.alloc('kdiff', { cls: 'coreReg', lifetime: computedDiff ? 'sample' : 'persistent' });
+  const { attackMs, releaseMs } = steps;
   const o = ctx.alloc('o', { cls: 'coreReg', lifetime: 'sample' });
   ctx.preset(env, 0, 'S.31');
-  if (attackMs !== undefined) ctx.preset(kAttReg, envCoefficient(attackMs, fs), 'S.31');
-  if (attackMs !== undefined && releaseMs !== undefined) {
-    ctx.preset(kDiffReg, envCoefficient(attackMs, fs) - envCoefficient(releaseMs, fs), 'S.31');
-  }
-  const emit = emitter(ctx);
+  presetDetectorSteps(ctx, steps);
   const say = (v: number | undefined, unit: string) => (v === undefined ? 'from control' : `${v}${unit}`);
 
   ctx.comment(
@@ -120,30 +113,13 @@ export function codegen(ctx: CodegenContext): void {
     emitDbExponent(emit, makeupOp, COMP_MAKEUP_MAX);
     emit('cpy_cc', mk, ACC);
   }
-  if (attackMs === undefined) {
-    ctx.comment('Attack from control: step = 1 / (attack in samples + 0.5)');
-    emitTimeStep(emit, attackOp, (COMP_ATTACK_MAX * fs) / 1000);
-    emit('cpy_cc', kAttReg, ACC);
-  }
-  if (releaseMs === undefined) {
-    ctx.comment('Release from control: step = 1 / (release in samples + 0.5)');
-    emitTimeStep(emit, releaseOp, (COMP_RELEASE_MAX * fs) / 1000);
-    emit('subs', kAttReg, ACC);
-    emit('cpy_cc', kDiffReg, ACC);
-  } else if (attackMs === undefined) {
-    // kRel waits in a preset MREG (core registers are scarcer): CPY_CM (IS p.23), then kAtt - kRel.
-    const kRelM = ctx.alloc('krel', { cls: 'mreg', lifetime: 'persistent' });
-    ctx.preset(kRelM, envCoefficient(releaseMs, fs), 'S.31');
-    emit('cpy_cm', kDiffReg, kRelM);
-    emit('subs', kAttReg, kDiffReg);
-    emit('cpy_cc', kDiffReg, ACC);
-  }
+  steps.emitSteps();
   emit('abs', input);
   emit('subs', ACC, env);
   emit('cpy_cc', d, ACC);
   emit('sra', ACC, { imm: 31 });
-  emit('and', ACC, kDiffReg);
-  emit('subs', kAttReg, ACC);
+  emit('and', ACC, steps.kDiff);
+  emit('subs', steps.kAtt, ACC);
   emit('multrr', ACC, d);
   emit('adds', ACC, env);
   emit('cpy_cc', env, ACC);

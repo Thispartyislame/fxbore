@@ -38,7 +38,7 @@ export const modVibrato: BlockDef = {
       max: VIB_DEPTH_MAX_MS,
       default: 1,
       step: 0.1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How far the pitch bends. It is set as the longest delay the block swings to, in milliseconds.',
         low: '0.1 to 0.5 ms: a subtle shimmer that is hard to pick out.',
@@ -48,7 +48,8 @@ export const modVibrato: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 1, delayWords: 242, sineLfos: 1 },
+  // Unbound: up to 6 instructions. Depth on a control: +4, line sized for 5 ms.
+  cost: { instructions: 10, coreRegs: 1, delayWords: 242, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

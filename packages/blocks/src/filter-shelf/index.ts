@@ -19,7 +19,7 @@ export const filterShelf: BlockDef = {
         { value: 'low', label: 'Low shelf (bass)' },
         { value: 'high', label: 'High shelf (treble)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Whether this EQ works on the low end (bass) or the high end (treble) of the sound.',
         low: 'Low shelf: changes everything below the Corner, like a bass knob.',
@@ -37,13 +37,14 @@ export const filterShelf: BlockDef = {
       max: SHELF_FREQ_MAX,
       default: 250,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Where the shelf starts: the pitch that divides "low end" from "high end" for this EQ.',
         low: '60 to 150 Hz: only the deepest bass is changed.',
         mid: '200 to 800 Hz: the body of the guitar is included.',
         high: '3000 to 8000 Hz: only the top sparkle and hiss is changed.',
-        sensibleRange: '100 to 300 Hz for a low shelf, 2000 to 5000 Hz for a high shelf.',
+        sensibleRange:
+          '100 to 300 Hz for a low shelf, 2000 to 5000 Hz for a high shelf. On a pot the chip works the filter out from a close fit (within 0.2% of the shown frequency at 48 kHz, 0.7% at 24 kHz).',
       },
     },
     {
@@ -62,12 +63,13 @@ export const filterShelf: BlockDef = {
         mid: '-3 to +3 dB: a gentle nudge you feel more than hear.',
         high: '+6 to +12 dB: a big boost; loud notes can start to clip.',
         sensibleRange:
-          '-6 to +6 dB. When a pot, switch or LFO moves it, it can only cut (0 dB down to the lowest setting).',
+          '-6 to +6 dB. A pot, switch or LFO can move it through the whole range, cut and boost, in even dB steps.',
       },
     },
   ],
   // 48 kHz worst case. One more instruction when the Corner is above a quarter of the sample rate (codegen).
-  cost: { instructions: 15, coreRegs: 4 },
+  // Unbound: up to 15 instructions, 4 core registers. Mode, Corner and Boost / Cut on controls: 41 and 9.
+  cost: { instructions: 41, coreRegs: 9 },
   codegen,
   breaksCycles: true,
   docs: {

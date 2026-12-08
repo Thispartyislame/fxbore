@@ -1,5 +1,6 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
+import { emitChoose, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
@@ -38,10 +39,16 @@ export function allpassCoefficient(hz: number, fs: number): number {
  *   feedback: CPY_CC xs, ACC32; MULTRI last, fb or MULTRR last, fbReg; ADDS ACC32, xs (IS p.14)
  *   N x (APMA, APMB); with feedback CPY_CC last, ACC32
  *   SLS ACC32, 9 (IS p.16, saturating) back to full level, then the util.mixer dry/wet mix.
+ * Stages on a control (a pot in three zones, a switch between two of the options): emitZones (2 boundaries,
+ * 10 instructions, 2 registers) before the sweep, then all 6 stages run, the outputs after stages 2, 4 and 6 are
+ * copied to registers (CPY_CC, IS p.23) and emitChoose picks one (7 instructions) before the feedback copy, so
+ * the feedback loop follows the chosen chain. Against 4 fixed stages: +24 instructions, +5 core registers.
  */
 export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
-  const stages = Math.max(2, Math.min(6, Number(ctx.paramValue('stages') ?? 4) || 4));
+  const stagesValue = ctx.paramValue('stages');
+  const bound = stagesValue === undefined;
+  const stages = bound ? 6 : Math.max(2, Math.min(6, Number(stagesValue) || 4));
   const input = ctx.input('in');
   const out = ctx.output('out');
   const depth = ctx.param('depth');
@@ -60,7 +67,8 @@ export function codegen(ctx: CodegenContext): void {
   );
   const a = ctx.alloc('a', { cls: 'coreReg', lifetime: 'sample' });
 
-  ctx.comment(`Phaser: ${stages} all-pass stages swept by the LFO`);
+  ctx.comment(`Phaser: ${bound ? '2, 4 or 6 (from control)' : stages} all-pass stages swept by the LFO`);
+  const masks = bound ? emitZones(ctx, emit, ctx.param('stages'), 3) : [];
   emit('cpy_cs', ACC, lfo.sin);
   if (isImm(depth)) {
     emit('multri', ACC, { imm: s15((depth.imm / 100) * aHalf) });
@@ -81,10 +89,17 @@ export function codegen(ctx: CodegenContext): void {
     else emit('multrr', last, fb);
     emit('adds', ACC, xs);
   }
-  for (const m of mregs) {
+  const taps: Operand[] = [];
+  mregs.forEach((m, i) => {
     emit('apma', a, m);
     emit('apmb', a, m);
-  }
+    if (bound && i % 2 === 1) {
+      const t = ctx.alloc(`tap${i + 1}`, { cls: 'coreReg', lifetime: 'sample' });
+      emit('cpy_cc', t, ACC);
+      taps.push(t);
+    }
+  });
+  if (bound) emitChoose(ctx, emit, masks, taps, [true, true, true]);
   if (last) emit('cpy_cc', last, ACC);
   emit('sls', ACC, { imm: PH_HEADROOM_BITS });
 

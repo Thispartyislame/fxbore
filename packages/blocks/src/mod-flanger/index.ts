@@ -38,7 +38,7 @@ export const modFlanger: BlockDef = {
       max: FL_DEPTH_MAX_MS,
       default: 3,
       step: 0.1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'The longest delay the sweep reaches, in milliseconds. A longer sweep moves the whoosh lower.',
         low: '0.5 to 1 ms: the sweep stays high and bright, a thin hiss.',
@@ -84,7 +84,8 @@ export const modFlanger: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 12, coreRegs: 2, delayWords: 386, sineLfos: 1 },
+  // Unbound: up to 12 instructions. Depth on a control: +4, line sized for 8 ms.
+  cost: { instructions: 16, coreRegs: 2, delayWords: 386, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

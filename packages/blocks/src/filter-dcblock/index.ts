@@ -18,17 +18,19 @@ export const filterDcblock: BlockDef = {
       max: DC_FREQ_MAX,
       default: 10,
       step: 1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Below this pitch the block removes the sound. It is set far below any note you can play.',
         low: '5 Hz: removes only the steady offset and leaves every note untouched.',
         mid: '10 to 20 Hz: also removes very slow wobbles and thumps you feel more than hear.',
         high: '80 Hz: starts to thin out the lowest bass notes a little.',
-        sensibleRange: '5 to 20 Hz. It is a clean-up tool, not a tone control.',
+        sensibleRange:
+          '5 to 20 Hz. It is a clean-up tool, not a tone control. On a pot the chip works the filter out from a close fit (within 0.02% of the shown frequency).',
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 2 },
+  // Unbound: 6 instructions, 2 core registers. Cutoff on a control: 13 and 3.
+  cost: { instructions: 13, coreRegs: 3 },
   codegen,
   breaksCycles: true,
   docs: {

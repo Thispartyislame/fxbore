@@ -1,6 +1,11 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, dbToRatio, emitScale, emitter, isImm } from '../shared/fx.ts';
+import { boundAsDbLevel, emitDbGain } from '../shared/bound.ts';
+
+export const DRIVE_MAX_DB = 36;
+// Drive is a boost: when controlled it reaches codegen as dB / 36 (bound.ts).
+boundAsDbLevel('dyn.drive', 'drive');
 
 /**
  * Soft-clip overdrive.
@@ -13,18 +18,26 @@ import { ACC, dbToRatio, emitScale, emitter, isImm } from '../shared/fx.ts';
  *      ADDSI ACC32, 0.75    (IS p.15)
  *      MULTRR ACC32, x      (IS p.20)  y / 2
  *      SLS ACC32, 1         (IS p.16)  y, saturating
+ *    Controlled drive (dB level m = dB / 36): emitDbGain, i.e. MULTRI m; ADDSI; EXP2; MULTRR in; SLS 6 (IS p.21,
+ *    p.15, p.20, p.16): the same saturating gain, made with EXP2 (-0.006 dB; LOG2/EXP2 rounding UNVERIFIED).
  * 3. Level: MULTRI ACC32, ratio or MULTRR ACC32, levelReg (IS p.21 / p.20); then CPY_CC out, ACC32.
  */
 export function codegen(ctx: CodegenContext): void {
   const input = ctx.input('in');
   const out = ctx.output('out');
   const level = ctx.param('level');
-  const driveDb = Number(ctx.paramValue('drive') ?? 0);
+  const driveOp = ctx.param('drive');
+  const driveDb = isImm(driveOp) ? Number(ctx.paramValue('drive') ?? 0) : undefined;
   const x = ctx.alloc('x', { cls: 'coreReg', lifetime: 'sample' });
   const emit = emitter(ctx);
 
-  ctx.comment(`Drive: +${driveDb} dB into a soft clipper`);
-  emitScale(emit, input, dbToRatio(driveDb));
+  if (driveDb === undefined) {
+    ctx.comment('Drive from control into a soft clipper');
+    emitDbGain(emit, input, driveOp, DRIVE_MAX_DB, DRIVE_MAX_DB);
+  } else {
+    ctx.comment(`Drive: +${driveDb} dB into a soft clipper`);
+    emitScale(emit, input, dbToRatio(driveDb));
+  }
   emit('cpy_cc', x, ACC);
   emit('multrr', x, x);
   emit('multri', ACC, { imm: -0.25 });

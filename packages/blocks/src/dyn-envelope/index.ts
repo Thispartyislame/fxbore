@@ -19,7 +19,7 @@ export const dynEnvelope: BlockDef = {
       default: 5,
       step: 0.5,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How quickly the output rises when you play louder. It gets about two thirds of the way there in this time.',
         low: '0.5 to 2 ms: jumps up instantly with every pick attack.',
@@ -38,7 +38,7 @@ export const dynEnvelope: BlockDef = {
       default: 150,
       step: 1,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How slowly the output falls when the sound gets quieter. It falls about two thirds of the way in this time.',
         low: '10 to 50 ms: drops quickly and can wobble along with low notes.',
@@ -56,7 +56,7 @@ export const dynEnvelope: BlockDef = {
       max: 30,
       default: 12,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Turns the output up, so normal playing reaches a useful amount. The output never goes above full (1).',
         low: '0 dB: only very loud playing gets anywhere near full.',
@@ -66,7 +66,8 @@ export const dynEnvelope: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 12, coreRegs: 5 },
+  // Unbound: 12 instructions, 5 core registers. All on controls: 27; +1 MREG when only Attack is.
+  cost: { instructions: 27, coreRegs: 5, mregs: 1 },
   codegen,
   breaksCycles: true,
   docs: {

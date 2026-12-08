@@ -1,6 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, emitScale, isImm, s15, emitter } from '../shared/fx.ts';
+import { choiceIndex, emitPick, emitZones } from '../shared/bound.ts';
 
 export const FREQ_MIN = 20;
 export const FREQ_MAX = 20000;
@@ -29,9 +30,14 @@ export function onePoleK(hz: number, fs: number): number {
  * A bound cutoff arrives normalized (f / 20000). The coefficient is then a straight line through the exact
  * k at both ends of the range (MULTRI/SLS via emitScale, ADDSI IS p.15), so a pot sweeps it smoothly but is
  * only exact at its ends.
+ * Mode on a control (low-pass in the first half of a pot's travel, high-pass in the second; a switch: off =
+ * low-pass, on = high-pass): emitZones (5 instructions, 1 register), then hp = x - y into the output register
+ * and emitPick between y and hp (SUBS, CPY_CC, XOR, AND, XOR, CPY_CC; IS p.15, p.23, p.31, p.30). +9
+ * instructions, +1 register.
  */
 export function codegen(ctx: CodegenContext): void {
-  const mode = String(ctx.paramValue('mode') ?? 'lowpass');
+  const modeIdx = choiceIndex(ctx, 'mode', ['lowpass', 'highpass']);
+  const mode = modeIdx === undefined ? 'low/high-pass from control' : modeIdx === 1 ? 'highpass' : 'lowpass';
   const input = ctx.input('in');
   const out = ctx.output('out');
   const y = ctx.alloc('state', { cls: 'coreReg', lifetime: 'persistent' });
@@ -55,13 +61,19 @@ export function codegen(ctx: CodegenContext): void {
     k = { imm: s15(onePoleK(freq.imm, fs)) };
   }
 
+  const masks = modeIdx === undefined ? emitZones(ctx, emit, ctx.param('mode'), 2) : [];
   ctx.comment(`One-pole ${mode}: y += k * (x - y)`);
   ctx.emit('subs', input, y);
   if (isImm(k)) ctx.emit('multri', ACC, k);
   else ctx.emit('multrr', ACC, k);
   ctx.emit('adds', ACC, y);
   ctx.emit('cpy_cc', y, ACC);
-  if (mode === 'highpass') {
+  if (modeIdx === undefined) {
+    ctx.emit('subs', input, y);
+    ctx.emit('cpy_cc', out, ACC);
+    emitPick(emit, masks[0]!, y, out);
+    ctx.emit('cpy_cc', out, ACC);
+  } else if (mode === 'highpass') {
     ctx.emit('subs', input, y);
     ctx.emit('cpy_cc', out, ACC);
   } else {

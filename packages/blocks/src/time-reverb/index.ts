@@ -36,7 +36,7 @@ export const timeReverb: BlockDef = {
       max: 100,
       default: 30,
       step: 1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How quickly the high, bright part of the reverb fades compared with the low part.',
         low: '0%: bright and metallic; the highs ring as long as the lows.',
@@ -64,7 +64,8 @@ export const timeReverb: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 60, coreRegs: 6, delayWords: 5614 },
+  // Unbound: up to 60 instructions, 6 core registers. Tone on a control: +2 and +1 (62 and 7).
+  cost: { instructions: 62, coreRegs: 7, delayWords: 5614 },
   codegen,
   breaksCycles: true,
   docs: {

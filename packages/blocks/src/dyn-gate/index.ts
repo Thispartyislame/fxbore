@@ -42,7 +42,7 @@ export const dynGate: BlockDef = {
       max: GATE_RELEASE_MAX,
       default: 150,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How quickly the sound fades out once it drops below the Threshold.',
         low: '5 to 30 ms: snaps shut, very tight, can sound choppy.',
@@ -52,7 +52,8 @@ export const dynGate: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 20, coreRegs: 7 },
+  // Unbound: 20 instructions, 7 core registers. Release on a control: 25 (and one register fewer).
+  cost: { instructions: 25, coreRegs: 7 },
   codegen,
   breaksCycles: true,
   docs: {
