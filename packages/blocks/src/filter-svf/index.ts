@@ -21,7 +21,7 @@ export const filterSvf: BlockDef = {
         { value: 'highpass', label: 'High-pass (keeps the highs)' },
         { value: 'notch', label: 'Notch (removes a slice)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Which part of the sound the filter keeps: the lows, the highs, a slice in the middle, or everything except a slice.',
         low: 'Low-pass: darker and smoother, like a tone knob turned down.',
@@ -58,7 +58,7 @@ export const filterSvf: BlockDef = {
       default: 0.707,
       step: 0.1,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How sharp the filter is around the Cutoff. Higher values make a narrow, ringing peak.',
         low: '0.5 to 0.7: smooth and gentle, no peak at all.',
@@ -68,7 +68,8 @@ export const filterSvf: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 19, coreRegs: 6 },
+  // Unbound: up to 19 instructions, 6 core registers. Everything on controls: 55 and 12.
+  cost: { instructions: 55, coreRegs: 12 },
   codegen,
   breaksCycles: true,
   docs: {

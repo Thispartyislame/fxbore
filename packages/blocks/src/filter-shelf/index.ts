@@ -19,7 +19,7 @@ export const filterShelf: BlockDef = {
         { value: 'low', label: 'Low shelf (bass)' },
         { value: 'high', label: 'High shelf (treble)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Whether this EQ works on the low end (bass) or the high end (treble) of the sound.',
         low: 'Low shelf: changes everything below the Corner, like a bass knob.',
@@ -37,7 +37,7 @@ export const filterShelf: BlockDef = {
       max: SHELF_FREQ_MAX,
       default: 250,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Where the shelf starts: the pitch that divides "low end" from "high end" for this EQ.',
         low: '60 to 150 Hz: only the deepest bass is changed.',
@@ -67,7 +67,8 @@ export const filterShelf: BlockDef = {
     },
   ],
   // 48 kHz worst case. One more instruction when the Corner is above a quarter of the sample rate (codegen).
-  cost: { instructions: 15, coreRegs: 4 },
+  // Unbound: up to 15 instructions, 4 core registers. Mode, Corner and Gain on controls: 36 and 8.
+  cost: { instructions: 36, coreRegs: 8 },
   codegen,
   breaksCycles: true,
   docs: {

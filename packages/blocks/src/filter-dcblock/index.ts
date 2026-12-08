@@ -18,7 +18,7 @@ export const filterDcblock: BlockDef = {
       max: DC_FREQ_MAX,
       default: 10,
       step: 1,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Below this pitch the block removes the sound. It is set far below any note you can play.',
         low: '5 Hz: removes only the steady offset and leaves every note untouched.',
@@ -28,7 +28,8 @@ export const filterDcblock: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 2 },
+  // Unbound: 6 instructions, 2 core registers. Cutoff on a control: 13 and 3.
+  cost: { instructions: 13, coreRegs: 3 },
   codegen,
   breaksCycles: true,
   docs: {

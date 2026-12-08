@@ -1,6 +1,14 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
+import {
+  choiceIndex,
+  emitPick,
+  emitScaledPoly,
+  emitZones,
+  planScaledPoly,
+  type ScaledPoly,
+} from '../shared/bound.ts';
 
 export const SHELF_FREQ_MIN = 30;
 export const SHELF_FREQ_MAX = 10000;
@@ -43,11 +51,22 @@ export function shelfK(hz: number, fs: number): number {
  *   band = s (low) or SUBS in, s (high); MULTRI band, (G - 1) / 4; CPY_CC t, ACC32; MULTRI in, 0.25;
  *   ADDS ACC32, t; SLS ACC32, 2
  * Then CPY_CC out, ACC32. Exactly 0 dB is a plain copy.
+ *
+ * Settings on a control (BINDABILITY.md):
+ * - Corner (register n = f / 10000): k = n * P(n), a cubic fitted at build time for this sample rate
+ *   (emitScaledPoly: MULTRI, ADDSI, MULTRR x3, SLS; IS p.21, p.15, p.20, p.16), within 0.6% of shelfK at 24 kHz
+ *   and 0.1% at 48 kHz in frequency. ADDSI ACC32, -1.0; CPY_CC km1 (IS p.15, p.23), and the split always uses
+ *   the second form with MULTRR ACC32, km1 (IS p.20). +11 instructions, +1 register.
+ * - Mode (low/high; a pot picks by halves, a switch: off = low, on = high): SUBS in, s; CPY_CC hp; the pick of
+ *   emitZones/emitPick between s and hp; CPY_CC band (IS p.15, p.23, p.31, p.30). The gain then works on band
+ *   for both shelves: cut y = (x - band) + G * band, boost as above. +14 instructions, +3 registers.
  */
 export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
-  const mode = String(ctx.paramValue('mode') ?? 'low');
-  const freq = Math.min(SHELF_FREQ_MAX, Math.max(SHELF_FREQ_MIN, Number(ctx.paramValue('freq') ?? 250)));
+  const modeIdx = choiceIndex(ctx, 'mode', ['low', 'high']);
+  const mode = modeIdx === undefined ? 'from control' : modeIdx === 1 ? 'high' : 'low';
+  const freqOp = ctx.param('freq');
+  const freq = isImm(freqOp) ? Math.min(SHELF_FREQ_MAX, Math.max(SHELF_FREQ_MIN, freqOp.imm)) : undefined;
   const input = ctx.input('in');
   const out = ctx.output('out');
   const gain = ctx.param('gain');
@@ -62,8 +81,23 @@ export function codegen(ctx: CodegenContext): void {
   const h = ctx.alloc('half', { cls: 'coreReg', lifetime: 'persistent' });
   let t: Operand | undefined;
   const temp = (): Operand => (t ??= ctx.alloc('t', { cls: 'coreReg', lifetime: 'sample' }));
-  const k = shelfK(freq, fs);
-  ctx.comment(`Shelf EQ (${mode} shelf at ${freq} Hz): split with a low-pass that is 0 at the top`);
+  let masks: Operand[] = [];
+  if (modeIdx === undefined) {
+    ctx.comment('Shelf mode from control: low (first half) or high (second half)');
+    masks = emitZones(ctx, emit, ctx.param('mode'), 2);
+  }
+  let km1: Operand | undefined;
+  if (freq === undefined) {
+    ctx.comment('Corner from control: k = 2K / (1 + K) from a fitted cubic, then k - 1');
+    emitScaledPoly(emit, freqOp, shelfPoly(fs));
+    emit('addsi', ACC, { imm: -1 });
+    km1 = ctx.alloc('km1', { cls: 'coreReg', lifetime: 'sample' });
+    emit('cpy_cc', km1, ACC);
+  }
+  const k = freq === undefined ? 1 : shelfK(freq, fs);
+  ctx.comment(
+    `Shelf EQ (${mode} shelf at ${freq === undefined ? 'a controlled corner' : `${freq} Hz`}): split with a low-pass that is 0 at the top`,
+  );
   emit('multri', input, { imm: 0.5 });
   emit('adds', ACC, h);
   if (k < 0.99) {
@@ -73,12 +107,37 @@ export function codegen(ctx: CodegenContext): void {
   } else {
     emit('cpy_cc', temp(), ACC);
     emit('subs', ACC, s);
-    emit('multri', ACC, { imm: s15(k - 1) });
+    if (km1) emit('multrr', ACC, km1);
+    else emit('multri', ACC, { imm: s15(k - 1) });
     emit('adds', ACC, temp());
   }
   emit('cpy_cc', s, ACC);
   emit('multri', input, { imm: 0.5 });
   emit('cpy_cc', h, ACC);
+
+  if (modeIdx === undefined) {
+    // band = lows (s) or highs (x - s); then both shelves are y = x + (G - 1) * band.
+    const hp = ctx.alloc('hp', { cls: 'coreReg', lifetime: 'sample' });
+    const band = ctx.alloc('band', { cls: 'coreReg', lifetime: 'sample' });
+    emit('subs', input, s);
+    emit('cpy_cc', hp, ACC);
+    emitPick(emit, masks[0]!, s, hp);
+    emit('cpy_cc', band, ACC);
+    if (!isImm(gain) || gain.imm < 1) {
+      emit('subs', input, band);
+      emit('cpy_cc', temp(), ACC);
+      emit(isImm(gain) ? 'multri' : 'multrr', band, isImm(gain) ? { imm: s15(gain.imm) } : gain);
+      emit('adds', ACC, temp());
+    } else {
+      emit('multri', band, { imm: s15((gain.imm - 1) / 4) });
+      emit('cpy_cc', temp(), ACC);
+      emit('multri', input, { imm: 0.25 });
+      emit('adds', ACC, temp());
+      emit('sls', ACC, { imm: 2 });
+    }
+    emit('cpy_cc', out, ACC);
+    return;
+  }
 
   if (!isImm(gain) || gain.imm < 1) {
     if (mode === 'high') {
@@ -105,4 +164,9 @@ export function codegen(ctx: CodegenContext): void {
     emit('sls', ACC, { imm: 2 });
   }
   emit('cpy_cc', out, ACC);
+}
+
+/** The Corner's runtime mapping at `fs`: k(n) for n = f / SHELF_FREQ_MAX (BINDABILITY.md, approach (b)). */
+export function shelfPoly(fs: number): ScaledPoly {
+  return planScaledPoly((n) => shelfK(n * SHELF_FREQ_MAX, fs), SHELF_FREQ_MIN / SHELF_FREQ_MAX, 1);
 }

@@ -15,9 +15,11 @@ import {
   dbr,
   maxAbsDiff,
   onPot,
+  onSwitch,
   peakOf,
   pots,
   rmsOf,
+  switches,
 } from './bindable-harness.ts';
 
 /** Magnitude of the `hz` component of xs (single-bin DFT over whole periods). */
@@ -216,5 +218,30 @@ describe('dyn.gate: Release on a pot', () => {
   it('the pot at 0.1 closes like Release fixed at the same value', () => {
     const r = boundVsConst('dyn.gate', 'release', 5, 2000, 0.1, others, { n, left: x });
     expect(maxAbsDiff(r.bound, r.fixed)).toBeLessThan(2e-5);
+  });
+});
+
+describe('dynamics on a switch: two values, the same sound as each fixed value', () => {
+  it.each([
+    ['dyn.compressor', 'ratio', 1, 20, { threshold: c(-20), makeup: c(6) }],
+    ['dyn.compressor', 'attack', 0.5, 100, { threshold: c(-30) }],
+    ['dyn.drive', 'drive', 0, 36, { level: c(-12) }],
+    ['dyn.asym', 'bias', 0, 50, {}],
+    ['dyn.gate', 'release', 5, 2000, { threshold: c(-30) }],
+  ] as const)('%s %s: switch off = %d, on = %d', (type, param, off, on, others) => {
+    const x = (i: number) => (i < 2400 ? 0.4 : 0.004) * Math.sin((2 * Math.PI * 440 * i) / FS);
+    for (const [pressed, value] of [
+      [false, off],
+      [true, on],
+    ] as const) {
+      const a = run(chainOf(type, { ...others, [param]: onSwitch(0, off, on) }), {
+        n: 4800,
+        left: x,
+        controls: switches(pressed),
+      }).l;
+      const b = run(chainOf(type, { ...others, [param]: c(value) }), { n: 4800, left: x }).l;
+      // A switch gives the pot path's exact end values; only the runtime mapping's rounding differs.
+      expect(maxAbsDiff(a, b), `switch ${pressed}`).toBeLessThan(3e-3);
+    }
   });
 });

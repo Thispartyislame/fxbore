@@ -19,7 +19,7 @@ export const filterOnepole: BlockDef = {
         { value: 'lowpass', label: 'Low-pass (darker)' },
         { value: 'highpass', label: 'High-pass (thinner)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Low-pass keeps the low sounds and removes the highs. High-pass does the opposite.',
         low: 'Low-pass: removes fizz and sharpness, like turning a tone knob down.',
@@ -47,7 +47,8 @@ export const filterOnepole: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 9, coreRegs: 3 },
+  // Unbound: up to 9 instructions, 3 core registers. Mode and Cutoff on controls: 18 and 4.
+  cost: { instructions: 18, coreRegs: 4 },
   codegen,
   breaksCycles: true,
   docs: {
