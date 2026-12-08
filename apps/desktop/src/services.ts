@@ -33,6 +33,7 @@ import {
   validateGraph as graphValidateGraph,
   type LoadResult,
 } from '@fxstudio/graph';
+import type { LiveAudioEngine } from '@fxstudio/audio';
 import {
   availableResources,
   compile,
@@ -337,9 +338,14 @@ export function loadProject(json: string): LoadResult {
   return loadProjectWithInfo(json);
 }
 
+/** Live guitar input (ADR-018): A4's engine extras and their plain-words error. */
+export { LiveInputError } from '@fxstudio/audio';
+export type { LiveAudioEngine, LiveInputInfo } from '@fxstudio/audio';
+
 /** An audio engine plus the AudioContext it owns. */
 export interface SimEngineHandle {
-  engine: AudioEngine;
+  /** A4's desktop engine: the contract plus live input (device list, input meter, delay, unplug event). */
+  engine: LiveAudioEngine;
   /** The rate the AudioContext (and so the emulator inside it) really runs at. */
   readonly sampleRate: number;
   /** Output trim after the emulator, in dB (0 or less), for A/B level matching. Meters read before it. */
