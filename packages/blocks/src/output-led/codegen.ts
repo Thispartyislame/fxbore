@@ -55,7 +55,7 @@ function userSel(n: number): Operand {
  *   Before any taps T is the starting tap tempo from the program header (SFR word 8, "Communicating with the
  *   FXCore"), which the official assembler sets to 0 unless a program presets it; T = 0 keeps the light dark.
  *   Taps further apart than MAXTEMPO samples start over (IS p.47); its header default is 32767, about 0.68 s at
- *   48 kHz, and no block changes it yet. Integer counting: n never exceeds T.
+ *   48 kHz; lowering raises it so taps up to 2 s apart count (raiseMaxTempo). Integer counting: n never exceeds T.
  *
  * Turn-on point on a control (register thr, 0..1), with the same hysteresis: SUBS ACC32, thr; ADDSI ACC32, 1/64
  * in place of the ADDSI (IS p.15). With a fixed Signal s: ADDS thr, ACC32 (thr + 1/64 while dark); NEG ACC32;

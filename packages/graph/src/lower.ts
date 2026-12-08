@@ -17,13 +17,21 @@ import type {
 import {
   choiceCount,
   dbToRatio,
+  emitMaxTempo,
   emitRateShape,
   emitShape,
+  emitTapRate,
+  emitTapTime,
   isDbLevel,
   isRateParam,
+  MAXTEMPO_HEADER_DEFAULT,
+  msToSamples,
   normalizeBound,
   paramScale,
   S15_MAX,
+  TAP_LED_LONGEST_MS,
+  TAP_TIMEOUT_FACTOR,
+  tapScale,
   type PresetFn,
   type Taper,
 } from '@fxstudio/blocks';
@@ -119,23 +127,30 @@ function expandSugar(
         shape: { min: b.off, max: b.on, curve: 'linear', smoothingMs: 0, invert: false },
       };
     case 'tap': {
-      // control.tap outputs (tap period / range); with range = the binding's max (in ms) and min 0 the param
-      // follows the tapped time exactly. The range is limited to control.tap's own Longest time (50..680 ms), so
-      // the shape uses that same clamped time: a 2000 ms Release follows the tap up to 680 ms (instead of
-      // stretching every tap 2.9x), and a 25 ms Comb Time follows it up to 25 ms (normalizedShape lets the
-      // shape's top pass the param's max there, so the setting saturates instead of the slope changing).
-      const isMs = p.unit === 'ms';
-      const r = hiddenDef.params.find((q) => q.id === 'range');
-      const max = isMs ? Math.min(r?.max ?? b.max, Math.max(r?.min ?? b.max, b.max)) : b.max;
+      // ADR-023. A time (ms) follows the tapped time P and a rate (Hz) makes one cycle per tap (1/P), both clamped
+      // to the binding's range; the owner undoes the tap block's scale exactly (emitTapTime / emitTapRate, see the
+      // wire loop below), so curve and invert don't apply. The hidden tap block's Longest time is the longest
+      // time that matters: the binding's top for a time, one cycle of its slowest rate for a speed. Other units
+      // keep the old mapping: the range spread across the tap block's default Longest time.
       if (b.smoothingMs > 0)
         warn(
           'BINDING_SMOOTHING_IGNORED',
           'Smoothing on tap tempo is ignored for now.',
           'tap binding smoothingMs is not lowered yet.',
         );
+      const r = hiddenDef.params.find((q) => q.id === 'range');
+      const longest = (ms: number) => Math.min(r?.max ?? ms, Math.max(r?.min ?? ms, ms));
+      const lo = Math.min(b.min, b.max);
+      const hi = Math.max(b.min, b.max);
+      const exact = { min: lo, max: hi, curve: 'linear' as const, smoothingMs: 0, invert: false };
+      if (p.unit === 'ms') return { params: { range: c(longest(hi)) }, shape: exact };
+      if (p.unit === 'Hz') {
+        const slowest = lo > 0 ? lo : Math.max(p.min ?? 0, 1e-3);
+        return { params: { range: c(longest(1000 / slowest)) }, shape: exact };
+      }
       return {
-        params: isMs ? { range: c(max) } : {},
-        shape: { min: isMs ? 0 : b.min, max, curve: b.curve, smoothingMs: 0, invert: b.invert },
+        params: {},
+        shape: { min: b.min, max: b.max, curve: b.curve, smoothingMs: 0, invert: b.invert },
       };
     }
     case 'lfo': {
@@ -291,11 +306,31 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       if (b.kind !== 'wire') continue;
       const src: Operand = { sym: outSym(b.from.node, b.from.port) };
       const from = work.get(b.from.node);
-      const tapTime = !!from?.owner && from.type === 'control.tap' && p.unit === 'ms';
-      const shape = normalizedShape(w.type, p, b, tapTime, (code, message, detail) =>
+      const dst: Operand = { sym: `${id}::param.${p.id}` };
+      if (from?.type === 'control.tap' && (p.unit === 'ms' || p.unit === 'Hz')) {
+        // A time or a rate on tap tempo (ADR-023), from a Tap binding or a wired Tap Tempo block.
+        const t = tapScale(tapLongestMs(from), g.globals.sampleRate);
+        const range = {
+          perSample: t.perSample,
+          fs: g.globals.sampleRate,
+          scale: paramScale(p),
+          lo: normalizeBound(w.type, p, Math.min(b.min, b.max)),
+          hi: normalizeBound(w.type, p, Math.max(b.min, b.max)),
+        };
+        if (p.unit === 'Hz') {
+          code.push({ comment: `${p.label}: one cycle per tap (1 / tap time)` });
+          emitTapRate(emit, src, dst, range);
+        } else {
+          code.push({ comment: `${p.label}: the time between taps` });
+          emitTapTime(emit, src, dst, range);
+        }
+        addRes({ sym: dst.sym, cls: 'coreReg', lifetime: 'sample' });
+        boundOperand.set(p.id, dst);
+        continue;
+      }
+      const shape = normalizedShape(w.type, p, b, (code, message, detail) =>
         diagnostics.push({ severity: 'warning', code, message, detail, nodeId: id, paramId: p.id }),
       );
-      const dst: Operand = { sym: `${id}::param.${p.id}` };
       const startLen = code.length;
       code.push({ comment: `${p.label}: shape the control signal` });
       // An LFO rate is shaped so its slow end is as accurate as its fast end (emitRateShape).
@@ -378,10 +413,75 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     instances.push({ nodeId: id, blockType: w.type, title: w.title, resources, code });
   }
 
+  raiseMaxTempo(instances, work, g.globals.sampleRate, diagnostics);
+
   return {
     ir: { ...header, instances, presets },
     diagnostics,
   };
+}
+
+/** A Tap Tempo block's Longest time in ms, clamped to its range as its codegen sees it (paramValue). */
+function tapLongestMs(w: WorkNode): number {
+  const r = w.def.params.find((q) => q.id === 'range');
+  const b = w.params['range'];
+  const v = b?.kind === 'const' && typeof b.value === 'number' ? b.value : Number(r?.default ?? 0);
+  return r ? clamp(r, v) : v;
+}
+
+/** Does this LED block blink with the tap tempo (Mode fixed on tap, or on a control)? */
+function ledUsesTap(w: WorkNode): boolean {
+  const m = w.params['mode'];
+  return !!m && (m.kind !== 'const' || m.value === 'tap');
+}
+
+/**
+ * Taps further apart than MAXTEMPO samples start over (IS p.48, DS_V1 p.17), and the program header's MAXTEMPO
+ * is 32767 (0.68 s at 48 kHz, 0.34 s at 96 kHz). ADR-023: a tap user must never wait longer than that. The
+ * program needs twice the longest Longest time of its Tap Tempo blocks (taps up to twice as slow still count and
+ * read as the longest), and 2 s for an LED blinking with the tap tempo; when that is more than 32767 samples, the
+ * first tap user in the program writes MAXTEMPO every sample (emitMaxTempo, 3 instructions). A count the 32-bit
+ * register can't hold is refused with a plain message (it takes a sample rate in the tens of MHz).
+ */
+function raiseMaxTempo(
+  instances: IRInstance[],
+  work: Map<string, WorkNode>,
+  fs: number,
+  diagnostics: Diagnostic[],
+): void {
+  let need = 0;
+  let first: IRInstance | undefined;
+  for (const inst of instances) {
+    const w = work.get(inst.nodeId);
+    if (!w) continue;
+    let samples = 0;
+    let ms = 0;
+    if (w.type === 'control.tap') {
+      ms = TAP_TIMEOUT_FACTOR * tapLongestMs(w);
+      samples = TAP_TIMEOUT_FACTOR * msToSamples(tapLongestMs(w), fs);
+    } else if (w.type === 'output.led' && ledUsesTap(w)) {
+      ms = TAP_LED_LONGEST_MS;
+      samples = msToSamples(ms, fs);
+    } else continue;
+    if (samples > 2 ** 31 - 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TAP_TOO_SLOW',
+        message: `At ${fs / 1000} kHz the chip can't wait ${ms / 1000} seconds between taps. Use a shorter Longest time or a lower sample rate.`,
+        detail: `MAXTEMPO would need ${samples} samples; it is a 32-bit register (IS v1.2 p.41).`,
+        nodeId: w.owner?.nodeId ?? w.id,
+      });
+      continue;
+    }
+    first ??= inst;
+    need = Math.max(need, samples);
+  }
+  if (!first || need <= MAXTEMPO_HEADER_DEFAULT) return;
+  const lines: IRInstance['code'] = [
+    { comment: `Tap tempo: wait up to ${need} samples between taps (MAXTEMPO)` },
+  ];
+  emitMaxTempo((op, ...args) => lines.push({ op, args: args.map((a) => ({ ...a })) }), need);
+  first.code.unshift(...lines);
 }
 
 /** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */
@@ -389,7 +489,6 @@ function normalizedShape(
   type: string,
   p: ParamDef,
   b: Wire,
-  tapTime: boolean,
   warn: (code: string, message: string, detail: string) => void,
 ): { lo: number; hi: number; taper: Taper; invert: boolean } {
   let taper: Taper = 'linear';
@@ -406,9 +505,6 @@ function normalizedShape(
   const norm = (v: number): number => normalizeBound(type, p, v);
   let lo = norm(b.min);
   let hi = norm(b.max);
-  // A time on tap tempo follows the tapped time (expandSugar). When the tap block's shortest Longest time
-  // (50 ms) is above the param's max, the top passes 1.0 so the slope stays 1:1; emitShape saturates there.
-  if (tapTime && p.max !== undefined && b.max > p.max) hi = b.max / paramScale(p);
   const ratioDb = p.unit === 'dB' && !isDbLevel(type, p);
   if (ratioDb && (lo > 1 + 1e-9 || hi > 1 + 1e-9)) {
     warn(

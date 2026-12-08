@@ -635,7 +635,43 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "blockType": "control.tap",
       "code": [
         {
-          "comment": "Tap tempo: period / 28800 samples",
+          "comment": "Tap tempo: wait up to 192000 samples between taps (MAXTEMPO)",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 2,
+            },
+          ],
+          "op": "wrdld",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 60928,
+            },
+          ],
+          "op": "ori",
+        },
+        {
+          "args": [
+            {
+              "phys": "MAXTEMPO",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_sc",
+        },
+        {
+          "comment": "Tap tempo: period / 96000 samples",
         },
         {
           "args": [
@@ -654,7 +690,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "phys": "ACC32",
             },
             {
-              "imm": 16,
+              "imm": 14,
             },
           ],
           "op": "sls",
@@ -665,7 +701,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "phys": "ACC32",
             },
             {
-              "imm": 0.5688888888888889,
+              "imm": 0.6826666666666666,
             },
           ],
           "op": "multri",
@@ -1070,7 +1106,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "blockType": "time.delay",
       "code": [
         {
-          "comment": "Time: shape the control signal",
+          "comment": "Time: the time between taps",
         },
         {
           "args": [
@@ -1078,7 +1114,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "sym": "tap::out.out",
             },
             {
-              "imm": 0.9983333333333333,
+              "imm": 0.8333587646484375,
             },
           ],
           "op": "multri",
@@ -1089,7 +1125,51 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "phys": "ACC32",
             },
             {
-              "imm": 0.0016666666666666668,
+              "imm": 2,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": -0.001678466796875,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": -1,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5000152587890625,
+            },
+          ],
+          "op": "addsi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.5016937255859375,
             },
           ],
           "op": "addsi",

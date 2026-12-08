@@ -203,7 +203,7 @@ describe('output.led: blink with the tap tempo', () => {
   });
 
   it('blinks once per tapped beat, lit for the first half, starting on the tap', () => {
-    const beat = 24000; // 0.5 s at 48 kHz (MAXTEMPO default 32767 samples allows this)
+    const beat = 24000; // 0.5 s at 48 kHz
     const x = on(lights(withLeds([led({ mode: c('tap') })]), 5 * beat, taps(1000, 1000 + beat)), 0);
     const edges = risingEdges(x);
     // The first tap restarts the count (TAPTEMPO still 0, so it stays dark); the second tap sets the beat.
@@ -229,12 +229,13 @@ describe('output.led: blink with the tap tempo', () => {
   });
 
   it('a lone tap after a long pause keeps the beat but restarts the blink on the tap', () => {
-    // 91000 is 66000 after the last tap: longer than MAXTEMPO (32767), so the chip treats it as a new first
-    // tap and keeps the 24000 beat (IS p.47). Without the restart the light would keep its old rhythm (on at
-    // 73000 and 97000, dark at 91000, in the second half of a beat).
-    const x = on(lights(withLeds([led({ mode: c('tap') })]), 120000, taps(1000, 25000, 91000)), 0);
-    expect(x[90999]).toBe(false);
-    expect(risingEdges(x)).toEqual([25000, 49000, 73000, 91000, 115000]);
+    // A blinking LED makes the program wait up to 2 s between taps (MAXTEMPO raised to 96000 samples at 48 kHz;
+    // the header's 32767 would be 0.68 s). 140000 is 115000 after the last tap: longer than that, so the chip
+    // treats it as a new first tap and keeps the 24000 beat (IS p.47-48). Without the restart the light would keep
+    // its old rhythm (on at 121000 and 145000, dark at 140000, in the second half of a beat).
+    const x = on(lights(withLeds([led({ mode: c('tap') })]), 170000, taps(1000, 25000, 140000)), 0);
+    expect(x[139999]).toBe(false);
+    expect(risingEdges(x)).toEqual([25000, 49000, 73000, 97000, 121000, 140000, 164000]);
   });
 
   it('inverted, it is dark for the first half of each beat', () => {
