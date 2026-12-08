@@ -26,7 +26,8 @@ export const modPhaser: BlockDef = {
         low: 'Under 0.3 Hz: a slow, dreamy sweep.',
         mid: '0.5 to 1 Hz: the classic swirling phaser.',
         high: 'Above 2 Hz: a fast, bubbly wobble.',
-        sensibleRange: '0.2 to 1.5 Hz. Speed range "Fast" makes every setting four times faster.',
+        sensibleRange:
+          '0.2 to 1.5 Hz. Speed range "Fast" makes every setting four times faster. Link it to Tap Tempo and it makes one sweep per tap: tap faster and it speeds up.',
       },
     },
     {

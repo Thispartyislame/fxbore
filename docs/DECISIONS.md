@@ -249,6 +249,5 @@ exactly P, clamped to the setting's range; it is no longer `lo + (R − lo)·P/R
 setting's minimum). **Rate settings (Hz):** one cycle per tap, value = 1/P, clamped to the setting's range, so
 tapping faster makes the effect faster (before, it ran backwards). Beat divisions (½, 2, 3, 4 cycles per tap) are
 a later addition to the binding and would need a contract change. Other units on tap keep today's mapping across
-the binding's range. Tap Longest time is clamped so it never exceeds the chip's longest tap count (MAXTEMPO)
-at the program's sample rate. Existing projects with a setting on tap change behaviour accordingly; there is no
+the binding's range. **Amended:** instead of clamping Longest time to the chip's tap limit (MAXTEMPO, header default 32767 samples, only 0.68 s at 48 kHz), lowering raises MAXTEMPO (SFR 44, IS p.41/48) to what the program's taps need, with 3 instructions only when that is above the default; Tap Tempo Longest time is now 50 ms–20 s, default 2 s. Existing projects with a setting on tap change behaviour accordingly; there is no
 migration (pre-release).

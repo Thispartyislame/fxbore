@@ -72,6 +72,7 @@ export {
 };
 export * from './shared/fx.ts';
 export * from './shared/bound.ts';
+export * from './shared/tap.ts';
 
 const ALL: readonly BlockDef[] = [
   ioInput,

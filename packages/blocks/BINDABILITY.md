@@ -72,10 +72,66 @@ For a number, a switch gives two engineering values (`{kind:'switch', off, on}`)
 | Reverb · Tone                      | (a) fraction bits by SR 16, ORed into each comb read (IS p.30, 38)                                      | +2, +1                                                              | within 1/65536 of the fixed fraction                                                                                                               |                                                                                |
 | Pan · Flip left / right            | (c) 2 zones; inverted, then flipped back ((−x XOR m) − m)                                               | +8 per side; +1 mask each, +1 shared temporary                      | last S.15 bit of the gain (1.5e−5)                                                                                                                 |                                                                                |
 | LFO · Phase                        | (c) both outputs read, one picked                                                                       | +9, +2                                                              | bit-exact                                                                                                                                          |                                                                                |
-| LED · Turn-on point                | (a) SUBS sig, thr in place of ADDSI                                                                     | 0 (−1 with a fixed Signal)                                          | exact (with a fixed signal, at exactly the point it stays dark: one S.15 step)                                                                     |                                                                                |
+| LED · Turn-on point                | (a) SUBS sig, thr in place of ADDSI; 1/64 hysteresis below the point (Schmitt register, as emitZones)   | +1…2, +1 (hysteresis)                                               | exact; once on, off again only 1/64 below the point (a knob jiggling one 12-bit step on the point: 159 flips in 8000 samples before, 0–1 after)    |                                                                                |
 | LED · Mode                         | (c) both modes run, one picked                                                                          | +10, +2 against tap mode (27 / 5)                                   | bit-exact; the tap counter keeps time while following                                                                                              |                                                                                |
 
 Gain · Amount was bindable before, but only from −60 to 0 dB, as a ratio; it now covers −60…+12 dB like the boosts (Steve: "Let Gain boost on a pot too"). The other settings that were already bindable are not repeated here: Mixer, Pan, Delay, Comb, All-pass, Ping-pong, Tremolo, LFO speed, the filter cutoffs and the metal blocks. The one-pole and SVF cutoffs use the earlier straight-line mapping, which is exact only at the two ends of the range. A fitted curve, as for the shelf, is a possible follow-up.
+
+## LED follow mode: hysteresis at the turn-on point (Steve: "Fix all issues")
+
+Follow mode lit the light while Signal ≥ Turn-on point with a single compare, so a control resting on the point flickered with the smallest noise. Measured in `led-audio.test.ts` with a pot jiggling one 12-bit step (DS p.21–22) either side of 50% every 50 samples for 8000 samples: 159 on/off changes before, for a fixed point, a point on Pot 2, and a fixed Signal against a point on a pot; after: 1, 1 and 0. Now a persistent register holds the light's state (all ones while dark, preset all ones so it starts dark), and the compare moves by 1/64 of the range while lit, the Schmitt trigger of the choice zones (ADR-019): SR dark, 7 gives 1/64 (less one LSB) while dark; SUBS/ADDSI as before; SRA 31 and CPY_CC store the new state (IS p.17, p.15, p.23). The light still comes on exactly at the point and goes off once the Signal is 1/64 below it (on at 50.0%, still on at 49%, off at 48.4%). A 2 Hz LFO at an 80% point is on 30.1% of the time (29.5% without hysteresis). Cost: +4 instructions and +1 core register with Signal on a control (+5 with both on controls or a fixed Signal against a controlled point); a fixed Signal and point is unchanged and byte-identical.
+
+## Tap tempo: faster taps are faster (ADR-023; Steve: "Make tap work correctly. Goes fast as you tap faster.")
+
+P is the time between the last two taps. TAPTEMPO (SFR 45, read only) holds it in samples (IS p.41, p.48; DS p.17, block 11).
+
+- **A rate (Hz) makes one cycle per tap:** 1/P, clamped to the setting's range. Tap faster and it speeds up.
+- **A time (ms) is P exactly,** clamped to the setting's range. Tap faster and the echoes come quicker.
+- **An LED in tap mode blinks once per tap.**
+- The same holds on every path that turns taps into a setting:
+  - a **Tap binding** (lowering adds a hidden Tap Tempo, `node#param`);
+  - a **Tap Tempo block wired** into a time or rate setting (the lowering sees `control.tap` at the wire's source and the destination's unit);
+  - the LED's own tap mode.
+- **Other settings** (%, dB, choices) keep the old mapping: the Tap Tempo's 0..1 output (P / Longest time) spread over the binding's range, with its curve and invert. So for these, slower taps move the setting up.
+- **Curve and invert are ignored** on a time or rate, because the result is fixed by the taps. The binding editor (A3) still shows them.
+- **Before any taps,** a time sits at its shortest and a rate at its slowest.
+- **Before this change,** a time was lo + (R − lo) · P/R, with lo the setting's minimum and R the Longest time. A 20 ms comb came out 20.6 ms, and a 2000 ms Release ran at 0.985 of the tap. A rate went the same way: slower taps made it faster.
+
+**How (instructions cited to IS v1.2):**
+
+| Path                    | Code                                                                                                                                                                                                                           | Cost                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Tap Tempo block         | CPY_CS TAPTEMPO (p.24); SLS by a shift so the Longest time fits (p.16); MULTRI by 2^(31−shift)/D (p.21)                                                                                                                        | 5 / 1, unchanged; same bytes for D ≤ 32768 samples                       |
+| Time (ms)               | MULTRI F then SRA or SLS (p.21, p.17, p.16) for value = P · 1000 / fs / scale; lower clamp max(x, lo) with 4 saturating ADDSIs (p.15); upper clamp ADDSI (1 − hi), ADDSI −(1 − hi) (p.15)                                      | up to 7 instructions, 1 register                                         |
+| Rate (Hz)               | 0 → slowest (ADDI, SRA, SR, OR; p.14, p.17, p.31); LOG2, NEG (p.21); optional lower clamp; upper clamp ADDSI; ADDSI/ADDI to add log2(fs · scale…) exactly to 1 LSB (p.15, p.14); EXP2 (p.21). EXP2's input is always negative. | 12 to 16 instructions, 1 register                                        |
+| MAXTEMPO (once/program) | WRDLD ACC32, hi; ORI ACC32, lo; CPY_SC MAXTEMPO, ACC32 (p.28 "WRDLD followed by ORI can load a 32-bit immediate", p.30, p.24)                                                                                                  | 3 instructions, only when more than the header's 32767 samples is needed |
+
+Measured in the emulator (lower → compile → assemble → runProgram), two taps P apart:
+
+| Path                                                                                     | 48 kHz                                                                  | 32 kHz                                         |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
+| Speed binding, 1000 / 500 / 250 ms (tremolo, LFO→Gain, vibrato, chorus, flanger, phaser) | 1 / 2 / 4 Hz, all within 0.01%                                          | 1 / 2 / 4 Hz, within 0.005%                    |
+| Tremolo, 2000 ms / 125 ms                                                                | 0.5000 / 7.9999 Hz                                                      | 0.4999 / 7.9998 Hz                             |
+| Tremolo 1..3 Hz: 2000 ms / 250 ms / none                                                 | 1.0006 / 2.9995 / 1.0007 Hz                                             | 1.0006 / 3.0000 / 1.0006 Hz                    |
+| Wired Tap Tempo → tremolo, vibrato: 1000 / 500 / 250 ms                                  | 1.0000 / 2.0000 / 4.0000 Hz                                             | 1.0000 / 1.9999 / 3.9999 Hz                    |
+| Wired, wire range 1.5..20 Hz: 1000 / 250 ms                                              | 1.5009 / 4.0000 Hz                                                      | 1.5009 / 3.9999 Hz                             |
+| LED tap mode: 1000 / 500 / 250 ms                                                        | 1 / 2 / 4 Hz exactly; first blink on the tap                            | same                                           |
+| Delay (binding and wired): 1000 / 500 / 250 / 125 ms                                     | echo at 599.98 / 499.97 / 249.99 / 124.99 ms                            | 599.97 / 499.97 / 249.99 / 124.99 ms           |
+| Compressor Release 10..2000: none, 5, 100, 1000, 2000, 3000                              | 10.01, 10.01, 99.997, 999.97, 1999.94, 2000 ms                          | 10.01, 10.01, 99.999, 999.99, 1999.97, 2000 ms |
+| Comb Time 1..25: none, 10, 20, 40                                                        | 1.0002, 10.0000, 20.0000, 25.0000 ms                                    | 1.0002, 9.9998, 19.9995, 25.0000 ms            |
+| Release at 96 kHz: 500 / 1000 ms                                                         | 499.99 / 999.97 ms (taps further apart than 0.34 s were ignored before) |                                                |
+
+The clamp points of a rate are on the S.15 grid in the log domain, within 0.07%. The delay's echo also carries its own 600 ms scale, which encodes one step low (MULTRI Dmax/32768 truncates, ADR-012), so it is up to about 1.3 samples early. Tests: `packages/graph/test/audio/tap-tempo.test.ts`.
+
+**MAXTEMPO.** It is SFR 44, 32 bits, read/write: the most samples allowed between two taps (IS p.41 SFR table; DS p.17, block 11). If the user waits longer after the first tap, the tap unit resets (IS p.48). The official assembler's header sets it to 32767 (docs/FXCORE_FACTS.md, SFR header word 7). That is 0.68 s at 48 kHz and 0.34 s at 96 kHz, so the old programs ignored taps 1 s apart at 48 kHz, and taps 0.5 s apart above 65 kHz.
+
+- **What lowering does now:** it raises MAXTEMPO to twice the longest Longest time among the program's Tap Tempo blocks (visible and hidden), and to 2 s for an LED in tap mode. It writes MAXTEMPO at run time, in the first tap user's code, with the 3 instructions above, and only when the need is more than 32767. It never lowers it.
+- **Why not a header preset:** the compiler only presets declared registers and LFO rates, so a header value for MAXTEMPO would need A1 (`.sreg maxtempo`). That would save the 3 instructions.
+- **Tap Tempo · Longest time** now goes from 50 ms to 20 s, with a default of 2000 ms (was 50–680 ms, default 600). A tap binding's hidden Tap Tempo uses the setting's own top: the binding's max for a time, and 1 / the slowest rate for a rate.
+- **`TAP_TOO_SLOW`:** if a program would need more than 2^31 − 1 samples, lowering refuses it in plain words ("At … kHz the chip can't wait … seconds between taps. Use a shorter Longest time or a lower sample rate."). That only happens at tens of MHz.
+- **This departs from ADR-023's "clamp at the program's sample rate".** Clamping to 32767 samples would make taps 1 s apart impossible at 48 kHz. The Orchestrator needs to amend the ADR.
+- **UNVERIFIED:** whether the hardware tap counter counts past 16 bits. The IS gives MAXTEMPO as 32 bits; the emulator counts in 32 bits.
+- **UNVERIFIED:** debounce of the tap input on hardware. The emulator has none.
 
 ## Phaser 8 stages, Speed range and the square tremolo (Steve's phaser + tremolo pedal)
 
@@ -85,7 +141,7 @@ Measured in `packages/graph/test/audio/phaser-tremolo.test.ts` (emulator, 48 kHz
 - **Phaser · Speed on a control** used to run 4 times too fast: `setupLfo` scaled the register (Speed / 5 Hz) by the 20 Hz LFO value. A pot at 0.4 gave 8.04 Hz instead of 2.03 Hz. The flanger had the same fault (its Speed also stops at 5 Hz). `setupLfo` now takes the param's top. The phaser also scales by 2^k (k = 10 at 48 kHz) and shifts back with SRA (IS p.17), +1 instruction, so the rate is within 0.01% of the setting: pot 0.0915 / 0.4 / 1 → 0.5029 / 2.0293 / 4.9986 Hz (settings 0.5032 / 2.0295 / 4.9988 Hz). The flanger kept the plain MULTRI and was 2.1% slow (1.987 Hz at a 2.030 Hz setting); fixed since, see "Speed on a control: accuracy" below.
 - **Phaser · Speed range.** Speed 0.5 Hz: Normal 0.5000 Hz, Fast 2.0001 Hz; 5 Hz Fast: 20.000 Hz. Speed on Pot 1 with the range on a switch: Fast is ×4 within 0.01% at every tested position (2.0123 / 8.1174 / 19.9943 Hz). Fast never needs a clamp: the top is 4 × 5 = 20 Hz, the top of the range the LFOs are designed for (DS p.13–14: higher rates distort the sine). The code still clamps a fixed Speed at 20 Hz.
 - **Tremolo · Square.** The square comes from the sign of the chip's sine LFO (LFOn_S, IS p.41; DS p.13), made into a mask with SRA 31 (IS p.17) and ANDed with the input (IS p.30). At 100% Depth (fixed) the off half is exactly 0 (no multiply: in − in) and the on half is exactly the input. Rate and duty cycle at 2 / 5 / 10 Hz: 2.0000 / 5.0000 / 10.0000 Hz, 50.00% on. Depth 50%: off half 0.50003 of full (S.15 truncation of 0.5, as for Smooth).
-  - **Depth on a pot.** The pot's top reads 4095/4096 (12-bit ADC, DS p.21–22; IS p.40), so the off half would only fall to −72 dB. With Depth on a control the square term is scaled by 1 + 2^−12 (MULTRI, SLS 1; +2 instructions), so the top of the pot gives −144 dB.
+  - **Depth on a control, at full: exactly silent** (Steve: "Fix all issues"). The bound depth d is scaled first, g = d · (1 + 2^−11) by MULTRI and SLS 1 (IS p.21, p.16), so it saturates at 0x7FFFFFFF for the top of a pot (4095/4096: 12-bit ADC, DS p.21–22; IS p.40), a switch or a wire at full, and an LFO near its peak. INV turns that into exactly −1.0 (IS p.30), MULTRR with the masked input gives exactly −in, and NEG (IS p.21) then SUBS take it away: in − in = 0. Before, the product in · d was scaled by 1 + 2^−12 after the multiply. A switch or wire at full (d = 1 − 2^−31) overshot by 2^−12, so the off half was −72 dB with its sign flipped, and the top of a pot left −144 dB. Measured with a steady 0.5 input (`phaser-tremolo.test.ts`), before → after: pot top −144.5 dB → exactly 0; Switch on (0/100%) −72.2 dB, 47999 inverted samples in 1 s → exactly 0, none inverted; a Switch block wired to Depth, the same; Depth on an LFO 0..100%: 1181 inverted samples, quietest −133.8 dB → none inverted, exactly 0 at the peaks. Pot at 0.5: off level 0.4998 of full. The only leftover is an input of exactly −1.0, where MULTRR saturates (−1.0 × −1.0, IS p.20) and 1 LSB remains. Cost: +3 instructions and +1 core register against the old bound path (Square with Depth on a control: 11 instructions, 1 register in the block); a fixed Depth is unchanged and byte-identical.
   - **Speed on a pot** was 0.9% slow (4.991 Hz at a 5.037 Hz setting), for Smooth too; fixed since (5.037 Hz), see "Speed on a control: accuracy" below.
   - **Clicks.** The edges are instant. On a sustained 233 Hz note at −6 dBFS, 16 of the 20 edges in 2 s jumped by more than twice the note's own largest step (0.015): up to 0.48 (−6.4 dBFS), 0.39 on average. That is an audible click on held notes, the hard sound Steve asked for. A softer edge (a 1–2 ms ramp, about 3–5 instructions and a register) could be added later as an option that is off by default.
 
@@ -182,13 +238,13 @@ Steve asked for Gain to boost on a pot too. A controlled Amount now reaches code
 | mod.chorus               | 7 / 1            | 9 / 1         | 14 / 1            | delay words unchanged (962); was 13 / 1 before the Speed fix               |
 | mod.vibrato              | 4 / 1            | 6 / 1         | 11 / 1            | 242; was 10 / 1 before the Speed fix                                       |
 | mod.flanger              | 10 / 2           | 12 / 2        | 17 / 2            | 386; was 16 / 2 before the Speed fix                                       |
-| mod.tremolo              | 7 / 1            | 7 / 1         | 25 / 3            | was 9 / 1 bound (Shape), 24 / 3 before the Speed fix                       |
+| mod.tremolo              | 7 / 1            | 7 / 1         | 28 / 4            | 25 / 3 before full depth on a control was made exactly silent              |
 | mod.phaser               | 22 / 4           | 30 / 4        | 72 / 13           | 8 MREGs; was 26 / 4 unbound, 49 / 9 bound, 6 MREGs (8 stages, Speed range) |
 | time.multitap            | 17 / 3           | 22 / 3        | 61 / 9            |                                                                            |
 | time.reverb              | 57 / 5           | 60 / 6        | 62 / 7            |                                                                            |
 | util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                                                                            |
 | control.lfo              | 4 / 1            | 6 / 1         | 16 / 3            | was 15 / 3 before the Speed fix                                            |
-| output.led               | 3 / 0            | 17 / 3        | 28 / 5            |                                                                            |
+| output.led               | 3 / 0            | 17 / 3        | 33 / 6            | 28 / 5 before the follow-mode hysteresis                                   |
 
 The worst cases add up when everything is on a control at once. The largest single block, dyn.metal, uses 111 of the 1024 instructions. Core registers are the tighter limit: the resource meter shows them, and the allocator shares sample-lifetime registers between blocks.
 
@@ -198,7 +254,7 @@ These describe the control itself, not the sound, so they stay constants (confir
 
 - **Pot:** Pot number, Taper, Minimum, Maximum, Smoothing, Invert.
 - **Switch:** Switch number, Mode (momentary / toggle), Invert.
-- **Tap Tempo:** Longest time. This sets MAXTEMPO, which is read with the tap logic (IS p.47–48).
+- **Tap Tempo:** Longest time (50 ms to 20 s, default 2 s). Lowering raises MAXTEMPO (SFR 44, IS p.41, p.48) to twice the longest one, see "Tap tempo: faster taps are faster".
 - **LED:** Light (USER0/1, chosen by the SET selector, IS p.38) and Invert, which follows how the LED is wired (polarity UNVERIFIED).
 
 ## What can't follow a control at runtime, and the nearest alternative

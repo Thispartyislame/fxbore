@@ -26,7 +26,8 @@ export const modChorus: BlockDef = {
         low: 'Under 0.5 Hz: a slow, lush swirl.',
         mid: 'Around 1 Hz: the classic shimmering chorus.',
         high: 'Above 4 Hz: a fast warble, closer to vibrato.',
-        sensibleRange: '0.3 to 2 Hz.',
+        sensibleRange:
+          '0.3 to 2 Hz. Link it to Tap Tempo and it makes one sweep per tap: tap faster and it speeds up.',
       },
     },
     {

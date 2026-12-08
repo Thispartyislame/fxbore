@@ -26,7 +26,8 @@ export const modFlanger: BlockDef = {
         low: 'Under 0.2 Hz: a slow jet-plane sweep that takes several seconds.',
         mid: '0.3 to 1 Hz: a clear, rolling swoosh.',
         high: 'Above 2 Hz: a fast, wobbly warble.',
-        sensibleRange: '0.1 to 1 Hz.',
+        sensibleRange:
+          '0.1 to 1 Hz. Link it to Tap Tempo and it makes one sweep per tap: tap faster and it speeds up.',
       },
     },
     {

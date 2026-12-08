@@ -43,7 +43,7 @@ export const outputLed: BlockDef = {
         what: 'Whether the light follows the Signal setting, or blinks in time with the beat you tap in.',
         low: 'Follow a signal: the light is on while the Signal is at or above the Turn-on point. Link Signal to a switch, a pot or a wobble (LFO).',
         mid: 'Either way the light only shows something; it never changes the sound.',
-        high: 'Blink with the tap tempo: tap the Tap button twice and the light blinks on each beat, starting again each time you tap.',
+        high: 'Blink with the tap tempo: tap the Tap button twice and the light blinks once per tap, starting again each time you tap. Tap faster and it blinks faster.',
         sensibleRange:
           'Follow a signal to show a switch or a wobble; Blink with the tap tempo for echo pedals.',
       },
@@ -75,7 +75,7 @@ export const outputLed: BlockDef = {
       default: 50,
       bindable: true,
       docs: {
-        what: 'How high the Signal has to be before the light comes on.',
+        what: 'How high the Signal has to be before the light comes on. Once on, it stays on until the Signal drops a little below this point (about 1.6%), so a knob resting right on it does not make the light flicker.',
         low: '1 to 20%: the light comes on as soon as the signal rises a little. With a wobble it is on most of the time.',
         mid: '50%: on for the top half of the signal, off for the bottom half. A switch is on above it, off below.',
         high: '80 to 99%: the light only comes on near the very top. With a wobble you get short flashes.',
@@ -99,8 +99,9 @@ export const outputLed: BlockDef = {
     },
   ],
   // Unbound worst case (tap mode, inverted): 17 instructions, 3 core registers. Mode on a control: both modes
-  // run and one is picked (27 and 5, 28 inverted).
-  cost: { instructions: 28, coreRegs: 5 },
+  // run and one is picked. Follow mode on a control has a 1/64 hysteresis (+4 or +5 instructions, +1 register):
+  // with Mode, Signal and Turn-on point all on controls, 32 and 6 (33 inverted).
+  cost: { instructions: 33, coreRegs: 6 },
   codegen,
   docs: {
     oneLiner:
@@ -128,7 +129,7 @@ export const outputLed: BlockDef = {
     commonMistakes: [
       'Expecting the light to change the sound: it never does. Use it to show what the sound is doing.',
       'Using two LED blocks for the same light: they fight, and the one that runs last wins. Give each its own light.',
-      'Choosing Blink with the tap tempo and not tapping, or tapping slower than about one tap every 0.7 seconds: the chip starts over after a long gap, so the light stays off until two taps come close enough together.',
+      'Choosing Blink with the tap tempo and not tapping, or tapping slower than one tap every 2 seconds: the chip starts over after a long gap, so the light stays off until two taps come close enough together.',
     ],
     related: { blocks: ['control.lfo', 'control.switch', 'control.tap'], lessons: [] },
   },

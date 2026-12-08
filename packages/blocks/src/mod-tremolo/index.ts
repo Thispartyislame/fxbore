@@ -26,7 +26,8 @@ export const modTremolo: BlockDef = {
         low: 'Under 2 Hz: a slow, gentle swell, like waves.',
         mid: '4 to 7 Hz: the classic amp tremolo pulse.',
         high: 'Above 12 Hz: a fast flutter that starts to sound like a buzz.',
-        sensibleRange: '2 to 8 Hz. Try matching it to the beat of the song.',
+        sensibleRange:
+          '2 to 8 Hz. Try matching it to the beat of the song. Link it to Tap Tempo and it makes one wobble per tap: tap faster and it speeds up.',
       },
     },
     {
@@ -68,8 +69,8 @@ export const modTremolo: BlockDef = {
       },
     },
   ],
-  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 25 with Speed bound too, 3 registers.
-  cost: { instructions: 25, coreRegs: 3, sineLfos: 1 },
+  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 28 with Speed and Depth bound too, 4 registers (Square with Depth on a control is exact silence at full, +3 and +1 register).
+  cost: { instructions: 28, coreRegs: 4, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',
