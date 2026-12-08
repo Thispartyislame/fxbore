@@ -10812,7 +10812,84 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
 {
   "lines": [
     {
-      "comment": "LFO rate from control",
+      "comment": "LFO rate and speed range from controls",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::range1",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.range",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::range1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::range1",
+        },
+        {
+          "imm": 2,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::a",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
     },
     {
       "args": [
@@ -10820,10 +10897,32 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.002617993877991494,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 8,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::a",
+        },
+      ],
+      "op": "srar",
     },
     {
       "args": [
@@ -10837,7 +10936,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "op": "cpy_sc",
     },
     {
-      "comment": "Phaser: 2, 4 or 6 (from control) all-pass stages swept by the LFO",
+      "comment": "Phaser: 2, 4, 6 or 8 (from control) all-pass stages swept by the LFO",
     },
     {
       "args": [
@@ -10867,7 +10966,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "imm": -0.3177083333333333,
+          "imm": -0.234375,
         },
       ],
       "op": "addsi",
@@ -10922,7 +11021,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "imm": -0.6510416666666666,
+          "imm": -0.484375,
         },
       ],
       "op": "addsi",
@@ -10942,6 +11041,61 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "args": [
         {
           "sym": "n::zone2",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::zone3",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.stages",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.734375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::zone3",
         },
         {
           "phys": "ACC32",
@@ -11095,7 +11249,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
-          "sym": "n::tap2",
+          "sym": "n::xs",
         },
         {
           "phys": "ACC32",
@@ -11216,40 +11370,51 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
-          "sym": "n::tap4",
+          "sym": "n::a",
         },
         {
-          "sym": "n::tap6",
+          "sym": "n::ap6",
         },
       ],
-      "op": "xor",
+      "op": "apma",
     },
     {
       "args": [
         {
-          "phys": "ACC32",
+          "sym": "n::a",
         },
         {
-          "sym": "n::zone2",
+          "sym": "n::ap6",
         },
       ],
-      "op": "and",
+      "op": "apmb",
     },
     {
       "args": [
         {
-          "phys": "ACC32",
+          "sym": "n::a",
         },
         {
-          "sym": "n::tap6",
+          "sym": "n::ap7",
         },
       ],
-      "op": "xor",
+      "op": "apma",
     },
     {
       "args": [
         {
-          "sym": "n::tap6",
+          "sym": "n::a",
+        },
+        {
+          "sym": "n::ap7",
+        },
+      ],
+      "op": "apmb",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tap8",
         },
         {
           "phys": "ACC32",
@@ -11260,10 +11425,10 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
-          "sym": "n::tap2",
+          "sym": "n::xs",
         },
         {
-          "sym": "n::tap6",
+          "sym": "n::tap4",
         },
       ],
       "op": "xor",
@@ -11285,7 +11450,95 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
+          "sym": "n::tap4",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tap4",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "sym": "n::tap6",
+        },
+        {
+          "sym": "n::tap8",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::zone3",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::tap8",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tap8",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::tap4",
+        },
+        {
+          "sym": "n::tap8",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::zone2",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::tap8",
         },
       ],
       "op": "xor",
@@ -11360,6 +11613,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
   "presets": [
     {
       "format": "S.31",
+      "sym": "n::range1",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
       "sym": "n::zone1",
       "value": 0,
     },
@@ -11368,12 +11626,27 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "sym": "n::zone2",
       "value": 0,
     },
+    {
+      "format": "S.31",
+      "sym": "n::zone3",
+      "value": 0,
+    },
   ],
   "resources": [
     {
       "cls": "sineLfo",
       "lifetime": "persistent",
       "sym": "n::lfo",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::range1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::a",
     },
     {
       "cls": "mreg",
@@ -11406,9 +11679,14 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "sym": "n::ap5",
     },
     {
-      "cls": "coreReg",
-      "lifetime": "sample",
-      "sym": "n::a",
+      "cls": "mreg",
+      "lifetime": "persistent",
+      "sym": "n::ap6",
+    },
+    {
+      "cls": "mreg",
+      "lifetime": "persistent",
+      "sym": "n::ap7",
     },
     {
       "cls": "coreReg",
@@ -11423,6 +11701,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "cls": "coreReg",
       "lifetime": "persistent",
+      "sym": "n::zone3",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
       "sym": "n::last",
     },
     {
@@ -11433,17 +11716,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "cls": "coreReg",
       "lifetime": "sample",
-      "sym": "n::tap2",
-    },
-    {
-      "cls": "coreReg",
-      "lifetime": "sample",
       "sym": "n::tap4",
     },
     {
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::tap6",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::tap8",
     },
   ],
 }
@@ -11579,7 +11862,117 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "op": "cpy_sc",
     },
     {
-      "comment": "Tremolo: out = in * (1 - depth * (1 - sin) / 2)",
+      "comment": "Tremolo: shape from control, smooth (sine) or square (hard on/off)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::shape1",
+        },
+        {
+          "imm": 6,
+        },
+      ],
+      "op": "sr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.shape",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.484375,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::shape1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::lfo.S",
+        },
+      ],
+      "op": "cpy_cs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::in.in",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::param.depth",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::square",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
     },
     {
       "args": [
@@ -11639,6 +12032,39 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::square",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::shape1",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::square",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
           "sym": "n::in.in",
         },
         {
@@ -11659,12 +12085,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "op": "cpy_cc",
     },
   ],
-  "presets": [],
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "n::shape1",
+      "value": 0,
+    },
+  ],
   "resources": [
     {
       "cls": "sineLfo",
       "lifetime": "persistent",
       "sym": "n::lfo",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::shape1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::square",
     },
   ],
 }

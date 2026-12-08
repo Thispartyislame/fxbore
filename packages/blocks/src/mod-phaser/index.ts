@@ -1,6 +1,6 @@
 import type { BlockDef } from '@fxstudio/contracts';
 import { RATE_MIN } from '../shared/lfo.ts';
-import { codegen, PH_FEEDBACK_MAX } from './codegen.ts';
+import { codegen, PH_FEEDBACK_MAX, PH_RATE_MAX } from './codegen.ts';
 
 export const modPhaser: BlockDef = {
   type: 'mod.phaser',
@@ -16,7 +16,7 @@ export const modPhaser: BlockDef = {
       kind: 'number',
       unit: 'Hz',
       min: RATE_MIN,
-      max: 5,
+      max: PH_RATE_MAX,
       default: 0.5,
       step: 0.05,
       taper: 'log',
@@ -26,7 +26,7 @@ export const modPhaser: BlockDef = {
         low: 'Under 0.3 Hz: a slow, dreamy sweep.',
         mid: '0.5 to 1 Hz: the classic swirling phaser.',
         high: 'Above 2 Hz: a fast, bubbly wobble.',
-        sensibleRange: '0.2 to 1.5 Hz.',
+        sensibleRange: '0.2 to 1.5 Hz. Speed range "Fast" makes every setting four times faster.',
       },
     },
     {
@@ -93,20 +93,43 @@ export const modPhaser: BlockDef = {
         { value: '2', label: '2 stages (one notch, subtle)' },
         { value: '4', label: '4 stages (two notches, classic)' },
         { value: '6', label: '6 stages (three notches, rich)' },
+        { value: '8', label: '8 stages (four notches, deep)' },
       ],
       bindable: true,
       docs: {
         what: 'How many phase-shift steps the sound goes through. Every two stages add one notch to the sweep.',
         low: '2 stages: one notch, a soft and subtle swirl.',
         mid: '4 stages: two notches, the classic phaser sound.',
-        high: '6 stages: three notches, a thicker and more complex swirl. Uses more of the chip.',
+        high: '6 or 8 stages: three or four notches, a thicker, deeper and more complex swirl. Uses more of the chip.',
         sensibleRange:
-          '4 stages for the classic sound. On a pot, the thirds of its turn pick 2, 4 and 6; on a switch, off and on pick two of them. Then all six stages run, which costs more of the chip.',
+          '4 stages for the classic sound. On a pot, the quarters of its turn pick 2, 4, 6 and 8; on a switch, off and on pick two of them (for example 4 and 8). Then all eight stages run, which costs more of the chip.',
+      },
+    },
+    {
+      id: 'range',
+      label: 'Speed range',
+      kind: 'enum',
+      unit: 'none',
+      default: 'normal',
+      options: [
+        { value: 'normal', label: 'Normal (x1)' },
+        { value: 'fast', label: 'Fast (x4)' },
+      ],
+      bindable: true,
+      docs: {
+        what:
+          'Like the slow/fast switch on many phasers: Fast makes the swirl four times quicker than the Speed setting, so one flick jumps between a slow sweep and a fast, bubbly one.',
+        low: 'Normal: the swirl moves at the Speed you set.',
+        mid: 'Put it on a switch to jump between your slow speed and four times that speed while you play.',
+        high: 'Fast: four times the Speed, up to 20 Hz (Speed 5 Hz). 0.5 Hz becomes 2 Hz.',
+        sensibleRange: 'Normal for slow swirls; Fast for a quick, warbling sound. Best on a switch.',
       },
     },
   ],
-  // Unbound: up to 29 instructions, 4 core registers. Stages on a control: all 6 stages run, +24 and +5.
-  cost: { instructions: 49, coreRegs: 9, mregs: 6, sineLfos: 1 },
+  // Unbound: up to 37 instructions (8 stages), 4 core registers. Stages on a control: all 8 stages run.
+  // Worst case: everything on controls (72 instructions), or Speed range on a control with a fixed Speed (+3
+  // registers for its two preset LFO values and the zone). See BINDABILITY.md.
+  cost: { instructions: 72, coreRegs: 13, mregs: 8, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -117,20 +140,24 @@ export const modPhaser: BlockDef = {
       'movement to clean chords and leads, and a fast one gives a bubbly, rotating-speaker-like feel.',
     tryThis: [
       'Set Speed to 0.3 Hz and play a chord. Hear the slow swirl move through it.',
-      'Set Depth to 0% and listen: the swirl stops, leaving a fixed hollow colour. Then bring it back.',
-      'Compare 2, 4 and 6 Stages with Feedback at 50%.',
+      'Compare 2, 4, 6 and 8 Stages with Feedback at 50%. Each step adds one more notch.',
+      'Put Speed range on a switch and Speed at 0.5 Hz. Flick it: the slow swirl jumps to a fast 2 Hz warble.',
     ],
     underTheHood: {
       concept:
         'An all-pass filter lets every pitch through at the same loudness but delays some pitches more than ' +
         'others (it shifts their phase). After a few of these in a row, some pitches come out exactly opposite ' +
         'to the original. Mixing with the original cancels those pitches, making notches. An LFO changes the ' +
-        'filters so the notches slide up and down. Unlike a flanger, the notches are few and spread unevenly.',
-      diagram: 'In (+ Feedback) -> [all-pass] -> [all-pass] -> ... -> shifted;  Mixer(In, shifted) -> Out',
+        'filters so the notches slide up and down. Unlike a flanger, the notches are few and spread unevenly. ' +
+        'Every two stages add one notch, so 8 stages give four. Speed range "Fast" runs the LFO four times ' +
+        'faster than the Speed setting.',
+      diagram:
+        'In (+ Feedback) -> [all-pass] x 2, 4, 6 or 8 -> shifted;  Mixer(In, shifted) -> Out;  LFO (Speed x range) moves the all-passes',
     },
     commonMistakes: [
       'Mix at 0% or 100% (with no Feedback) removes the swirl: it only exists when both sounds are mixed.',
       'High Feedback with a loud input clips. Lower the Feedback or put a Gain block in front.',
+      'Speed range on Fast with Speed already high: the sweep turns into a fast warble or buzz. Lower Speed.',
     ],
     related: { blocks: ['mod.flanger', 'mod.chorus', 'util.mixer'], lessons: [] },
   },
