@@ -11,6 +11,7 @@ export {
   LiveInputError,
   LIVE_GAIN_MAX_DB,
   LIVE_GAIN_MIN_DB,
+  LOAD_TIMEOUT_MS,
   type AudioPlatform,
   type HostNode,
   type LiveAudioEngine,
