@@ -228,6 +228,10 @@ describe('dynamics on a switch: two values, the same sound as each fixed value',
     ['dyn.drive', 'drive', 0, 36, { level: c(-12) }],
     ['dyn.asym', 'bias', 0, 50, {}],
     ['dyn.gate', 'release', 5, 2000, { threshold: c(-30) }],
+    ['dyn.chainsaw', 'drive', 10, 90, {}],
+    ['dyn.chainsaw', 'mid', -100, 100, {}],
+    ['dyn.metal', 'drive', 10, 90, {}],
+    ['dyn.metal', 'freq', 300, 2000, { mid: c(-80) }],
   ] as const)('%s %s: switch off = %d, on = %d', (type, param, off, on, others) => {
     const x = (i: number) => (i < 2400 ? 0.4 : 0.004) * Math.sin((2 * Math.PI * 440 * i) / FS);
     for (const [pressed, value] of [

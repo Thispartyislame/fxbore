@@ -124,6 +124,21 @@ describe('filter.shelf: Corner and Mode on a pot or a switch', () => {
   });
 });
 
+describe('filter.shelf: Boost / Cut on a switch or a pot, both ways', () => {
+  it('a switch gives a -12 dB cut (off) or a +9 dB boost (on), as the fixed settings; the pot is even in dB', () => {
+    const at = (gain: ParamBinding, controls = pots()) =>
+      gainAt('filter.shelf', { mode: c('low'), freq: c(300), gain }, 40, controls);
+    const sw = [false, true].map((on) => at(onSwitch(0, -12, 9), switches(on)));
+    const fixed = [at(c(-12)), at(c(9))];
+    const pot = [0, 0.5, 1].map((p) => at(onPot(0, -15, 12), pots(p)));
+    log(
+      `filter.shelf 40 Hz gain: switch off/on ${sw.map((v) => v.toFixed(2)).join(' / ')} dB (fixed ${fixed.map((v) => v.toFixed(2)).join(' / ')}); pot 0/0.5/1 ${pot.map((v) => v.toFixed(2)).join(' / ')} dB`,
+    );
+    sw.forEach((v, i) => expect(v).toBeCloseTo(fixed[i]!, 1));
+    expect(pot[2]! - pot[0]!).toBeGreaterThan(25);
+  });
+});
+
 describe('filter.onepole: Mode on a pot or a switch, with hysteresis', () => {
   const p = { freq: c(1000) };
   it('switch off = low-pass, on = high-pass; same sound as the fixed modes', () => {

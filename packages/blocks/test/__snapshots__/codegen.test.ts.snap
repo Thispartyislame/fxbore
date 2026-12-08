@@ -8035,6 +8035,61 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "op": "cpy_cc",
     },
     {
+      "comment": "Boost / Cut from control: (G - 1) / 4 with EXP2",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.gain",
+        },
+        {
+          "imm": 0.07785768972392255,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.062530517578125,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "exp2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.25,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::gq",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
       "comment": "Corner from control: k = 2K / (1 + K) from a fitted cubic, then k - 1",
     },
     {
@@ -8318,13 +8373,13 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
-          "sym": "n::in.in",
-        },
-        {
           "sym": "n::band",
         },
+        {
+          "sym": "n::gq",
+        },
       ],
-      "op": "subs",
+      "op": "multrr",
     },
     {
       "args": [
@@ -8340,13 +8395,13 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
-          "sym": "n::band",
+          "sym": "n::in.in",
         },
         {
-          "sym": "n::param.gain",
+          "imm": 0.25,
         },
       ],
-      "op": "multrr",
+      "op": "multri",
     },
     {
       "args": [
@@ -8358,6 +8413,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 2,
+        },
+      ],
+      "op": "sls",
     },
     {
       "args": [
@@ -8393,6 +8459,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "cls": "coreReg",
       "lifetime": "persistent",
       "sym": "n::zone1",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::gq",
     },
     {
       "cls": "coreReg",

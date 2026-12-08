@@ -2,7 +2,10 @@
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import {
+  boundAsDbLevel,
   choiceIndex,
+  DB_PER_DOUBLING,
+  EXP2_GUARD,
   emitPick,
   emitScaledPoly,
   emitZones,
@@ -14,6 +17,8 @@ export const SHELF_FREQ_MIN = 30;
 export const SHELF_FREQ_MAX = 10000;
 export const SHELF_GAIN_MIN = -15;
 export const SHELF_GAIN_MAX = 12;
+// Boost / Cut goes both ways: when controlled it reaches codegen as dB / 15 (bound.ts), see codegen.
+boundAsDbLevel('filter.shelf', 'gain');
 
 /** Highest usable corner, as a fraction of the sample rate: tan(pi * f / fs) must stay finite. */
 export const SHELF_CORNER_LIMIT = 0.45;
@@ -60,6 +65,10 @@ export function shelfK(hz: number, fs: number): number {
  * - Mode (low/high; a pot picks by halves, a switch: off = low, on = high): SUBS in, s; CPY_CC hp; the pick of
  *   emitZones/emitPick between s and hp; CPY_CC band (IS p.15, p.23, p.31, p.30). The gain then works on band
  *   for both shelves: cut y = (x - band) + G * band, boost as above. +14 instructions, +3 registers.
+ * - Boost / Cut (dB level m = dB / 15): the boost form above covers cuts too, with (G - 1) / 4 made once per
+ *   sample: MULTRI m, 15 / 6.02 / 32; ADDSI ACC32, -2/32 - guard; EXP2 ACC32 (G / 4, EXP2 needs a negative
+ *   input); ADDSI ACC32, -0.25; CPY_CC gq (IS p.21, p.15, p.23), then MULTRR band, gq in place of the MULTRI.
+ *   -15 .. +12 dB, within -0.006 dB (EXP2_GUARD; LOG2/EXP2 rounding UNVERIFIED). +5 instructions, +1 register.
  */
 export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
@@ -85,6 +94,16 @@ export function codegen(ctx: CodegenContext): void {
   if (modeIdx === undefined) {
     ctx.comment('Shelf mode from control: low (first half) or high (second half)');
     masks = emitZones(ctx, emit, ctx.param('mode'), 2);
+  }
+  let gq: Operand | undefined;
+  if (!isImm(gain)) {
+    ctx.comment('Boost / Cut from control: (G - 1) / 4 with EXP2');
+    emit('multri', gain, { imm: s15(-SHELF_GAIN_MIN / DB_PER_DOUBLING / 32) });
+    emit('addsi', ACC, { imm: -2 / 32 - EXP2_GUARD });
+    emit('exp2', ACC);
+    emit('addsi', ACC, { imm: -0.25 });
+    gq = ctx.alloc('gq', { cls: 'coreReg', lifetime: 'sample' });
+    emit('cpy_cc', gq, ACC);
   }
   let km1: Operand | undefined;
   if (freq === undefined) {
@@ -123,13 +142,14 @@ export function codegen(ctx: CodegenContext): void {
     emit('cpy_cc', hp, ACC);
     emitPick(emit, masks[0]!, s, hp);
     emit('cpy_cc', band, ACC);
-    if (!isImm(gain) || gain.imm < 1) {
+    if (isImm(gain) && gain.imm < 1) {
       emit('subs', input, band);
       emit('cpy_cc', temp(), ACC);
-      emit(isImm(gain) ? 'multri' : 'multrr', band, isImm(gain) ? { imm: s15(gain.imm) } : gain);
+      emit('multri', band, { imm: s15(gain.imm) });
       emit('adds', ACC, temp());
     } else {
-      emit('multri', band, { imm: s15((gain.imm - 1) / 4) });
+      if (gq) emit('multrr', band, gq);
+      else emit('multri', band, { imm: s15(((gain as { imm: number }).imm - 1) / 4) });
       emit('cpy_cc', temp(), ACC);
       emit('multri', input, { imm: 0.25 });
       emit('adds', ACC, temp());
@@ -139,24 +159,25 @@ export function codegen(ctx: CodegenContext): void {
     return;
   }
 
-  if (!isImm(gain) || gain.imm < 1) {
+  if (isImm(gain) && gain.imm < 1) {
     if (mode === 'high') {
       emit('subs', input, s);
-      emit(isImm(gain) ? 'multri' : 'multrr', ACC, isImm(gain) ? { imm: s15(gain.imm) } : gain);
+      emit('multri', ACC, { imm: s15(gain.imm) });
       emit('adds', ACC, s);
     } else {
       emit('subs', input, s);
       emit('cpy_cc', temp(), ACC);
-      emit(isImm(gain) ? 'multri' : 'multrr', s, isImm(gain) ? { imm: s15(gain.imm) } : gain);
+      emit('multri', s, { imm: s15(gain.imm) });
       emit('adds', ACC, temp());
     }
   } else {
-    const q = s15((gain.imm - 1) / 4);
+    const op = gq ? 'multrr' : 'multri';
+    const q = gq ?? { imm: s15(((gain as { imm: number }).imm - 1) / 4) };
     if (mode === 'high') {
       emit('subs', input, s);
-      emit('multri', ACC, { imm: q });
+      emit(op, ACC, q);
     } else {
-      emit('multri', s, { imm: q });
+      emit(op, s, q);
     }
     emit('cpy_cc', temp(), ACC);
     emit('multri', input, { imm: 0.25 });
