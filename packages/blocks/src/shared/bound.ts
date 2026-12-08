@@ -2,7 +2,7 @@
 // brief §4.2). Every instruction is cited to "FX Core Instruction Set" v1.2 (IS) by page. Research and the
 // per-param table: packages/blocks/BINDABILITY.md.
 import type { CodegenContext, Operand, ParamDef } from '@fxstudio/contracts';
-import { ACC, dbToRatio, paramScale, s15, type Emit } from './fx.ts';
+import { ACC, dbToRatio, isImm, msToSamples, paramScale, s15, type Emit } from './fx.ts';
 
 /**
  * Bound dB params normally reach codegen as a linear ratio 10^(dB/20), which a register can only hold up to
@@ -324,4 +324,49 @@ export function emitChoose(
     return t;
   };
   go(0, opts.length, true);
+}
+
+/**
+ * CHR's depth for a depth param in ms (IS p.37: R15[30:16] = depth in samples, R15[31] = 0, less than the line
+ * length). Constant: WRDLD R15, D (IS p.28); the line holds D + 2 words, as before. On a control (register d =
+ * ms / maxMs, from normalizeBound), with D = d * Dmax:
+ *   MULTRI d, 2 Dmax / 32768   ACC32 = 2D in bits 31:17 (2D, not D, so that half a sample is one S.15 step) (IS p.21)
+ *   ADDSI ACC32, 1 / 32768     + half a sample, so the next step rounds to the nearest sample           (IS p.15)
+ *   SR ACC32, 17; SL ACC32, 16 the whole samples into bits 30:16, bits 15:0 cleared (their use by CHR is
+ *                              not described)                                                        (IS p.17)
+ *   CPY_CC R15, ACC32                                                                               (IS p.23)
+ * so the depth is d * Dmax rounded to the nearest sample, as a fixed depth is (at most Dmax, as d < 1). The
+ * assembler truncates immediates (q15, ADR-012), so both are written half an S.15 step above their value.
+ * Needs 2 Dmax < 32768 (341 ms at 48 kHz; the CHR blocks stop at 20 ms). Delay memory is laid out when the
+ * program is assembled (.mem, IS p.50), so a controlled depth sizes the line for the largest depth, Dmax + 2
+ * words. +4 instructions, no extra registers. Bindings stay inside the param range, so d is never negative.
+ */
+export function chorusDepth(
+  ctx: CodegenContext,
+  depth: Operand,
+  maxMs: number,
+  fallbackMs: number,
+): { size: number; label: string; emitR15(emit: Emit): void } {
+  const dMax = msToSamples(maxMs, ctx.sampleRate);
+  if (2 * dMax >= 32768) throw new RangeError(`chorusDepth: ${maxMs} ms is too long for a controlled depth`);
+  const ms = ctx.paramValue('depth');
+  if (ms !== undefined || isImm(depth)) {
+    const d = Math.max(1, Math.min(dMax, msToSamples(Number(ms ?? fallbackMs), ctx.sampleRate)));
+    return {
+      size: d + 2,
+      label: `${d} samples`,
+      emitR15: (emit) => emit('wrdld', { phys: 'R15' }, { imm: d }),
+    };
+  }
+  return {
+    size: dMax + 2,
+    label: `up to ${dMax} samples, set by a control`,
+    emitR15: (emit) => {
+      emit('multri', depth, { imm: (2 * dMax + 0.5) / 32768 });
+      emit('addsi', ACC, { imm: 1.5 / 32768 });
+      emit('sr', ACC, { imm: 17 });
+      emit('sl', ACC, { imm: 16 });
+      emit('cpy_cc', { phys: 'R15' }, ACC);
+    },
+  };
 }

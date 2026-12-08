@@ -1,6 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
-import { ACC, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
+import { chorusDepth } from '../shared/bound.ts';
+import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
@@ -19,21 +20,20 @@ export const FL_FEEDBACK_MAX = 95;
  *   then the dry/wet mix of util.mixer (SUBS, MULTRI/MULTRR, ADDS, CPY_CC).
  * Feedback uses the copy from the previous sample, so the feedback path is one sample longer than the swept
  * delay. This keeps the line written before CHR reads it, so offset 0 reads this sample's input.
- * With feedback 0 the first three instructions become WRDEL line, in.
+ * With feedback 0 the first three instructions become WRDEL line, in. On a control the WRDLD becomes
+ * MULTRI/ADDSI/SR/SL/CPY_CC and the line holds the largest depth (see chorusDepth).
  */
 export function codegen(ctx: CodegenContext): void {
-  const fs = ctx.sampleRate;
   const input = ctx.input('in');
   const out = ctx.output('out');
   const fb = ctx.param('feedback');
   const mix = ctx.param('mix');
-  const depthMs = Number(ctx.paramValue('depth') ?? 3);
-  const d = Math.max(1, Math.min(msToSamples(FL_DEPTH_MAX_MS, fs), msToSamples(depthMs, fs)));
+  const depth = chorusDepth(ctx, ctx.param('depth'), FL_DEPTH_MAX_MS, 3);
   const lfo = setupLfo(ctx, ctx.param('rate'));
-  const line = ctx.alloc('line', { cls: 'delay', size: d + 2, lifetime: 'persistent' });
+  const line = ctx.alloc('line', { cls: 'delay', size: depth.size, lifetime: 'persistent' });
   const emit = emitter(ctx);
 
-  ctx.comment(`Flanger: delay swings between 0 and ${d} samples`);
+  ctx.comment(`Flanger: delay swings between 0 and ${depth.label}`);
   if (isImm(fb) && fb.imm === 0) {
     emit('wrdel', line, input);
   } else {
@@ -42,13 +42,13 @@ export function codegen(ctx: CodegenContext): void {
     else emit('multrr', last, fb);
     emit('adds', ACC, input);
     emit('wrdel', line, ACC);
-    emit('wrdld', { phys: 'R15' }, { imm: d });
+    depth.emitR15(emit);
     emit('chr', lfo.sel, line);
     emit('cpy_cc', last, ACC);
     mixOut();
     return;
   }
-  emit('wrdld', { phys: 'R15' }, { imm: d });
+  depth.emitR15(emit);
   emit('chr', lfo.sel, line);
   mixOut();
 

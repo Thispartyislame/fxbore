@@ -94,17 +94,19 @@ export const modPhaser: BlockDef = {
         { value: '4', label: '4 stages (two notches, classic)' },
         { value: '6', label: '6 stages (three notches, rich)' },
       ],
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How many phase-shift steps the sound goes through. Every two stages add one notch to the sweep.',
         low: '2 stages: one notch, a soft and subtle swirl.',
         mid: '4 stages: two notches, the classic phaser sound.',
         high: '6 stages: three notches, a thicker and more complex swirl. Uses more of the chip.',
-        sensibleRange: '4 stages for the classic sound.',
+        sensibleRange:
+          '4 stages for the classic sound. On a pot, the thirds of its turn pick 2, 4 and 6; on a switch, off and on pick two of them. Then all six stages run, which costs more of the chip.',
       },
     },
   ],
-  cost: { instructions: 29, coreRegs: 4, mregs: 6, sineLfos: 1 },
+  // Unbound: up to 29 instructions, 4 core registers. Stages on a control: all 6 stages run, +24 and +5.
+  cost: { instructions: 49, coreRegs: 9, mregs: 6, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

@@ -38,7 +38,7 @@ export const modChorus: BlockDef = {
       max: DEPTH_MAX_MS,
       default: 5,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How far the copy of your sound drifts out of time, which sets how strong the wobble is.',
         low: '1 to 3 ms: a gentle thickening, like two guitars playing together.',
@@ -66,7 +66,8 @@ export const modChorus: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 9, coreRegs: 1, delayWords: 962, sineLfos: 1 },
+  // Unbound: up to 9 instructions. Depth on a control: +4 (MULTRI/ADDSI/SR/SL/CPY_CC instead of WRDLD), line sized for 20 ms.
+  cost: { instructions: 13, coreRegs: 1, delayWords: 962, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {
