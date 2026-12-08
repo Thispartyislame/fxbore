@@ -67,6 +67,7 @@ export {
   outputLed,
 };
 export * from './shared/fx.ts';
+export * from './shared/bound.ts';
 
 const ALL: readonly BlockDef[] = [
   ioInput,

@@ -14,7 +14,16 @@ import type {
   PortRef,
   ResourceRequest,
 } from '@fxstudio/contracts';
-import { dbToRatio, emitShape, paramScale, S15_MAX, type PresetFn, type Taper } from '@fxstudio/blocks';
+import {
+  choiceCount,
+  dbToRatio,
+  emitShape,
+  isDbLevel,
+  normalizeBound,
+  S15_MAX,
+  type PresetFn,
+  type Taper,
+} from '@fxstudio/blocks';
 import { cmp, isDelayElement, type BlockDefs } from './defs.ts';
 import { paramPort, wireBinding } from './ports.ts';
 import { validateGraph } from './validate.ts';
@@ -30,7 +39,7 @@ import { validateGraph } from './validate.ts';
  * - `param(id)` for a constant folds to `{ imm }` in engineering units, clamped to the param range; dB params
  *   become a linear ratio 10^(dB/20).
  * - A bound param (wire, or pot/switch/tap/lfo sugar) reaches codegen as a register holding the NORMALIZED value
- *   described by `paramScale` in @fxstudio/blocks. Lowering emits the binding's shape (range, curve, invert) at the
+ *   described by `normalizeBound` in @fxstudio/blocks. Lowering emits the binding's shape (range, curve, invert) at the
  *   top of the owner's code into `${nodeId}::param.${id}`; the identity shape passes the source through.
  * - pot/switch/tap/lfo sugar expands into a hidden control node `${nodeId}#${paramId}` (control.pot,
  *   control.switch, control.tap, control.lfo) that runs before its owner.
@@ -212,7 +221,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     if (!f.def.outputs.some((p) => p.id === e.from.port)) continue;
     const pp = paramPort(t.def, e.to.port);
     if (pp) {
-      if (t.params[pp.id]?.kind === 'const') t.params[pp.id] = wireBinding(e.from, pp, undefined);
+      if (t.params[pp.id]?.kind === 'const') t.params[pp.id] = wireBinding(e.from, pp, undefined, t.type);
       continue;
     }
     if (!t.def.inputs.some((p) => p.id === e.to.port)) continue;
@@ -272,7 +281,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       const b = w.params[p.id]!;
       if (b.kind !== 'wire') continue;
       const src: Operand = { sym: outSym(b.from.node, b.from.port) };
-      const shape = normalizedShape(p, b, (code, message, detail) =>
+      const shape = normalizedShape(w.type, p, b, (code, message, detail) =>
         diagnostics.push({ severity: 'warning', code, message, detail, nodeId: id, paramId: p.id }),
       );
       const dst: Operand = { sym: `${id}::param.${p.id}` };
@@ -362,6 +371,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
 
 /** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */
 function normalizedShape(
+  type: string,
   p: ParamDef,
   b: Wire,
   warn: (code: string, message: string, detail: string) => void,
@@ -375,20 +385,20 @@ function normalizedShape(
       'Binding with curve.points: custom curves are not lowered yet; using linear.',
     );
   }
-  const norm = (v: number): number => {
-    const x = clamp(p, v);
-    return p.unit === 'dB' ? dbToRatio(x) : x / paramScale(p);
-  };
+  // Choices are picked by equal zones of the control's travel; a curve would only move the zone edges.
+  if (choiceCount(p)) taper = 'linear';
+  const norm = (v: number): number => normalizeBound(type, p, v);
   let lo = norm(b.min);
   let hi = norm(b.max);
-  if (p.unit === 'dB' && (lo > 1 + 1e-9 || hi > 1 + 1e-9)) {
+  const ratioDb = p.unit === 'dB' && !isDbLevel(type, p);
+  if (ratioDb && (lo > 1 + 1e-9 || hi > 1 + 1e-9)) {
     warn(
       'BOUND_GAIN_CAPPED',
       `When ${p.label} is controlled by another block it can only turn the sound down, not up. It stops at 0 dB. Use a fixed setting for a boost.`,
       `Bound dB params are multiplied with MULTRR (IS p.20, S.31 x S.31), so the ratio must stay below 1.0; range ${b.min}..${b.max} dB capped at ${S15_MAX}.`,
     );
   }
-  if (p.unit === 'dB') {
+  if (ratioDb) {
     // 0 dB is a ratio of exactly 1.0, which S.31 can't hold; 0.99997 is within 0.0003 dB of it.
     lo = Math.min(lo, S15_MAX);
     hi = Math.min(hi, S15_MAX);

@@ -29,6 +29,18 @@ function variants(def: BlockDef): FakeRun[] {
     }
   }
   out.push(run(def, {}, bindable));
+  // Each bindable param alone, and all but one (some combinations need a helper register only then, e.g. the
+  // compressor's constant release next to a controlled attack).
+  for (const id of bindable) {
+    out.push(run(def, {}, [id]));
+    out.push(
+      run(
+        def,
+        {},
+        bindable.filter((x) => x !== id),
+      ),
+    );
+  }
   // Every bool flipped at once (e.g. both phase flips of util.pan), unbound and bound.
   const flipped = Object.fromEntries(
     def.params.filter((p) => p.kind === 'bool').map((p) => [p.id, !(p.default as boolean)]),

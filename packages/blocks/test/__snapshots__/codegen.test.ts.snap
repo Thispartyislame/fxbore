@@ -1058,7 +1058,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
 {
   "lines": [
     {
-      "comment": "Compressor: ratio 4:1, attack 5 ms, release 150 ms",
+      "comment": "Compressor: ratio from control, attack from control, release from control",
     },
     {
       "args": [
@@ -1072,6 +1072,211 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
       "args": [
         {
           "sym": "n::lt",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "Ratio from control: ns = -(1 - 1/R), with 1/R = 2^-log2(R)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.ratio",
+        },
+      ],
+      "op": "log2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "neg",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.13509077054335508,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "exp2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.9993233275026507,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::ns",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "Makeup from control: its doublings, added to the gain exponent",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.makeup",
+        },
+        {
+          "imm": 0.12457230355827609,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::mk",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "Attack from control: step = 1 / (attack in samples + 0.5)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.attack",
+        },
+        {
+          "imm": 0.00010416666666666667,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "log2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "neg",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.3821811016561213,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "exp2",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::katt",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "Release from control: step = 1 / (release in samples + 0.5)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.release",
+        },
+      ],
+      "op": "log2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "neg",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.5172413546213513,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "exp2",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::katt",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::kdiff",
         },
         {
           "phys": "ACC32",
@@ -1252,10 +1457,10 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "phys": "ACC32",
         },
         {
-          "imm": -0.75,
+          "sym": "n::ns",
         },
       ],
-      "op": "multri",
+      "op": "multrr",
     },
     {
       "args": [
@@ -1263,7 +1468,18 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "phys": "ACC32",
         },
         {
-          "imm": -0.000030517578125,
+          "sym": "n::mk",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.125030517578125,
         },
       ],
       "op": "addsi",
@@ -1293,18 +1509,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "phys": "ACC32",
         },
         {
-          "imm": 0.9976311574844398,
-        },
-      ],
-      "op": "multri",
-    },
-    {
-      "args": [
-        {
-          "phys": "ACC32",
-        },
-        {
-          "imm": 1,
+          "imm": 4,
         },
       ],
       "op": "sls",
@@ -1327,16 +1532,6 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
       "sym": "n::env",
       "value": 0,
     },
-    {
-      "format": "S.31",
-      "sym": "n::katt",
-      "value": 0.004157998154890041,
-    },
-    {
-      "format": "S.31",
-      "sym": "n::kdiff",
-      "value": 0.004019118910616348,
-    },
   ],
   "resources": [
     {
@@ -1351,12 +1546,12 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
     },
     {
       "cls": "coreReg",
-      "lifetime": "persistent",
+      "lifetime": "sample",
       "sym": "n::katt",
     },
     {
       "cls": "coreReg",
-      "lifetime": "persistent",
+      "lifetime": "sample",
       "sym": "n::kdiff",
     },
     {
@@ -1368,6 +1563,16 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::lt",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::ns",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::mk",
     },
   ],
 }

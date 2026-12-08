@@ -48,7 +48,7 @@ export const dynCompressor: BlockDef = {
       default: 4,
       step: 0.5,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How hard the squeezing is: at 4, every 4 dB of extra loudness above the Threshold comes out as only 1 dB.',
         low: '1.5 to 2: gentle, you barely notice it working.',
@@ -66,7 +66,7 @@ export const dynCompressor: BlockDef = {
       max: COMP_ATTACK_MAX,
       default: 5,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How quickly the compressor reacts when the sound gets loud.',
         low: '0.5 to 2 ms: grabs the very start of each note, which can sound dull.',
@@ -84,7 +84,7 @@ export const dynCompressor: BlockDef = {
       max: COMP_RELEASE_MAX,
       default: 150,
       taper: 'log',
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'How quickly the compressor lets go after the sound gets quieter again.',
         low: '10 to 50 ms: lets go fast; can make the volume flutter on low notes.',
@@ -102,7 +102,7 @@ export const dynCompressor: BlockDef = {
       max: COMP_MAKEUP_MAX,
       default: 6,
       step: 0.5,
-      bindable: false,
+      bindable: true,
       docs: {
         what: 'Turns the whole sound back up after squeezing, so it is as loud as before or louder.',
         low: '0 dB: no extra volume; the compressed sound is quieter than the original.',
@@ -112,7 +112,8 @@ export const dynCompressor: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 25, coreRegs: 7 },
+  // Unbound: 25 instructions, 7 core registers. Everything on controls: 45 and 9 (+1 MREG when only Attack is).
+  cost: { instructions: 45, coreRegs: 9, mregs: 1 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -125,7 +126,8 @@ export const dynCompressor: BlockDef = {
       'Compressors are on almost every recording and many pedalboards. Country and funk players use them for a ' +
       'smooth, snappy clean sound with long sustain; bass players use them to keep every note at the same level.',
     tryThis: [
-      'Set Ratio to 1, then 8, with the Threshold at -24 dB. Hear the loud starts of the notes get tamed.',
+      'Put Ratio on a pot with the Threshold at -24 dB and sweep it from 1 to 8 while you play. Hear the loud ' +
+        'starts of the notes get tamed.',
       'Set Attack to 0.5 ms and then 50 ms. Hear the pick click disappear, then come back.',
       'Raise Makeup until the compressed riff is as loud as the bypassed one, then compare: the notes ring longer.',
     ],
@@ -134,7 +136,10 @@ export const dynCompressor: BlockDef = {
         'The compressor measures how loud the sound is, using Attack and Release to decide how fast the ' +
         'measurement can rise and fall. It works in "doublings" with the chip\'s log and power-of-two ' +
         'instructions: for every doubling of loudness above the Threshold it takes away a share set by the Ratio, ' +
-        'turns that into a volume, multiplies the sound by it and then adds the Makeup gain.',
+        'turns that into a volume, multiplies the sound by it and then adds the Makeup gain. Every setting can ' +
+        'follow a pot: the chip then works out the Ratio, Attack, Release and Makeup from the pot many thousand ' +
+        'times a second, using the same log and power-of-two instructions, so the numbers stay true to within ' +
+        'about 0.1% (Makeup within 0.01 dB).',
       diagram:
         'In -> [how loud?] -> how far over Threshold? -> x (1 - 1/Ratio) -> volume -> x In -> x makeup -> Out',
     },

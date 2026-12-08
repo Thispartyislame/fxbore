@@ -114,6 +114,7 @@ export const mutate = {
         from,
         p,
         target.params[p.id] as ParamBinding | undefined,
+        def.type,
       ) as Draft<ParamBinding>;
       return;
     }
