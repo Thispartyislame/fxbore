@@ -91,6 +91,9 @@ describe('every block in the library has an audio test here', () => {
         'util.pan',
         // led-audio.test.ts
         'output.led',
+        // metal-blocks-audio.test.ts
+        'dyn.chainsaw',
+        'dyn.metal',
       ].sort(),
     );
   });

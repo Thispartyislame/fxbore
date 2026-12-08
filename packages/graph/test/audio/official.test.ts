@@ -79,6 +79,9 @@ function variants(def: BlockDef): Array<{ name: string; graph: PatchGraph }> {
   }
   const bindable = def.params.filter((p) => p.bindable).map((p) => p.id);
   if (bindable.length) add('bound', {}, bindable);
+  // Each setting on a pot by itself: some code paths exist only then (e.g. the compressor's preset MREG for a
+  // constant release next to a controlled attack).
+  if (bindable.length > 1) for (const id of bindable) add(`bound-${id}`, {}, [id]);
   // Every enum option with every bool flipped, unbound and bound (e.g. output.led tap mode, inverted).
   const flipped = Object.fromEntries(
     def.params.filter((p) => p.kind === 'bool').map((p) => [p.id, c(!(p.default as boolean))]),
