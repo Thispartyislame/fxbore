@@ -2,8 +2,7 @@
 
 ## play
 
-Here's the same pedal as last time, with one new block in the middle: **Gain**. Open the **Simulator**
-tab at the bottom and press **Play**.
+Here's the same pedal as last time, with one new block in the middle: **Gain**. Press **▶ Play my pedal** at the top of the window.
 
 ## meet-gain
 

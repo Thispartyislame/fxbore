@@ -2,6 +2,9 @@
 //!
 //! Kept free of Tauri (and of any dependency) so it compiles and is tested with plain `cargo test`, including
 //! in CI containers without webkit2gtk. The TypeScript side is `FileSystemPort` in `packages/programmers`.
+//! `webperm` holds the (equally Tauri-free) web view permission and navigation policy.
+
+pub mod webperm;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};

@@ -123,12 +123,19 @@ test('Hear it: Gain at -6 dB plays the guitar riff 6 dB quieter "after" than "be
   // The built-in guitar riff (A4's synthesized clip, peak -6.02 dBFS) is the default sound.
   await expect(page.getByTestId('hear-it-source')).toHaveValue('clip:guitar-riff');
 
-  await page.getByTestId('hear-it-before').click();
+  // "This block: Off" picks the sound going in; it never starts playback by itself.
+  const bypass = page.getByTestId('hear-it-bypass');
+  await bypass.click();
+  await expect(bypass).toHaveText('This block: Off');
+  await expect(bypass).toHaveAttribute('aria-checked', 'false');
+  await expect(hear).toHaveAttribute('data-state', 'stopped');
+  await page.getByTestId('hear-it-play').click();
   await expect(hear).toHaveAttribute('data-state', 'before');
   await expect.poll(() => dbAttr(hear), { timeout: 5000 }).toBeGreaterThan(-60);
   const before = await loopMaxDb(hear);
 
-  await page.getByTestId('hear-it-after').click();
+  await bypass.click();
+  await expect(bypass).toHaveText('This block: On');
   await expect(hear).toHaveAttribute('data-state', 'after');
   await page.waitForTimeout(200);
   const after = await loopMaxDb(hear);
@@ -159,7 +166,8 @@ test("Hear it: a Tremolo's level goes up and down over time; before it, the leve
 
   const after = await sample(hear, 40, 37);
   const swing = Math.max(...after) - Math.min(...after);
-  await page.getByTestId('hear-it-before').click();
+  await page.getByTestId('hear-it-bypass').click();
+  await expect(hear).toHaveAttribute('data-state', 'before');
   await page.waitForTimeout(200);
   const before = await sample(hear, 20, 37);
   const steady = Math.max(...before) - Math.min(...before);
@@ -178,7 +186,7 @@ test('Hear it and Play share the speakers: starting one stops the other', async 
   await page.getByTestId('node-gain-1').click();
   await page.getByTestId('hear-it-play').click();
   await expect(page.getByTestId('hear-it')).toHaveAttribute('data-state', 'after');
-  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toHaveText('▶ Play my pedal');
 
   await page.getByTestId('play').click();
   await expect(page.getByTestId('hear-it')).toHaveAttribute('data-state', 'stopped');

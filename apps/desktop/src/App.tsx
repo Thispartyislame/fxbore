@@ -9,6 +9,7 @@ import { Palette } from './components/Palette.tsx';
 import { Canvas } from './components/Canvas.tsx';
 import { Inspector } from './components/Inspector.tsx';
 import { BottomDock } from './components/BottomDock.tsx';
+import { PlayControls } from './components/PlayControls.tsx';
 import { WelcomeDialog } from './components/WelcomeDialog.tsx';
 import { NoticeToast } from './components/NoticeToast.tsx';
 import { ProjectButtons } from './components/ProjectButtons.tsx';
@@ -91,7 +92,7 @@ export function App() {
         <header className="topbar">
           <HomeButton onClick={openHome} />
           <span className="brand">FXCore Studio</span>
-          <span className="program-name" title="Program name">
+          <span className="program-name" title={`Program name: ${programName}`}>
             {programName}
           </span>
           <ProjectButtons />
@@ -117,7 +118,10 @@ export function App() {
             </button>
           </div>
           <span className="spacer" />
-          <TimeBudgetChip />
+          <PlayControls />
+          <span className="spacer" />
+          {/* Learn mode keeps the top bar quiet: the chip budget lives in the (hidden) Chip usage tab. */}
+          {learnMode !== 'beginner' && <TimeBudgetChip />}
           <button
             type="button"
             className={`btn toggle-btn${learnMode === 'beginner' ? ' is-on' : ''}`}

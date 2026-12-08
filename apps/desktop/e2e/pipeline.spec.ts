@@ -116,7 +116,10 @@ test('the simulator plays the real program, follows edits, and goes silent when 
   await page.getByTestId('tab-sim').click();
   await page.getByTestId('source').selectOption('test:sine'); // the -12 dBFS test tone
   const status = page.getByTestId('sim-status');
-  await expect(status).toHaveText('Press Play to hear your patch run on a simulated FXCore chip.');
+  await expect(status).toHaveText(
+    'Press ▶ Play my pedal (at the top of the window) to hear your patch run on a simulated FXCore chip.',
+  );
+  await expect(page.getByTestId('play-problem')).toHaveCount(0);
 
   await page.getByTestId('play').click();
   await expect(status).toHaveAttribute('data-sim', 'ok');
@@ -140,11 +143,15 @@ test('the simulator plays the real program, follows edits, and goes silent when 
   await page.getByTestId('tab-sim').click();
   await expect(status).toHaveAttribute('data-sim', 'no-program');
   await expect(status).toContainText("The simulator is silent because this patch can't be turned into");
+  // Next to Play my pedal (on any tab), "Why no sound?" opens the Simulator tab, where the reason is.
+  await page.getByTestId('tab-code').click();
+  await page.getByTestId('play-problem').click();
+  await expect(page.getByTestId('tab-sim')).toHaveAttribute('aria-selected', 'true');
   // The engine's meter floor is -120 dBFS (METER_FLOOR_DB): it reports exact digital silence as -120.
   await expect.poll(() => peakDb(page), { timeout: 5000 }).toBeLessThanOrEqual(-120);
 
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toHaveText('▶ Play my pedal');
 });
 
 test('turning a virtual pot changes what the emulator plays', async ({ page }) => {

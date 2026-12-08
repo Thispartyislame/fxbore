@@ -96,7 +96,8 @@ describe('AudioEngine (fake platform)', () => {
     expect(platform.liveOpen).toBe('dev1');
     platform.liveInput = [new Float32Array([0.5, 0.5]), new Float32Array([0.1, 0.1])];
     await engine.start();
-    expect([...platform.render(1, 2)[1]].map((v) => Math.round(v * 10))).toEqual([1, 1]);
+    // Default input 1 feeds interface input 1 to both pedal inputs (ADR-018).
+    expect([...platform.render(1, 2)[1]].map((v) => Math.round(v * 10))).toEqual([5, 5]);
     await engine.setSource({ kind: 'test', signal: 'silence' });
     expect(platform.liveOpen).toBeNull();
   });

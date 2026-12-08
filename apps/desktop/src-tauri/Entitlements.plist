@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened-runtime entitlements for the macOS app (bundle.macOS.entitlements in tauri.conf.json). The app is
+     signed with the hardened runtime (Tauri's default, bundle.macOS.hardenedRuntime), which blocks audio input
+     unless this entitlement is present. Live guitar input, ADR-018. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

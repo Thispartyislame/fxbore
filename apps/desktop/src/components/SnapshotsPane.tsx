@@ -248,15 +248,12 @@ function AbCompare() {
         <ChoiceSelect side="a" />
         <ChoiceSelect side="b" />
       </div>
+      <p className="pane-hint" data-testid="ab-play-hint">
+        {running
+          ? 'Playing. Pick A or B to switch what you hear.'
+          : 'Press ▶ Play my pedal at the top, then pick A or B to switch what you hear.'}
+      </p>
       <div className="ab-row">
-        <button
-          type="button"
-          className={`btn btn-primary${running ? ' is-on' : ''}`}
-          onClick={() => void (running ? usePlayer.getState().stop?.() : usePlayer.getState().play?.())}
-          data-testid="ab-play"
-        >
-          {running ? '■ Stop' : '▶ Play'}
-        </button>
         <div className="segmented" role="group" aria-label="Listen to">
           {(['a', 'b'] as const).map((s) => (
             <button

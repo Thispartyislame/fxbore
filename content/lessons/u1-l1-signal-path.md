@@ -3,7 +3,7 @@
 ## welcome
 
 A guitar pedal is a little box that changes sound on its way from your guitar to your amp.
-On the screen in front of you is a pedal that does **nothing yet**. Open the **Simulator** tab at the bottom and press **Play** to hear
+On the screen in front of you is a pedal that does **nothing yet**. Press **▶ Play my pedal** at the top of the window to hear
 a guitar going straight through it.
 
 ## meet-input

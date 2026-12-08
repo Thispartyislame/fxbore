@@ -8,8 +8,22 @@ export { EmulatorHost, MAX_BLOCK } from './host.ts';
 export { registerHostProcessor, type EmulatorFactories } from './register.ts';
 export {
   createAudioEngineWithPlatform,
+  LiveInputError,
+  LIVE_GAIN_MAX_DB,
+  LIVE_GAIN_MIN_DB,
   type AudioPlatform,
   type HostNode,
+  type LiveAudioEngine,
   type LiveInput,
+  type LiveInputChoice,
+  type LiveInputErrorCode,
+  type LiveInputInfo,
 } from './engine.ts';
-export { createAudioEngine, type DomEngineOptions } from './dom.ts';
+export { routeFor, routeLiveInput, type LiveRouting, type RoutingContext } from './routing.ts';
+export {
+  createAudioEngine,
+  listAudioInputs,
+  liveConstraints,
+  toLiveInputError,
+  type DomEngineOptions,
+} from './dom.ts';

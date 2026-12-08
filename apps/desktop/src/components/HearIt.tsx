@@ -18,8 +18,11 @@ type Side = 'before' | 'after';
 const dbText = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v.toFixed(2) : '-inf');
 
 /**
- * One-click before/after demo of a block (brief §4.6). Plays a sound through Input -> [block] -> Output on the
- * real emulator. "Before" bypasses the chip (you hear the sound going in); "After" plays the chip's output.
+ * "Preview this block": the one-click before/after demo of a block (brief §4.6). Plays a sound through
+ * Input -> [block] -> Output on the real emulator. It is deliberately the *secondary* play control: the main
+ * one is "Play my pedal" in the top bar, which plays the whole patch. The "This block: On/Off" switch picks
+ * after (the chip's output) or before (the sound going in, bypassing the chip). It never starts playback, so
+ * it can't be mistaken for another play button.
  */
 export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
   const sampleRate = usePatch((s) => s.graph.globals.sampleRate);
@@ -50,7 +53,7 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
     await handle.current?.engine.stop();
   };
 
-  // Someone else (the Simulator's Play button) took the engine: we are no longer playing.
+  // Someone else ("Play my pedal") took the engine: we are no longer playing.
   useEffect(() => {
     if (playing && owner !== 'hearit') {
       setPlaying(false);
@@ -128,7 +131,6 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
   const pick = (s: Side) => {
     setSide(s);
     if (playing) handle.current?.engine.setMonitor(s === 'before' ? 'dry' : 'wet');
-    else void play(s);
   };
 
   const peak = meter ? Math.max(meter.peakDb[0], meter.peakDb[1]) : -Infinity;
@@ -155,36 +157,35 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
       <div className="hear-it-row">
         <button
           type="button"
-          className={`btn${playing ? '' : ' btn-primary'}`}
+          className="btn btn-small hear-it-play"
           onClick={() => (playing ? void stop() : void play())}
           disabled={!image}
           data-testid="hear-it-play"
-          title="Play a short demo of this block on the simulated chip"
+          title="Play just this block on a test sound"
         >
-          {playing ? '■ Stop' : '▶ Hear it'}
+          {playing ? '■ Stop preview' : '▶ Preview this block'}
         </button>
-        <div className="segmented" role="radiogroup" aria-label="Before or after this block">
-          {(['before', 'after'] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={side === s}
-              className={`seg${side === s ? ' is-on' : ''}`}
-              onClick={() => pick(s)}
-              disabled={!image}
-              data-testid={`hear-it-${s}`}
-              title={
-                s === 'before'
-                  ? 'The sound going in, without this block'
-                  : 'The same sound after this block, as the chip makes it'
-              }
-            >
-              {s === 'before' ? 'Before' : 'After'}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={side === 'after'}
+          className={`bypass-switch${side === 'after' ? ' is-on' : ''}`}
+          onClick={() => pick(side === 'after' ? 'before' : 'after')}
+          disabled={!image}
+          data-testid="hear-it-bypass"
+          title={
+            side === 'after'
+              ? 'On: the preview plays the sound after this block, as the chip makes it. Click to hear it without this block.'
+              : 'Off: the preview plays the sound going in, without this block. Click to hear it with this block.'
+          }
+        >
+          This block: {side === 'after' ? 'On' : 'Off'}
+        </button>
       </div>
+      <p className="hear-it-what">
+        Plays just this block on a test sound, so you can learn what it does. To hear your whole pedal, use
+        Play my pedal.
+      </p>
       <label className="hear-it-settings">
         <span>Sound</span>
         <select value={srcKey} onChange={(e) => pickSource(e.target.value)} data-testid="hear-it-source">

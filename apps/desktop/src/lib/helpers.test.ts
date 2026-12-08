@@ -17,7 +17,16 @@ import {
 import { linesForNodes, nodeForLine } from './code.ts';
 import { getLearnMode, LEARN_MODE_KEY, setLearnMode } from './learnMode.ts';
 import { historyActionFor } from './useUndoShortcuts.ts';
-import { inHandle, outHandle, portFromHandle, toFlowEdges, toFlowNodes } from './flow.ts';
+import {
+  FIT_EDGE_PX,
+  inHandle,
+  MIN_FIT_ZOOM,
+  outHandle,
+  portFromHandle,
+  readableFit,
+  toFlowEdges,
+  toFlowNodes,
+} from './flow.ts';
 
 function wiredGraph() {
   const store = createPatchStore({
@@ -154,5 +163,22 @@ describe('learn mode + shortcuts', () => {
     expect(k('y', { ctrlKey: true })).toBe('redo');
     expect(k('z')).toBeNull();
     expect(k('a', { metaKey: true })).toBe('selectAll');
+  });
+});
+
+describe('readable fit to view', () => {
+  it('centres and zooms in (up to 1.2) when the blocks fit', () => {
+    const v = readableFit({ x: 0, y: 0, width: 400, height: 100 }, 1200, 600);
+    expect(v.zoom).toBe(1.2);
+    expect(v.x + (400 * v.zoom) / 2).toBeCloseTo(600);
+    expect(v.y + (100 * v.zoom) / 2).toBeCloseTo(300);
+  });
+  it('never zooms out below the readable minimum; too wide starts at the left edge', () => {
+    // The Tremolo lesson patch (three blocks, 960 px wide) in a 1366 x 768 window's canvas (826 px).
+    const v = readableFit({ x: 0, y: 0, width: 960, height: 160 }, 826, 330);
+    expect(MIN_FIT_ZOOM).toBe(1);
+    expect(v.zoom).toBe(MIN_FIT_ZOOM);
+    expect(v.x).toBe(FIT_EDGE_PX);
+    expect(v.y + (160 * v.zoom) / 2).toBeCloseTo(165);
   });
 });

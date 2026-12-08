@@ -1,5 +1,5 @@
 import type { Emulator } from '@fxstudio/contracts';
-import { MeterAccumulator } from './meter.ts';
+import { CLIP_THRESHOLD, MeterAccumulator } from './meter.ts';
 import type { FromWorklet, ToWorklet, WorkletSource } from './protocol.ts';
 import { createSignalGenerator, type SignalGenerator } from './signals.ts';
 
@@ -19,6 +19,12 @@ export class EmulatorHost {
   private readonly wetL = new Float32Array(MAX_BLOCK);
   private readonly wetR = new Float32Array(MAX_BLOCK);
   private readonly meter = new MeterAccumulator();
+  /** Live input after the trim (what the emulator gets). */
+  private readonly inputMeter = new MeterAccumulator();
+  /** The interface's own signal clipped before the trim (a trim can hide it in the trimmed level). */
+  private inputRawClip = false;
+  private inputGain = 1;
+  private inputGainTarget = 1;
   private readonly scopeL: Float32Array;
   private readonly scopeR: Float32Array;
   private scopePos = 0;
@@ -60,6 +66,8 @@ export class EmulatorHost {
       case 'source':
         this.source = msg.source;
         this.bufferPos = 0;
+        this.inputMeter.reset();
+        this.inputRawClip = false;
         this.gen =
           msg.source.kind === 'test'
             ? createSignalGenerator(msg.source.signal, this.emulator.sampleRate, msg.source.params)
@@ -74,7 +82,11 @@ export class EmulatorHost {
         return;
       case 'run':
         this.running = msg.running;
-        if (!msg.running) this.meter.reset();
+        if (!msg.running) this.resetMeters();
+        return;
+      case 'inputGain':
+        // Non-finite or negative gains would poison the emulator's input; treat them as unity.
+        this.inputGainTarget = Number.isFinite(msg.gain) && msg.gain >= 0 ? msg.gain : 1;
         return;
     }
   }
@@ -125,10 +137,25 @@ export class EmulatorHost {
       this.bufferPos = pos;
     } else if (src.kind === 'input' && inL && inL.length > 0) {
       const r = inR && inR.length > 0 ? inR : inL;
+      // Linear ramp from the last gain to the target over this block, so moving the trim never clicks.
+      const g0 = this.inputGain;
+      const step = (this.inputGainTarget - g0) / frames;
+      let rawClip = this.inputRawClip;
       for (let i = 0; i < frames; i++) {
-        this.srcL[i] = inL[i] ?? 0;
-        this.srcR[i] = r[i] ?? 0;
+        const a = inL[i] ?? 0;
+        const b = r[i] ?? 0;
+        if (a >= CLIP_THRESHOLD || a <= -CLIP_THRESHOLD || b >= CLIP_THRESHOLD || b <= -CLIP_THRESHOLD)
+          rawClip = true;
+        const g = g0 + step * (i + 1);
+        this.srcL[i] = a * g;
+        this.srcR[i] = b * g;
       }
+      this.inputRawClip = rawClip;
+      this.inputGain = this.inputGainTarget;
+    } else if (src.kind === 'input') {
+      // Live source chosen but no stream connected (yet): silence, and the input meter reads silence.
+      this.srcL.fill(0, 0, frames);
+      this.srcR.fill(0, 0, frames);
     } else {
       this.srcL.fill(0, 0, frames);
       this.srcR.fill(0, 0, frames);
@@ -149,6 +176,7 @@ export class EmulatorHost {
       const room = this.reportEvery - this.meter.frames;
       const n = Math.min(room, frames - done);
       this.meter.add(outL, outR, n, done);
+      if (this.source.kind === 'input') this.inputMeter.add(this.srcL, this.srcR, n, done);
       for (let i = 0; i < n; i++) {
         this.scopeL[this.scopePos] = outL[done + i]!;
         this.scopeR[this.scopePos] = outR[done + i]!;
@@ -159,9 +187,20 @@ export class EmulatorHost {
     }
   }
 
+  private resetMeters(): void {
+    this.meter.reset();
+    this.inputMeter.reset();
+    this.inputRawClip = false;
+  }
+
   private report(): void {
     this.emit({ type: 'meter', meter: this.meter.read() });
-    this.meter.reset();
+    if (this.source.kind === 'input') {
+      const m = this.inputMeter.read();
+      if (this.inputRawClip) m.clipped = true;
+      this.emit({ type: 'inputMeter', meter: m });
+    }
+    this.resetMeters();
     // Scope: the most recent `scopeFrames` samples, oldest first.
     const len = this.scopeL.length;
     const l = new Float32Array(len);

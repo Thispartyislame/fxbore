@@ -76,3 +76,35 @@ Chromium, Windows WebView2) and another engine and compares; CI runs it with mac
 the WKWebView engine). Locally: `node packages/audio/scripts/clips-engine-check.mjs bun`.
 
 The existing test signals (`sine`, `sweep`, `impulse`, `noise`, `silence`) stay on `{ kind: 'test' }`.
+
+## Live guitar input (ADR-018)
+
+`setSource({ kind: 'live', deviceId, input?, gainDb? })` plays an audio interface input through the emulator.
+
+```
+getUserMedia stream ─► ChannelSplitter(2) ─► ChannelMerger(2) ─► worklet: trim (gainDb) ─► input meter ─► emulator
+```
+
+- `input: 1 | 2` feeds that interface input to both of the pedal's inputs; `'stereo'` feeds input 1 to In L and
+  input 2 to In R. Default 1. A **mono device stream** (track `channelCount` 1) always feeds its one channel to
+  both: the splitter's discrete up-mix would otherwise make input 2 silence. `liveInputInfo().monoDevice` says so.
+- `gainDb` is applied in the worklet with a one-block ramp (no clicks), clamped to −60..+24 dB. Calling
+  `setSource` again with the **same** `deviceId` only re-routes and re-trims: the stream stays open, no gap,
+  no new permission prompt. A different `deviceId` closes the old stream before opening the new one.
+  Overlapping `setSource` calls run in order.
+- Voice processing is off (`echoCancellation`, `noiseSuppression`, `autoGainControl` all `false`), two
+  channels asked for as `ideal`.
+- `onInputMeter(cb)`: peak/RMS of the trimmed input, before the emulator, at the meter rate, only while the
+  source is live and the engine is running. `clipped` is also true when the interface's own signal reached
+  −0.5 dBFS before the trim, so a negative trim can't hide clipping at the interface.
+- `latencyMs()`: `output` = `AudioContext.baseLatency + outputLatency` (ms; `outputLatency` only while the
+  context runs), `input` = the track's `getSettings().latency` where the engine reports it. `null` parts are
+  unknown; the whole result is `null` when nothing is known.
+- `listInputs()`: audio inputs from `enumerateDevices()`. Until the app has been allowed audio input once,
+  browsers hide device labels (Chromium also hides the ids, listing one placeholder with `deviceId: ''`). So
+  when every label is empty, `listInputs()` asks for access once (this shows the permission prompt where the
+  platform has one), stops that stream at once and lists again. Call it from a user action (opening the
+  picker), never at start-up.
+- Errors are `LiveInputError` with `code`: `permission-denied`, `not-found`, `busy`, `unsupported`,
+  `unknown`, and a plain-words `message`.
+- `onLiveInputLost(cb)` fires when the stream ends on its own (interface unplugged); input is silent after.

@@ -93,7 +93,7 @@ test('Home from inside a lesson leaves it cleanly; Esc or Continue resumes the s
   await expect(home(page)).toBeVisible();
   await expect(card(page)).toBeHidden();
   await expect(page.getByTestId('tour-ring')).toHaveCount(0);
-  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toHaveText('▶ Play my pedal');
   await expect(page.getByTestId('home-continue')).toHaveAttribute('data-lesson', 'u1-l2-gain');
   await expect(page.getByTestId('home-continue-card')).toContainText('Continue where you left off');
   await expect(page.getByTestId('home-continue-card')).toContainText('Step 3 of 5');
@@ -226,7 +226,7 @@ test('New patch from Home: Input -> Output plays the sound straight through; Ope
 
   // Going Home stops the sound.
   await page.getByTestId('home-button').click();
-  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toHaveText('▶ Play my pedal');
 
   // Open… from Home: the project replaces the canvas and Home closes.
   const project = await page.evaluate(() => {

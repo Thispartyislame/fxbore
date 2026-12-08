@@ -14,8 +14,10 @@
 use std::path::{Path, PathBuf};
 
 use fxstudio_fsops as fsops;
+use fxstudio_fsops::webperm;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::webview::{PermissionKind, PermissionResponse};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -174,9 +176,49 @@ async fn save_bytes_file(
     .await
 }
 
+/// Live guitar input (ADR-018): the page's `getUserMedia` request reaches the web view's permission handler.
+/// Policy and per-platform defaults are documented in `fsops::webperm`.
+fn on_permission<R: Runtime>(
+    webview: tauri::Webview<R>,
+    kind: PermissionKind,
+) -> PermissionResponse {
+    let kind = match kind {
+        PermissionKind::Microphone => webperm::Kind::Microphone,
+        PermissionKind::Camera => webperm::Kind::Camera,
+        PermissionKind::DisplayCapture => webperm::Kind::DisplayCapture,
+        _ => webperm::Kind::Other,
+    };
+    match webperm::decide(kind, webview.label()) {
+        webperm::Decision::Allow => PermissionResponse::Allow,
+        webperm::Decision::Deny => PermissionResponse::Deny,
+        webperm::Decision::Default => PermissionResponse::Default,
+    }
+}
+
+/// Keeps every web view on the app's own pages, so the microphone permission only ever reaches them.
+fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("fxstudio-navigation")
+        .on_navigation(|webview, url| {
+            let dev_url = if cfg!(debug_assertions) {
+                webview
+                    .config()
+                    .build
+                    .dev_url
+                    .as_ref()
+                    .map(|u| u.as_str().to_owned())
+            } else {
+                None
+            };
+            webperm::is_app_url(url.as_str(), dev_url.as_deref())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .on_permission_request(on_permission)
+        .plugin(navigation_guard())
         // Registered for Rust-side use only: the capability file grants the page no dialog permissions.
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
