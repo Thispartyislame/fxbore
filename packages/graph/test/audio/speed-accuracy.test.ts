@@ -183,7 +183,7 @@ describe('Speed on a pot reads the rate it says (within 0.05% of the pot reading
         }
         log(`SPEED ${k.name} @ ${fs / 1000} kHz: ${rows.join('; ')}`);
         for (const [got, setting, reading, p] of checks) {
-          // Against what the chip's 12-bit pot reading asks for (round(p * 4095) / 4096, DS_V1 p.20), and at the
+          // Against what the chip's 12-bit pot reading asks for (round(p * 4095) / 4096, DS_V1 p.21-22), and at the
           // top (reading 4095/4096) against the knob's own top. In between, the reading itself is up to half a
           // 12-bit step off the knob position (+0.09% at 0.1 of a 0.05..20 Hz pot), which is the pot, not the code.
           expect(Math.abs(got / reading - 1), `${k.name} pot ${p}: ${got} vs ${reading}`).toBeLessThan(

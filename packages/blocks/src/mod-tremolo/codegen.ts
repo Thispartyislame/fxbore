@@ -33,7 +33,7 @@ export const SQUARE_POT_TOP = 16388.5 / 32768;
  *   MULTRI ACC32, depth  or MULTRR ACC32, depthReg (IS p.21 / p.20); left out at a fixed depth of 100%, so
  *                               the off half is exactly in - in = 0 (MULTRI can't hold 1.0). On a control,
  *                               MULTRI ACC32, (1 + 2^-12) / 2; SLS ACC32, 1 (IS p.21, p.16) follow, so the top
- *                               of a pot (4095/4096, DS_V1 p.20) is full depth (-144 dB) rather than -72 dB
+ *                               of a pot (4095/4096: 12-bit ADC, DS_V1 p.21-22; bits 30..19, IS p.40) is full depth (-144 dB) rather than -72 dB
  *   SUBS in, ACC32              (IS p.15)            -> 0 (off half, 100%) or in exactly (on half)
  *   CPY_CC out, ACC32           (IS p.23)
  * Shape on a control (2 zones, emitZones: 5 instructions, 1 register): the square term is computed and kept
@@ -64,7 +64,7 @@ export function codegen(ctx: CodegenContext): void {
     ctx.emit('and', ACC, input);
     applyDepth(true);
     if (!isImm(depth)) {
-      // A pot tops out at 4095/4096 (DS_V1 p.20), which would leave the off half at -72 dB. Scale by
+      // A pot tops out at 4095/4096 (12-bit ADC, DS_V1 p.21-22; IS p.40), which would leave the off half at -72 dB. Scale by
       // 1 + 2^-12 so the top of the pot is full depth: the off half is then 2^-24 of the input (-144 dB).
       ctx.emit('multri', ACC, { imm: SQUARE_POT_TOP });
       ctx.emit('sls', ACC, { imm: 1 });
