@@ -1,4 +1,4 @@
-# Contracts v0.7.0
+# Contracts v0.8.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump
@@ -62,3 +62,5 @@ consumes each type, and the rules around them. Changing a contract means: Orches
 4. **No hardware facts outside A1** except the I/O protocols A4 implements, and those must cite a document.
 5. **Fakes.** Until A1 ships real implementations, other agents code against the interfaces with local fakes kept
    in their own `test/` folders. Never import another agent's internals; import only the package root.
+
+- **0.8.0 (ADR-018):** live source `input`/`gainDb`; optional `AudioEngine.listInputs`, `onInputMeter`, `latencyMs`; `AudioInputDevice`.

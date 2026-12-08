@@ -177,3 +177,14 @@ word). The numbering stays 1-based over POT0–POT5. Everyday comparisons ("like
 The wire/port type that pots, LFOs and switches all produce is called a "control signal". Internal ids
 (`index`, `knob-0` test ids, `ui.icon: 'knob'`, lesson id `u1-l4-knobs`) are unchanged so saved projects and
 progress keep working. Generated code is byte-identical (1068/1068 official parity rerun by A2).
+
+## ADR-018 — Live guitar input (Accepted, contracts 0.8.0)
+
+Steve asked to plug a guitar in and play the patch live. The audio engine already accepted `{ kind: 'live',
+deviceId }`, but nothing let the user pick an interface input, set its level or know the delay. The live source
+gains `input?: 1 | 2 | 'stereo'` (an interface usually has the guitar on one input; 1 or 2 feeds that input to
+both of the pedal's inputs, as the Sandbox's mono switch does) and `gainDb?`. `AudioEngine` gains three optional
+members: `listInputs()`, `onInputMeter()` and `latencyMs()`. They are optional so existing engines and test
+fakes keep compiling; the desktop engine (A4) implements all three. Browser audio has no ASIO, so the delay is
+whatever the operating system's shared audio path gives; the app shows the measured figure rather than a
+promise, and warns to use headphones to avoid feedback.

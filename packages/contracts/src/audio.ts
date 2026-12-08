@@ -39,8 +39,19 @@ export type AudioSource =
   | { kind: 'test'; signal: TestSignal; freqHz?: number; levelDb?: number }
   | { kind: 'clip'; id: string } // built-in DI guitar loops
   | { kind: 'file'; name: string; data: ArrayBuffer }
-  | { kind: 'live'; deviceId: string }
+  /**
+   * A live audio interface input (ADR-018). `input` picks which of the interface's inputs carries the guitar:
+   * 1 or 2 feed that one input to both of the pedal's inputs (like the Sandbox's mono switch); 'stereo' feeds
+   * input 1 to In L and input 2 to In R. Default 1. `gainDb` trims the level before the emulator (default 0).
+   */
+  | { kind: 'live'; deviceId: string; input?: 1 | 2 | 'stereo'; gainDb?: number }
   | { kind: 'looper' };
+
+export interface AudioInputDevice {
+  deviceId: string;
+  /** As the operating system names it, e.g. "Line In (Revelator IO 24)". */
+  label: string;
+}
 
 export interface Meter {
   peakDb: [number, number];
@@ -60,5 +71,11 @@ export interface AudioEngine {
   onMeter(cb: (m: Meter) => void): () => void;
   onScope(cb: (l: Float32Array, r: Float32Array) => void): () => void;
   onUserOutputs(cb: (leds: [boolean, boolean]) => void): () => void;
+  /** ADR-018: audio inputs the user can pick for a live source (labels may be empty until permission is given). */
+  listInputs?(): Promise<AudioInputDevice[]>;
+  /** ADR-018: level of the live input before the emulator, so the user can set their guitar level. */
+  onInputMeter?(cb: (m: Meter) => void): () => void;
+  /** ADR-018: measured latency in ms (what the platform reports), or null when unknown. */
+  latencyMs?(): { input: number | null; output: number | null } | null;
   readonly running: boolean;
 }
