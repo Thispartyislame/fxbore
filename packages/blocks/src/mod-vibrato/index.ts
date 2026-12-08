@@ -49,7 +49,7 @@ export const modVibrato: BlockDef = {
     },
   ],
   // Unbound: up to 6 instructions. Depth on a control: +4, line sized for 5 ms.
-  cost: { instructions: 10, coreRegs: 1, delayWords: 242, sineLfos: 1 },
+  cost: { instructions: 11, coreRegs: 1, delayWords: 242, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

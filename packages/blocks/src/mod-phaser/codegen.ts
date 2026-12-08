@@ -2,7 +2,7 @@
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { emitChoose, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, lfoCoefficient, s15, type Emit } from '../shared/fx.ts';
-import { RATE_MAX, RATE_MIN, setupLfo, type LfoHandle } from '../shared/lfo.ts';
+import { RATE_MAX, RATE_MIN, rateShift, setupLfo, type LfoHandle } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
 /** The sweep moves each stage's 90-degree point between these frequencies. */
@@ -206,10 +206,7 @@ function s31Bits(v: number): number {
   return Math.trunc(v * (2 ** 31 - 1)) >>> 0;
 }
 
-/** The shift k of the bound-Speed path at `fs`: the largest with LFOn_F(PH_RATE_MAX) * 2^k < 0.98. */
+/** The shift k of the bound-Speed path at `fs` (rateShift of PH_RATE_MAX, as every setupLfo user). */
 export function phaserRateShift(fs: number): number {
-  const c = lfoCoefficient(PH_RATE_MAX, fs);
-  let k = 0;
-  while (k < 30 && c * 2 ** (k + 1) < 0.98) k++;
-  return k;
+  return rateShift(PH_RATE_MAX, fs);
 }
