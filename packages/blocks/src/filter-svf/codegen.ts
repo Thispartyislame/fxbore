@@ -46,7 +46,7 @@ export function svfF(hz: number, fs: number): number {
  * rounding UNVERIFIED). q * bp is then MULTRR bp, q2; SLS ACC32, 1 (IS p.20, p.16). The headroom is set for
  * the largest Resonance, Q = 10: n = 4 bits. +5 instructions, +1 register (+2 for the headroom copy).
  * Mode on a control: the four outputs in pot order low-pass, band-pass, high-pass, notch, each a quarter of
- * the travel (a switch: off = low-pass, on = notch unless the binding names two other options). emitZones
+ * the travel (a switch picks the binding's off and on options; the app starts them at low-pass and band-pass). emitZones
  * (3 boundaries: 15 instructions, 3 registers), every output into a register, and emitChoose (a tree of three
  * XOR/AND/XOR picks; IS p.31, p.30). +31 instructions, +5 registers.
  */

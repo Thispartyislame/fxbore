@@ -85,7 +85,7 @@ export const modFlanger: BlockDef = {
     },
   ],
   // Unbound: up to 12 instructions. Depth on a control: +4, line sized for 8 ms.
-  cost: { instructions: 16, coreRegs: 2, delayWords: 386, sineLfos: 1 },
+  cost: { instructions: 17, coreRegs: 2, delayWords: 386, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

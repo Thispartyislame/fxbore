@@ -94,6 +94,27 @@ describe('recipes on disk', () => {
       expect(r.controls.length).toBeGreaterThan(0);
     }
   });
+  it("each recipe's controls list names exactly the pots and switches its patch uses", () => {
+    const index = JSON.parse(readFileSync(DIR + 'index.json', 'utf8')) as Array<{
+      file: string;
+      controls: Array<{ control: string }>;
+    }>;
+    for (const r of index) {
+      const g = load(r.file);
+      const used = new Set<string>();
+      for (const n of g.nodes) {
+        for (const b of Object.values(n.params)) {
+          if (b.kind === 'pot') used.add(`Pot ${b.index + 1}`);
+          if (b.kind === 'switch') used.add(`Switch ${b.index + 1}`);
+        }
+        const ix = n.params.index;
+        if (ix?.kind === 'const' && n.type === 'control.pot') used.add(`Pot ${ix.value}`);
+        if (ix?.kind === 'const' && n.type === 'control.switch') used.add(`Switch ${ix.value}`);
+      }
+      const listed = new Set(r.controls.map((c) => c.control).filter((c) => /^(Pot|Switch) \d$/.test(c)));
+      expect([...listed].sort(), r.file).toEqual([...used].sort());
+    }
+  });
 });
 
 describe('Awkward Teen Phase', () => {

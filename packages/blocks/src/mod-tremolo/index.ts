@@ -68,8 +68,8 @@ export const modTremolo: BlockDef = {
       },
     },
   ],
-  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 24, 3 registers.
-  cost: { instructions: 24, coreRegs: 3, sineLfos: 1 },
+  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 25 with Speed bound too, 3 registers.
+  cost: { instructions: 25, coreRegs: 3, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',

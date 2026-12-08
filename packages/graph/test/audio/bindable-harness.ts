@@ -6,7 +6,7 @@ import { createEmulator } from '@fxstudio/fxcore-core';
 import { build, FS, IDLE, patch, run, type RunOpts } from './harness.ts';
 
 export const dbr = (d: number) => 10 ** (d / 20);
-/** The chip reads a pot as 12 bits (DS_V1 p.20): position p reads round(p * 4095) / 4096. */
+/** The chip reads a pot as 12 bits (DS_V1 p.21-22): position p reads round(p * 4095) / 4096. */
 export const potReading = (p: number) => Math.round(p * 4095) / 4096;
 export const maxAbsDiff = (a: number[], b: number[]) =>
   a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i]!)), 0);

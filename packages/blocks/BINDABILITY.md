@@ -82,12 +82,73 @@ Gain · Amount was bindable before, but only from −60 to 0 dB, as a ratio; it 
 Measured in `packages/graph/test/audio/phaser-tremolo.test.ts` (emulator, 48 kHz; hardware parity UNVERIFIED).
 
 - **Phaser · 8 stages.** With the sweep frozen (Depth 0, no feedback, Mix 50%) the impulse response shows four notches at 248.9, 835.3, 1863.4 and 5967.6 Hz, 76–85 dB deep. Theory, where each stage turns the phase by 22.5°, 67.5°, 112.5° and 157.5°: 248.9, 835.4, 1863.8, 5968.7 Hz.
-- **Phaser · Speed on a control** used to run 4 times too fast: `setupLfo` scaled the register (Speed / 5 Hz) by the 20 Hz LFO value. A pot at 0.4 gave 8.04 Hz instead of 2.03 Hz. The flanger had the same fault (its Speed also stops at 5 Hz). `setupLfo` now takes the param's top. The phaser also scales by 2^k (k = 10 at 48 kHz) and shifts back with SRA (IS p.17), +1 instruction, so the rate is within 0.01% of the setting: pot 0.0915 / 0.4 / 1 → 0.5029 / 2.0293 / 4.9986 Hz (settings 0.5032 / 2.0295 / 4.9988 Hz). The flanger keeps the plain MULTRI, now 2.1% slow (1.987 Hz at a 2.030 Hz setting): its 5 Hz LFO value is 21.4 S.15 steps, truncated to 21.
+- **Phaser · Speed on a control** used to run 4 times too fast: `setupLfo` scaled the register (Speed / 5 Hz) by the 20 Hz LFO value. A pot at 0.4 gave 8.04 Hz instead of 2.03 Hz. The flanger had the same fault (its Speed also stops at 5 Hz). `setupLfo` now takes the param's top. The phaser also scales by 2^k (k = 10 at 48 kHz) and shifts back with SRA (IS p.17), +1 instruction, so the rate is within 0.01% of the setting: pot 0.0915 / 0.4 / 1 → 0.5029 / 2.0293 / 4.9986 Hz (settings 0.5032 / 2.0295 / 4.9988 Hz). The flanger kept the plain MULTRI and was 2.1% slow (1.987 Hz at a 2.030 Hz setting); fixed since, see "Speed on a control: accuracy" below.
 - **Phaser · Speed range.** Speed 0.5 Hz: Normal 0.5000 Hz, Fast 2.0001 Hz; 5 Hz Fast: 20.000 Hz. Speed on Pot 1 with the range on a switch: Fast is ×4 within 0.01% at every tested position (2.0123 / 8.1174 / 19.9943 Hz). Fast never needs a clamp: the top is 4 × 5 = 20 Hz, the top of the range the LFOs are designed for (DS p.13–14: higher rates distort the sine). The code still clamps a fixed Speed at 20 Hz.
 - **Tremolo · Square.** The square comes from the sign of the chip's sine LFO (LFOn_S, IS p.41; DS p.13), made into a mask with SRA 31 (IS p.17) and ANDed with the input (IS p.30). At 100% Depth (fixed) the off half is exactly 0 (no multiply: in − in) and the on half is exactly the input. Rate and duty cycle at 2 / 5 / 10 Hz: 2.0000 / 5.0000 / 10.0000 Hz, 50.00% on. Depth 50%: off half 0.50003 of full (S.15 truncation of 0.5, as for Smooth).
-  - **Depth on a pot.** The pot's top reads 4095/4096 (DS p.20), so the off half would only fall to −72 dB. With Depth on a control the square term is scaled by 1 + 2^−12 (MULTRI, SLS 1; +2 instructions), so the top of the pot gives −144 dB.
-  - **Speed on a pot** is 0.9% slow (4.991 Hz at a 5.037 Hz setting), for Smooth too: the shared 0–20 Hz path multiplies by the 20 Hz LFO value as one S.15 immediate (85.8 steps, truncated to 85). The phaser's shift method would fix it for 1 instruction per block; not done here, because it changes every bound 0–20 Hz LFO program.
+  - **Depth on a pot.** The pot's top reads 4095/4096 (12-bit ADC, DS p.21–22; IS p.40), so the off half would only fall to −72 dB. With Depth on a control the square term is scaled by 1 + 2^−12 (MULTRI, SLS 1; +2 instructions), so the top of the pot gives −144 dB.
+  - **Speed on a pot** was 0.9% slow (4.991 Hz at a 5.037 Hz setting), for Smooth too; fixed since (5.037 Hz), see "Speed on a control: accuracy" below.
   - **Clicks.** The edges are instant. On a sustained 233 Hz note at −6 dBFS, 16 of the 20 edges in 2 s jumped by more than twice the note's own largest step (0.015): up to 0.48 (−6.4 dBFS), 0.39 on average. That is an audible click on held notes, the hard sound Steve asked for. A softer edge (a 1–2 ms ramp, about 3–5 instructions and a register) could be added later as an option that is off by default.
+
+## Speed on a control: accuracy (Steve: "Fix the inaccuracy")
+
+Every block whose LFO rate can follow a control: `mod.tremolo`, `mod.vibrato`, `mod.chorus`, `control.lfo` (0.05–20 Hz), `mod.flanger` and `mod.phaser` (0.05–5 Hz; the phaser's Fast range ×4). All but the phaser go through `setupLfo`; the phaser has its own path with the same method. A constant Speed is a header preset of LFOn_F (DS p.13, IS p.41) and never had an error; those programs, and every program without a bound Speed, are byte-identical.
+
+**Where the error came from.** Two S.15 immediates, whose step is 2^−15 of full scale (IS p.11), truncated by the assembler (ADR-012):
+
+1. **The scale (every position).** The bound path multiplied the register (Speed / top) by the LFOn_F value of the top as one MULTRI immediate (IS p.21). For 20 Hz at 48 kHz that value is 2π·20/48000 = 0.00262, which is 85.79 steps, truncated to 85: 0.92% slow (32 kHz: 128.68 → 128, 0.53%). For the 5 Hz top it is 21.45 → 21: 2.1% slow (32 kHz: 32.17 → 32, 0.53%). **Fix:** `setupLfo` scales the immediate up by 2^k (k = 8 for 20 Hz and 10 for 5 Hz at 48 kHz; `rateShift`) and shifts back with SRA ACC32, k (IS p.17), as the phaser already did. +1 instruction.
+2. **The slow end (left after fix 1).** Lowering adds the bottom of the binding with ADDSI (IS p.15). 0.05 Hz of a 20 Hz top is 0.0025, which is 81.92 steps, truncated to 81: pot 0 gave 0.0494 Hz, 1.1% slow. Anything under about 0.6 Hz was more than 0.1% slow, and the app's default curve for Speed is log, which spends the first third of the pot there. An inverted or antilog curve reaches its slow end through a truncated scale instead: 0.2032 Hz for 0.2048 Hz (−0.8%). **Fix:** Speed params are marked with `boundAsRate`, and lowering shapes them with `emitRateShape`. It uses the same curves but measures each curve from the slow end exactly (1 − s as s − 1 with ADDSI −1.0, which S.15 holds exactly). The scale keeps 15 bits (SRA when the span is narrow). The bottom is added as ADDI ACC32, r (IS p.14: a signed 16-bit integer in S.31 LSBs) for the part below one S.15 step, then ADDSI for the rest, so it lands to within 1 LSB with no register. +1 instruction (the ADDI); +1 more for an inverted or antilog curve (the 1 − s step) and for a span under 0.49 of the top (the SRA).
+
+The pot itself reads round(p·4095)/4096 (12-bit ADC, DS p.21–22; IS p.40), so its top is 4095/4096: 19.995 Hz on a 0.05–20 Hz pot (−0.024%). Between the ends, the reading can be up to half a 12-bit step off the knob position: pot 0.1 reads 410/4096, +0.093% on a 0.05–20 Hz pot. That is the pot's resolution, not the code, so the tables give both.
+
+**Measured** in `packages/graph/test/audio/speed-accuracy.test.ts` (emulator; hardware parity UNVERIFIED). A 500 Hz tone goes through the block. The LFO's period is read from the level (tremolo; control.lfo through Gain) or the phase (vibrato, chorus, flanger, phaser), over every whole cycle of the run. The method reads a constant Speed (exact LFOn_F) to within 0.01%. Speed on Pot 1, linear, full range, in Hz:
+
+| Block (range)         | kHz | Pot 0.1: setting (pot reads) → before / after | Pot 0.4: setting (reads) → before / after | Pot 1: setting (reads) → before / after |
+| --------------------- | --- | --------------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| mod.tremolo (0.05–20) | 48  | 2.0450 (2.0469) → 2.0276 / 2.0468             | 8.0300 (8.0281) → 7.9538 / 8.0279         | 20.000 (19.9951) → 19.8102 / 19.9969    |
+| mod.tremolo           | 32  | 2.0450 (2.0469) → 2.0357 / 2.0467             | 8.0300 (8.0281) → 7.9852 / 8.0277         | 20.000 (19.9951) → 19.8893 / 19.9942    |
+| mod.vibrato (0.05–20) | 48  | 2.0450 (2.0469) → 2.0276 / 2.0468             | 8.0300 (8.0281) → 7.9538 / 8.0279         | 20.000 (19.9951) → 19.8102 / 19.9970    |
+| mod.vibrato           | 32  | 2.0450 (2.0469) → 2.0357 / 2.0467             | 8.0300 (8.0281) → 7.9852 / 8.0277         | 20.000 (19.9951) → 19.8893 / 19.9942    |
+| mod.chorus (0.05–20)  | 48  | 2.0450 (2.0469) → 2.0276 / 2.0471             | 8.0300 (8.0281) → 7.9538 / 8.0279         | 20.000 (19.9951) → 19.8108 / 19.9939    |
+| mod.chorus            | 32  | 2.0450 (2.0469) → 2.0353 / 2.0471             | 8.0300 (8.0281) → 7.9853 / 8.0277         | 20.000 (19.9951) → 19.8895 / 19.9935    |
+| control.lfo (0.05–20) | 48  | 2.0450 (2.0469) → 2.0276 / 2.0468             | 8.0300 (8.0281) → 7.9535 / 8.0279         | 20.000 (19.9951) → 19.8116 / 19.9945    |
+| control.lfo           | 32  | 2.0450 (2.0469) → 2.0354 / 2.0468             | 8.0300 (8.0281) → 7.9843 / 8.0277         | 20.000 (19.9951) → 19.8904 / 19.9940    |
+| mod.flanger (0.05–5)  | 48  | 0.5450 (0.5455) → 0.5340 / 0.5455             | 2.0300 (2.0295) → 1.9872 / 2.0294         | 5.000 (4.9988) → 4.8946 / 4.9992        |
+| mod.flanger           | 32  | 0.5450 (0.5455) → 0.5425 / 0.5455             | 2.0300 (2.0295) → 2.0186 / 2.0293         | 5.000 (4.9988) → 4.9727 / 4.9985        |
+| mod.phaser Normal     | 48  | 0.5450 (0.5455) → 0.5454 / 0.5455             | 2.0300 (2.0295) → 2.0296 / 2.0297         | 5.000 (4.9988) → 4.9984 / 4.9984        |
+| mod.phaser Normal     | 32  | 0.5450 (0.5455) → 0.5454 / 0.5454             | 2.0300 (2.0295) → 2.0292 / 2.0293         | 5.000 (4.9988) → 4.9987 / 4.9986        |
+| mod.phaser Fast (×4)  | 48  | 2.1800 (2.1819) → 2.1815 / 2.1817             | 8.1200 (8.1181) → 8.1180 / 8.1182         | 20.000 (19.9952) → 19.9937 / 19.9939    |
+| mod.phaser Fast (×4)  | 32  | 2.1800 (2.1819) → 2.1814 / 2.1820             | 8.1200 (8.1181) → 8.1167 / 8.1168         | 20.000 (19.9952) → 19.9933 / 19.9935    |
+
+The phaser with its range on Switch 1 measures the same as fixed Fast. After the fix, every reading is within 0.02% of what the pot reading asks for (the test's limit is 0.05%). At the top, every block is within 0.035% of the knob's own top (limit 0.1%), and −0.024% of that is the 4095/4096 reading. The worst figure against the knob position is the chorus at pot 0.1, +0.105%: the pot reading 410/4096 for 0.1 accounts for +0.093% and the code for +0.012%.
+
+The slow end, every curve (Speed on Pot 1; "before" has fix 1 only, so it isolates fix 2):
+
+| Binding                         | Pot  | Asks for (Hz) | 48 kHz before → after    | 32 kHz before → after    |
+| ------------------------------- | ---- | ------------- | ------------------------ | ------------------------ |
+| tremolo 0.05–20 linear          | 0    | 0.0500        | 0.0494 (−1.13%) → 0.0500 | 0.0494 (−1.13%) → 0.0500 |
+| tremolo 0.2–20 linear           | 0    | 0.2000        | 0.1996 (−0.21%) → 0.2000 | 0.1996 (−0.22%) → 0.2000 |
+| tremolo 0.05–20 log             | 0.15 | 0.4983        | 0.4977 (−0.11%) → 0.4983 | 0.4977 (−0.11%) → 0.4983 |
+| tremolo 0.2–20 linear, inverted | 1    | 0.2048        | 0.2032 (−0.80%) → 0.2048 | 0.2032 (−0.81%) → 0.2048 |
+| tremolo 0.2–20 antilog          | 0    | 0.2000        | 0.1984 (−0.82%) → 0.2000 | 0.1984 (−0.82%) → 0.2000 |
+| tremolo 0.3–20 log, inverted    | 0.9  | 4.0465        | 4.0452 (−0.03%) → 4.0468 | 4.0445 (−0.05%) → 4.0466 |
+| flanger 0.1–5 linear            | 0    | 0.1000        | 0.0999 (−0.06%) → 0.1000 | 0.0999 (−0.06%) → 0.1000 |
+| flanger 0.1–5 log               | 0.1  | 0.1491        | 0.1490 (−0.04%) → 0.1491 | 0.1490 (−0.04%) → 0.1491 |
+| phaser 0.1–5 linear, inverted   | 1    | 0.1012        | 0.1008 (−0.36%) → 0.1012 | 0.1008 (−0.36%) → 0.1012 |
+
+After the fix every case is within 0.01%. Speed on a switch: tremolo 0.3 / 6 Hz measures 0.3000 / 6.0001 Hz (32 kHz: 0.3000 / 5.9993), and flanger 0.15 / 3 Hz measures 0.1500 / 2.9997 Hz.
+
+**Cost.** Measured on a whole Input → block → Output patch with Speed on Pot 1 from 0.05 Hz to the top, in instructions / core registers:
+
+| Block                  | Constant Speed | Pot linear: before → after | Pot log (the app's default) | Pot log, inverted |
+| ---------------------- | -------------- | -------------------------- | --------------------------- | ----------------- |
+| mod.tremolo            | 11 / 3         | 17 / 4 → 19 / 4            | 18 / 4 → 20 / 4             | 18 / 4 → 21 / 4   |
+| mod.vibrato            | 8 / 4          | 14 / 5 → 16 / 5            | 15 / 5 → 17 / 5             | 15 / 5 → 18 / 5   |
+| mod.chorus             | 11 / 4         | 17 / 5 → 19 / 5            | 18 / 5 → 20 / 5             | 18 / 5 → 21 / 5   |
+| control.lfo            | 9 / 3          | 15 / 3 → 17 / 3            | 16 / 3 → 18 / 3             | 16 / 3 → 19 / 3   |
+| mod.flanger            | 14 / 5         | 20 / 6 → 22 / 6            | 21 / 6 → 23 / 6             | 21 / 6 → 24 / 6   |
+| mod.phaser (any range) | 26 / 6         | 33 / 6 → 34 / 6            | 34 / 6 → 35 / 6             | 34 / 6 → 36 / 6   |
+
+A bound Speed costs +2 instructions (the SRA in the block and the ADDI in the shape). The phaser costs +1, because it already had the SRA. An inverted or antilog curve adds 1 more. No core registers are added. An earlier version took the bottom from an S.31 header preset, which cost +1 core register; it was dropped because core registers are the tighter limit. Awkward Teen Phase (two Speeds on pots) goes from 120 to 123 of 1024 instructions, and its core registers stay at 13 of 16. A block's declared worst case (the table below) counts only the block's own code, so it rises by 1 for the 0–20 Hz blocks and the flanger; the shape belongs to lowering.
 
 ## Gain on a control: −60…+12 dB
 
@@ -118,15 +179,15 @@ Steve asked for Gain to boost on a pot too. A controlled Amount now reaches code
 | filter.shelf             | 14 / 4           | 15 / 4        | 41 / 9            |                                                                            |
 | filter.onepole           | 5 / 2            | 9 / 3         | 18 / 4            |                                                                            |
 | filter.svf               | 13 / 4           | 19 / 6        | 55 / 12           |                                                                            |
-| mod.chorus               | 7 / 1            | 9 / 1         | 13 / 1            | delay words unchanged (962)                                                |
-| mod.vibrato              | 4 / 1            | 6 / 1         | 10 / 1            | 242                                                                        |
-| mod.flanger              | 10 / 2           | 12 / 2        | 16 / 2            | 386                                                                        |
-| mod.tremolo              | 7 / 1            | 7 / 1         | 24 / 3            | was 9 / 1 bound (Shape)                                                    |
+| mod.chorus               | 7 / 1            | 9 / 1         | 14 / 1            | delay words unchanged (962); was 13 / 1 before the Speed fix               |
+| mod.vibrato              | 4 / 1            | 6 / 1         | 11 / 1            | 242; was 10 / 1 before the Speed fix                                       |
+| mod.flanger              | 10 / 2           | 12 / 2        | 17 / 2            | 386; was 16 / 2 before the Speed fix                                       |
+| mod.tremolo              | 7 / 1            | 7 / 1         | 25 / 3            | was 9 / 1 bound (Shape), 24 / 3 before the Speed fix                       |
 | mod.phaser               | 22 / 4           | 30 / 4        | 72 / 13           | 8 MREGs; was 26 / 4 unbound, 49 / 9 bound, 6 MREGs (8 stages, Speed range) |
 | time.multitap            | 17 / 3           | 22 / 3        | 61 / 9            |                                                                            |
 | time.reverb              | 57 / 5           | 60 / 6        | 62 / 7            |                                                                            |
 | util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                                                                            |
-| control.lfo              | 4 / 1            | 6 / 1         | 15 / 3            |                                                                            |
+| control.lfo              | 4 / 1            | 6 / 1         | 16 / 3            | was 15 / 3 before the Speed fix                                            |
 | output.led               | 3 / 0            | 17 / 3        | 28 / 5            |                                                                            |
 
 The worst cases add up when everything is on a control at once. The largest single block, dyn.metal, uses 111 of the 1024 instructions. Core registers are the tighter limit: the resource meter shows them, and the allocator shares sample-lifetime registers between blocks.
@@ -151,7 +212,7 @@ These describe the control itself, not the sound, so they stay constants (confir
 From the MIT-licensed Sandbox design files (described here, not copied):
 
 - **`SandboxFX_dev/BOMs/Panel.csv`:**
-  - POT0–POT5 are six linear 10 kΩ pots, one per FXCore pot input (DS p.20: 12-bit pot inputs with selectable smoothing).
+  - POT0–POT5 are six linear 10 kΩ pots, one per FXCore pot input (DS p.21–22: 12-bit pot inputs with selectable smoothing).
   - SW0–SW4 and the bypass switch are mini-toggle footprints.
   - A one-pole, eight-position rotary selects the program.
   - Two-pin headers break out the SW4, bypass and tap footswitches.

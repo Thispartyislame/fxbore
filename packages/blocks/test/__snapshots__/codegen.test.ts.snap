@@ -80,10 +80,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > co
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.002617993877991494,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 8,
+        },
+      ],
+      "op": "sra",
     },
     {
       "args": [
@@ -9996,10 +10007,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.002617993877991494,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 8,
+        },
+      ],
+      "op": "sra",
     },
     {
       "args": [
@@ -10311,10 +10333,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.0006544984694978735,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 10,
+        },
+      ],
+      "op": "sra",
     },
     {
       "args": [
@@ -11845,10 +11878,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.002617993877991494,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 8,
+        },
+      ],
+      "op": "sra",
     },
     {
       "args": [
@@ -12220,10 +12264,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::param.rate",
         },
         {
-          "imm": 0.002617993877991494,
+          "imm": 0.6702064327658225,
         },
       ],
       "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 8,
+        },
+      ],
+      "op": "sra",
     },
     {
       "args": [

@@ -231,3 +231,24 @@ and every 0–20 Hz block's pot Speed reads about 0.9% slow (a +1-instruction fi
 **Cost (gate 6):** phaser fixed worst 26 → 30 instructions (8 stages, 8 MREGs), all-on-controls worst 49/9 →
 72/13; tremolo all-on-controls 9/1 → 24/3; fixed tremolo unchanged (Square is cheaper, 5–6/1). A patch with
 many phaser settings on controls is limited by core registers first (Awkward Teen Phase: 13 of 16).
+
+## ADR-022 — Speed on a control is accurate to 0.1% (Accepted, Steve: "Fix the inaccuracy")
+
+Speed bound to a control read 0.9% slow (flanger 2.1%) because the scale immediate is S.15 and truncated
+(IS p.11, ADR-012), and the slow end was a further ~1% off from the same truncation in ADDSI. Fix: scale by
+c·2^k then `SRA k` (IS p.21, p.17), and add the slow end as `ADDI` + `ADDSI` (IS p.14–15) via `emitRateShape`,
+registered with `boundAsRate` in all six LFO blocks. Measured within 0.02% of the pot's reading at 48 and
+32 kHz on every curve. **Cost (gate 6):** +2 instructions per bound Speed (+1 on the phaser), no core
+registers; constant and unbound programs byte-identical. Also fixed: a time on tap tempo used the wrong slope
+outside 50–680 ms (e.g. compressor Release 2.9× too long).
+
+## ADR-023 — What tap tempo means for a setting (Accepted, Steve: "Fix all issues")
+
+A setting on tap tempo follows the time between the last two taps, P. **Time settings (ms, s):** the value is
+exactly P, clamped to the setting's range; it is no longer `lo + (R − lo)·P/R` (which was off by up to the
+setting's minimum). **Rate settings (Hz):** one cycle per tap, value = 1/P, clamped to the setting's range, so
+tapping faster makes the effect faster (before, it ran backwards). Beat divisions (½, 2, 3, 4 cycles per tap) are
+a later addition to the binding and would need a contract change. Other units on tap keep today's mapping across
+the binding's range. Tap Longest time is clamped so it never exceeds the chip's longest tap count (MAXTEMPO)
+at the program's sample rate. Existing projects with a setting on tap change behaviour accordingly; there is no
+migration (pre-release).

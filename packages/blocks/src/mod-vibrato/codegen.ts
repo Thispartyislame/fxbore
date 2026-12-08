@@ -1,8 +1,10 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
-import { chorusDepth } from '../shared/bound.ts';
+import { boundAsRate, chorusDepth } from '../shared/bound.ts';
 import { ACC, emitter } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
+
+boundAsRate('mod.vibrato', 'rate'); // Speed on a control: emitRateShape (bound.ts)
 
 export const VIB_DEPTH_MIN_MS = 0.1;
 export const VIB_DEPTH_MAX_MS = 5;

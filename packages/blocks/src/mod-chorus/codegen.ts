@@ -1,9 +1,11 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
-import { chorusDepth } from '../shared/bound.ts';
+import { boundAsRate, chorusDepth } from '../shared/bound.ts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
 import { setupLfo } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
+
+boundAsRate('mod.chorus', 'rate'); // Speed on a control: emitRateShape (bound.ts)
 
 export const DEPTH_MAX_MS = 20;
 

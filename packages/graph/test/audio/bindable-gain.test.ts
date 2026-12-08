@@ -13,7 +13,7 @@ const AMP = 0.1;
 const SETTLE = 9600; // 200 ms: the chip's pot smoothing (the Pot block's default) settles well inside this
 const LEN = 4800; // 100 ms = 100 whole periods of 1 kHz
 const POSITIONS = [0, 0.25, 0.5, 0.75, 1];
-/** dB a linear -60..+12 pot gives at position p (12-bit reading, DS_V1 p.20). */
+/** dB a linear -60..+12 pot gives at position p (12-bit reading, DS_V1 p.21-22). */
 const expected = (p: number) => -60 + 72 * potReading(p);
 
 const levelDb = (out: number[]) => db(rms(out.slice(SETTLE)) / (AMP / Math.SQRT2));
