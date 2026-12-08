@@ -1,0 +1,18 @@
+[
+  {
+    "id": "awkward-teen-phase",
+    "title": "Awkward Teen Phase",
+    "file": "awkward-teen-phase.fxstudio",
+    "summary": "A swirling phaser, then a hard on/off tremolo you switch in with a toggle. The footswitch turns the whole effect on and off.",
+    "controls": [
+      { "control": "Pot 1", "does": "Phaser speed" },
+      { "control": "Pot 2", "does": "Phaser depth (how wide the sweep is)" },
+      { "control": "Pot 3", "does": "Tremolo speed" },
+      { "control": "Pot 4", "does": "Tremolo depth (all the way up chops the sound fully)" },
+      { "control": "Pot 5", "does": "Phaser feedback (a sharper, more vocal sweep)" },
+      { "control": "Switch 1", "does": "Tremolo on or off" },
+      { "control": "Switch 3", "does": "Phaser stages: off 4 (classic), on 6 (richer)" },
+      { "control": "Footswitch", "does": "The whole effect on or off" }
+    ]
+  }
+]

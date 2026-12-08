@@ -8,9 +8,9 @@ import type { GraphEdge, GraphNode, ProjectFile } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import { connect, CURRENT_SCHEMA_VERSION, loadProject, saveProject } from '@fxstudio/graph';
 
-type Values = Record<string, number | string | boolean>;
+export type Values = Record<string, number | string | boolean>;
 
-function node(id: string, type: string, x: number, y: number, values: Values = {}): GraphNode {
+export function node(id: string, type: string, x: number, y: number, values: Values = {}): GraphNode {
   const def = BLOCKS.get(type);
   if (!def) throw new Error(`unknown block ${type}`);
   const params: GraphNode['params'] = {};
@@ -24,13 +24,13 @@ function node(id: string, type: string, x: number, y: number, values: Values = {
   return { id, type, typeVersion: def.version, position: { x, y }, params };
 }
 
-const edge = (from: string, fp: string, to: string, tp: string): GraphEdge => ({
+export const edge = (from: string, fp: string, to: string, tp: string): GraphEdge => ({
   id: `${from}-${to}${tp === 'l' || tp === 'in' ? '' : '-' + tp}`,
   from: { node: from, port: fp },
   to: { node: to, port: tp },
 });
 
-function project(id: string, name: string, nodes: GraphNode[], edges: GraphEdge[]): string {
+export function project(id: string, name: string, nodes: GraphNode[], edges: GraphEdge[]): string {
   const p: ProjectFile = {
     format: 'fxstudio',
     schemaVersion: CURRENT_SCHEMA_VERSION,

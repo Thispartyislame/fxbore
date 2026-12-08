@@ -1,0 +1,206 @@
+{
+  "appVersion": "0.0.0",
+  "format": "fxstudio",
+  "patch": {
+    "annotations": [],
+    "edges": [
+      {
+        "from": {
+          "node": "in",
+          "port": "l"
+        },
+        "id": "in-phaser",
+        "to": {
+          "node": "phaser",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "phaser",
+          "port": "out"
+        },
+        "id": "phaser-dry",
+        "to": {
+          "node": "mix",
+          "port": "dry"
+        }
+      },
+      {
+        "from": {
+          "node": "phaser",
+          "port": "out"
+        },
+        "id": "phaser-trem",
+        "to": {
+          "node": "trem",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "node": "trem",
+          "port": "out"
+        },
+        "id": "trem-wet",
+        "to": {
+          "node": "mix",
+          "port": "wet"
+        }
+      },
+      {
+        "from": {
+          "node": "mix",
+          "port": "out"
+        },
+        "id": "mix-out",
+        "to": {
+          "node": "out",
+          "port": "l"
+        }
+      },
+      {
+        "from": {
+          "node": "mix",
+          "port": "out"
+        },
+        "id": "mix-out-r",
+        "to": {
+          "node": "out",
+          "port": "r"
+        }
+      }
+    ],
+    "globals": {
+      "lfoPins": {},
+      "programName": "Awkward Teen Phase",
+      "sampleRate": 48000
+    },
+    "id": "awkward-teen-phase",
+    "nodes": [
+      {
+        "id": "in",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "type": "io.input",
+        "typeVersion": 1
+      },
+      {
+        "id": "phaser",
+        "params": {
+          "depth": {
+            "curve": "linear",
+            "index": 1,
+            "invert": false,
+            "kind": "pot",
+            "max": 100,
+            "min": 0,
+            "smoothingMs": 10
+          },
+          "feedback": {
+            "curve": "linear",
+            "index": 4,
+            "invert": false,
+            "kind": "pot",
+            "max": 80,
+            "min": 0,
+            "smoothingMs": 10
+          },
+          "mix": {
+            "kind": "const",
+            "value": 50
+          },
+          "rate": {
+            "curve": "log",
+            "index": 0,
+            "invert": false,
+            "kind": "pot",
+            "max": 5,
+            "min": 0.05,
+            "smoothingMs": 10
+          },
+          "stages": {
+            "index": 2,
+            "kind": "switch",
+            "off": 1,
+            "on": 2
+          }
+        },
+        "position": {
+          "x": 384,
+          "y": 0
+        },
+        "type": "mod.phaser",
+        "typeVersion": 1
+      },
+      {
+        "id": "trem",
+        "params": {
+          "depth": {
+            "curve": "linear",
+            "index": 3,
+            "invert": false,
+            "kind": "pot",
+            "max": 100,
+            "min": 0,
+            "smoothingMs": 10
+          },
+          "rate": {
+            "curve": "log",
+            "index": 2,
+            "invert": false,
+            "kind": "pot",
+            "max": 15,
+            "min": 1,
+            "smoothingMs": 10
+          }
+        },
+        "position": {
+          "x": 768,
+          "y": 160
+        },
+        "type": "mod.tremolo",
+        "typeVersion": 1
+      },
+      {
+        "id": "mix",
+        "params": {
+          "mix": {
+            "index": 0,
+            "kind": "switch",
+            "off": 0,
+            "on": 100
+          }
+        },
+        "position": {
+          "x": 1152,
+          "y": 0
+        },
+        "type": "util.mixer",
+        "typeVersion": 1
+      },
+      {
+        "id": "out",
+        "params": {},
+        "position": {
+          "x": 1536,
+          "y": 0
+        },
+        "type": "io.output",
+        "typeVersion": 1
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "snapshots": [],
+  "ui": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
