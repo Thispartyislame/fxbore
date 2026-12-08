@@ -16,8 +16,8 @@ export const lessonStore = createLessonStore({
   patchText: lessonPatchText,
   parsePatch: (text) => loadProject(text).project.patch,
   storage: typeof localStorage === 'undefined' ? undefined : localStorage,
-  // A lesson `play` step picks a built-in clip (A4) as the Simulator's sound; if the patch is playing, the
-  // Simulator switches to it straight away (TransportPane follows the shared source).
+  // A lesson `play` step picks a built-in clip (A4) as the sound that goes in; if the patch is playing, it
+  // switches to it straight away (PlayControls follows the shared source).
   play: (source) => {
     if (isClip(source)) usePlayer.getState().setSourceKey(`clip:${source}`);
   },

@@ -46,8 +46,11 @@ export function LessonCard() {
   const last = stepIndex === total - 1;
 
   const hints = (step?.hints ?? ['', '']).filter((h) => h.trim());
-  const canHint = !isTour && hintLevel < 2 && hintLevel < hints.length;
-  const canShowMe = !isTour && !!step?.solution && hintLevel >= Math.min(2, hints.length) && hintLevel < 3;
+  // Once a step with a goal is done, the card compacts: the hints and their buttons go away.
+  const met = !!step?.goal && goalMet;
+  const canHint = !isTour && !met && hintLevel < 2 && hintLevel < hints.length;
+  const canShowMe =
+    !isTour && !met && !!step?.solution && hintLevel >= Math.min(2, hints.length) && hintLevel < 3;
 
   return (
     <aside className="lesson-card" aria-label={isTour ? 'Tour' : 'Lesson'} data-testid="lesson-card">
@@ -99,16 +102,18 @@ export function LessonCard() {
                 </p>
               ))}
             </div>
-            {step.goal && (
-              <p
-                className={`lesson-goal${goalMet ? ' is-met' : ''}`}
-                data-testid="lesson-goal"
-                aria-live="polite"
-              >
-                {goalMet ? '✓ Nice! Press Next.' : 'Your turn: do what the step says.'}
-              </p>
-            )}
-            {hintLevel > 0 && hints.length > 0 && (
+            {/*
+              The step's own text says what to do. The lesson data has no separate task line, so nothing is
+              shown until the goal is met (no filler). The live region is always there so "met" is announced.
+            */}
+            <div aria-live="polite" className="lesson-goal-live">
+              {met && (
+                <p className="lesson-goal is-met" data-testid="lesson-goal">
+                  ✓ Nice! Press Next.
+                </p>
+              )}
+            </div>
+            {!met && hintLevel > 0 && hints.length > 0 && (
               <ul className="lesson-hints" data-testid="lesson-hints">
                 {hints.slice(0, Math.min(hintLevel, 2)).map((h, i) => (
                   <li key={i}>{h}</li>
@@ -138,7 +143,7 @@ export function LessonCard() {
                 </button>
               )}
               <span className="spacer" />
-              {!isTour && !last && (
+              {!isTour && !last && !met && (
                 <button type="button" className="btn" onClick={() => L.skip()} data-testid="lesson-skip">
                   Skip
                 </button>
@@ -148,6 +153,8 @@ export function LessonCard() {
                 className="btn btn-primary"
                 onClick={() => L.next()}
                 disabled={!goalMet}
+                aria-disabled={!goalMet}
+                title={goalMet ? undefined : 'Next turns on once you have done this step.'}
                 data-testid="lesson-next"
               >
                 {last ? 'Finish' : 'Next'}

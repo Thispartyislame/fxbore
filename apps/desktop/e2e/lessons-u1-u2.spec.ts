@@ -19,12 +19,12 @@ const stepIs = (page: Page, id: string) =>
 
 const next = (page: Page) => page.getByTestId('lesson-next');
 
-/** Step "play": open the Simulator tab, press Play, then Next. */
+/** Step "play": press "Play my pedal" (top bar, visible on every tab), then Next. */
 async function playStep(page: Page) {
   await stepIs(page, 'play');
   await expect(page.getByTestId('tour-ring')).toHaveAttribute('data-target', 'transport.play');
   await expect(next(page)).toBeDisabled();
-  await page.getByTestId('tab-sim').click();
+  await expect(page.getByTestId('play')).toBeVisible();
   await page.getByTestId('play').click();
   await expect(page.getByTestId('sim-status')).toHaveAttribute('data-sim', 'ok');
   await expect(next(page)).toBeEnabled();
@@ -34,6 +34,8 @@ async function playStep(page: Page) {
 /** Drag a setting's slider in the inspector with the mouse to `frac` of its track (0 = left, 1 = right). */
 async function dragSlider(page: Page, label: string, frac: number) {
   const slider = page.getByRole('slider', { name: label, exact: true });
+  // Like a person, scroll the Settings panel until the slider is on screen.
+  await slider.scrollIntoViewIfNeeded();
   const b = (await slider.boundingBox())!;
   const y = b.y + b.height / 2;
   const x = b.x + Math.max(-20, Math.min(b.width + 20, frac * b.width));

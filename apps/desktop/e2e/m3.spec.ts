@@ -198,7 +198,7 @@ test('snapshots: save, recall (undoable); A/B is level-matched on the emulator, 
   expect(Number(await match.getAttribute('data-trim-b'))).toBe(0);
   await expect(page.getByTestId('ab-a')).toContainText(`${trimA.toFixed(1)} dB`);
 
-  await page.getByTestId('ab-play').click();
+  await page.getByTestId('play').click();
   await page.getByTestId('ab-a').click();
   await expect(page.getByTestId('sim-status')).toHaveAttribute('data-trim-db', trimA.toFixed(1));
   const peakA = await steadyPeak(page);
