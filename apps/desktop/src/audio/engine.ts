@@ -61,6 +61,9 @@ export function createSimEngine(sampleRate: number): SimEngineHandle {
     },
     async close() {
       try {
+        // Let go of a live interface input first: closing the context alone leaves its stream open.
+        if (engine.liveInputInfo())
+          await engine.setSource({ kind: 'test', signal: 'silence' }).catch(() => undefined);
         await engine.stop();
       } finally {
         if (ctx.state !== 'closed') await ctx.close();

@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AudioEngine } from '@fxstudio/contracts';
+import type { AudioSource } from '@fxstudio/contracts';
 import { SOURCE_OPTIONS, sourceFor } from '../lib/sources.ts';
-import { getAudioEngine, simImage, type CompileResult, type SimEngineHandle } from '../services.ts';
+import { isLiveKey, LIVE_SOURCE_KEY, liveSource } from '../lib/liveInput.ts';
+import {
+  getAudioEngine,
+  LiveInputError,
+  simImage,
+  type CompileResult,
+  type LiveAudioEngine,
+  type SimEngineHandle,
+} from '../services.ts';
+import { useLive } from '../store/live.ts';
+import { LivePanel, lookForInputs } from './LivePanel.tsx';
 import { usePlayer } from '../store/player.ts';
 import { useControls } from '../store/controls.ts';
 import { compileCached, usePatch } from '../store/index.ts';
@@ -15,6 +25,19 @@ export const RELOAD_DEBOUNCE_MS = 150;
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+const SILENCE: AudioSource = { kind: 'test', signal: 'silence' };
+
+/**
+ * What is really sent to the engine for the picked source. For Live guitar it includes the device, input and
+ * trim (and the "Look again" count, so the same device can be opened afresh), so any change is applied.
+ */
+function sourceKeyNow(): string {
+  const key = usePlayer.getState().sourceKey;
+  if (!isLiveKey(key)) return key;
+  const { settings: s, attempt } = useLive.getState();
+  return `live|${s.deviceId}|${s.input}|${s.gainDb}|${attempt}`;
+}
+
 /**
  * "Play my pedal": the one main play control. It lives in the top bar, so it is there whatever tab or screen
  * is open, with the sound going in ("What goes in") and the output level next to it. It runs the patch (or,
@@ -26,7 +49,7 @@ export function PlayControls() {
   const compiled = compileCached(played);
   const sampleRate = usePatch((s) => s.graph.globals.sampleRate);
   const [handle, setHandle] = useState<SimEngineHandle | null>(null);
-  const engine: AudioEngine | null = handle?.engine ?? null;
+  const engine: LiveAudioEngine | null = handle?.engine ?? null;
   const running = usePlayer((s) => s.running);
   const setRunning = (r: boolean) => usePlayer.setState({ running: r });
   // What goes in: shared with lessons, whose `play` steps pick a built-in clip.
@@ -52,14 +75,43 @@ export function PlayControls() {
   useEffect(() => usePlayer.setState({ engineRate: handle ? handle.sampleRate : null }), [handle]);
 
   /** The source last sent to which engine, so the same clip isn't re-rendered and restarted for nothing. */
-  const applied = useRef<{ e: AudioEngine; key: string } | null>(null);
-  const setSourceOn = async (e: AudioEngine, key: string, force = false) => {
+  const applied = useRef<{ e: LiveAudioEngine; key: string } | null>(null);
+  const setSourceOn = async (e: LiveAudioEngine, force = false) => {
+    const key = sourceKeyNow();
     if (!force && applied.current?.e === e && applied.current.key === key) return;
     applied.current = { e, key };
+    const pick = usePlayer.getState().sourceKey;
+    if (!isLiveKey(pick)) {
+      try {
+        await e.setSource(sourceFor(pick));
+      } catch (err) {
+        setError(`The simulator couldn't play that sound. (${errText(err)})`);
+      }
+      return;
+    }
+    // Live guitar: nothing is opened until an interface is picked (the system default could be a webcam mic).
+    const settings = useLive.getState().settings;
+    if (!settings.deviceId) {
+      useLive.setState({ error: { code: 'no-device' }, open: true });
+      await e.setSource(SILENCE).catch(() => undefined);
+      return;
+    }
     try {
-      await e.setSource(sourceFor(key));
+      await e.setSource(liveSource(settings));
+      if (applied.current?.key !== key) return; // a newer pick is on its way
+      useLive.setState((s) => ({
+        monoDevice: e.liveInputInfo()?.monoDevice ?? false,
+        error: s.error?.code === 'no-inputs' ? s.error : null,
+      }));
     } catch (err) {
-      setError(`The simulator couldn't play that sound. (${errText(err)})`);
+      if (applied.current?.key !== key) return;
+      useLive.setState({
+        error:
+          err instanceof LiveInputError
+            ? { code: err.code, detail: err.message }
+            : { code: 'unknown', detail: errText(err) },
+        open: true,
+      });
     }
   };
 
@@ -68,7 +120,7 @@ export function PlayControls() {
    * Load the program (or silence, if the simulator can't run it) and remember what is playing. Edits that
    * don't change the program (moving a block, renaming) don't reload, so echoes and reverb tails keep going.
    */
-  const loadInto = async (e: AudioEngine, r: CompileResult, force = false) => {
+  const loadInto = async (e: LiveAudioEngine, r: CompileResult, force = false) => {
     const image = usePlayer.getState().override ?? simImage(r);
     if (!force && image.digest === loaded.current) return;
     try {
@@ -96,7 +148,7 @@ export function PlayControls() {
     e.setControls(useControls.getState().controls);
     e.setMonitor('wet');
     await loadInto(e, latest.current, true);
-    await setSourceOn(e, usePlayer.getState().sourceKey, true);
+    await setSourceOn(e, true);
     await e.start();
     setRunning(true);
   };
@@ -126,6 +178,12 @@ export function PlayControls() {
   }, [handle, sampleRate]);
 
   const play = async () => {
+    if (isLiveKey(usePlayer.getState().sourceKey) && !useLive.getState().settings.deviceId) {
+      // Nothing to listen to yet: show the picker (listing needs this click).
+      useLive.setState({ open: true, error: { code: 'no-device' } });
+      if (!useLive.getState().devices) void lookForInputs();
+      return;
+    }
     try {
       await startAt(sampleRate);
       lessonStore.getState().markAuditioned();
@@ -135,6 +193,12 @@ export function PlayControls() {
   };
   const stop = async () => {
     await engine?.stop();
+    if (engine && applied.current && isLiveKey(usePlayer.getState().sourceKey)) {
+      // Stop lets go of the interface (the engine keeps a live stream open until the source changes).
+      applied.current = null;
+      await engine.setSource(SILENCE).catch(() => undefined);
+    }
+    useLive.setState({ meter: null, latency: null });
     usePlayer.getState().release('patch');
     setRunning(false);
     setMeter(null);
@@ -150,18 +214,62 @@ export function PlayControls() {
     return () => usePlayer.setState({ play: null, stop: null });
   }, []);
 
-  // A new source (picked here or by a lesson step) is heard straight away while playing.
+  // A new source (picked here or by a lesson step), or a new live device/input/trim, is heard straight away.
+  const liveSettings = useLive((s) => s.settings);
+  const attempt = useLive((s) => s.attempt);
   useEffect(() => {
-    if (engine && running) void setSourceOn(engine, source);
-  }, [engine, running, source]);
+    if (engine && running) void setSourceOn(engine);
+  }, [engine, running, source, liveSettings, attempt]);
+
+  // Live guitar: the input meter, the unplug event, and the delay (the engine knows it only once running).
+  useEffect(() => engine?.onInputMeter((m) => useLive.getState().onMeter(m)), [engine]);
+  useEffect(
+    () =>
+      engine?.onLiveInputLost(() => {
+        // Close the dead stream, so picking the same interface again really reopens it.
+        applied.current = { e: engine, key: 'lost' };
+        useLive.setState({ error: { code: 'lost' }, open: true, meter: null, latency: null });
+        void engine.setSource(SILENCE).catch(() => undefined);
+      }),
+    [engine],
+  );
+  const isLive = isLiveKey(source);
+  useEffect(() => {
+    if (!engine || !running || !isLive) {
+      useLive.setState({ meter: null, latency: null });
+      return;
+    }
+    const poll = () => useLive.setState({ latency: engine.latencyMs() });
+    const first = setTimeout(poll, 300);
+    const t = setInterval(poll, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [engine, running, isLive]);
+
+  const pickSource = (key: string) => {
+    usePlayer.getState().setSourceKey(key);
+    if (isLiveKey(key)) {
+      useLive.getState().setOpen(true);
+      // Choosing Live guitar is the click that may show the system's permission question.
+      void lookForInputs();
+    }
+  };
 
   const peak = meter ? Math.max(meter.peakDb[0], meter.peakDb[1]) : -Infinity;
   const level = Number.isFinite(peak) ? Math.max(0, Math.min(1, (peak + 60) / 60)) : 0;
-  const problem = !!error || !compiled.sim.ok;
+  const liveProblem = useLive((s) => isLive && !!s.error && !s.open);
+  const problem = !!error || !compiled.sim.ok || liveProblem;
   const rms = meter ? Math.max(...meter.rmsDb) : -Infinity;
 
   return (
-    <div className="play-controls" role="group" aria-label="Play my pedal" data-tour="play-controls">
+    <div
+      className={`play-controls${isLive ? ' is-live' : ''}`}
+      role="group"
+      aria-label="Play my pedal"
+      data-tour="play-controls"
+    >
       <button
         type="button"
         className={`btn btn-primary play${running ? ' is-on' : ''}`}
@@ -181,7 +289,7 @@ export function PlayControls() {
         <span>What goes in</span>
         <select
           value={source}
-          onChange={(e) => usePlayer.getState().setSourceKey(e.target.value)}
+          onChange={(e) => pickSource(e.target.value)}
           data-testid="source"
           aria-label="What goes in"
         >
@@ -194,6 +302,14 @@ export function PlayControls() {
               ))}
             </optgroup>
           ))}
+          <optgroup label="Your guitar">
+            <option
+              value={LIVE_SOURCE_KEY}
+              title="Play your own guitar through your pedal, from an audio interface."
+            >
+              Live guitar
+            </option>
+          </optgroup>
         </select>
       </label>
       <div
@@ -215,12 +331,22 @@ export function PlayControls() {
           <div className="meter-fill" style={{ width: `${level * 100}%` }} />
         </div>
       </div>
+      {isLive && <LivePanel />}
       {problem && (
         <button
           type="button"
           className="btn btn-small play-problem"
-          onClick={() => useUi.getState().setDockTab('sim')}
-          title={error ?? (compiled.sim.ok ? undefined : compiled.sim.message)}
+          onClick={() =>
+            liveProblem ? useLive.getState().setOpen(true) : useUi.getState().setDockTab('sim')
+          }
+          title={
+            error ??
+            (compiled.sim.ok
+              ? liveProblem
+                ? 'There is a problem with your guitar input.'
+                : undefined
+              : compiled.sim.message)
+          }
           data-testid="play-problem"
         >
           Why no sound?
