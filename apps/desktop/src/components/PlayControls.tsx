@@ -168,12 +168,22 @@ export function PlayControls() {
   useEffect(() => {
     if (!handle || handle.sampleRate === sampleRate) return;
     if (runningRef.current) {
-      startAt(sampleRate).catch((err: unknown) =>
-        setError(`The simulator couldn't switch to ${sampleRate} Hz on this computer. (${errText(err)})`),
-      );
+      startAt(sampleRate).catch((err: unknown) => {
+        // The old engine is closed and no new one runs: show stopped, not playing on a dead engine.
+        setHandle(null);
+        usePlayer.getState().release('patch');
+        setRunning(false);
+        setMeter(null);
+        setError(`The simulator couldn't switch to ${sampleRate} Hz on this computer. (${errText(err)})`);
+      });
     } else {
       // Not playing: close the old context now; the next Play makes one at the new rate.
-      void getAudioEngine(sampleRate).then(setHandle);
+      getAudioEngine(sampleRate)
+        .then(setHandle)
+        .catch((err: unknown) => {
+          setHandle(null);
+          setError(`The simulator couldn't switch to ${sampleRate} Hz on this computer. (${errText(err)})`);
+        });
     }
   }, [handle, sampleRate]);
 
@@ -188,6 +198,7 @@ export function PlayControls() {
       await startAt(sampleRate);
       lessonStore.getState().markAuditioned();
     } catch (err) {
+      usePlayer.getState().release('patch');
       setError(`The simulator couldn't start sound on this computer. (${errText(err)})`);
     }
   };

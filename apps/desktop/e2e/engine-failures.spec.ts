@@ -94,3 +94,46 @@ test('a sample-rate change while the interface is still opening closes that stre
     await expect.poll(openStreams).toBe(0);
   }
 });
+
+test('when the computer cannot make an engine at the new rate, Play shows stopped and says why', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  // This "computer" can't run audio at 44.1 kHz.
+  await page.addInitScript(() => {
+    const Orig = window.AudioContext;
+    window.AudioContext = class extends Orig {
+      constructor(o?: AudioContextOptions) {
+        if (o?.sampleRate === 44100) throw new DOMException('44.1 kHz not supported', 'NotSupportedError');
+        super(o);
+      }
+    };
+  });
+  await buildInputGainOutput(page);
+  const play = page.getByTestId('play');
+
+  // Playing: the switch fails, so the patch is shown stopped, with the reason.
+  await play.click();
+  await expect(play).toHaveText('■ Stop');
+  await reopenAt(page, 44100);
+  await page.getByTestId('tab-sim').click();
+  await expect(page.getByTestId('sim-status')).toContainText("couldn't switch to 44100 Hz");
+  await expect(play).toHaveText('▶ Play my pedal');
+  // Play again says it can't start, and stays stopped.
+  await play.click();
+  await expect(page.getByTestId('sim-status')).toContainText("couldn't start sound");
+  await expect(play).toHaveText('▶ Play my pedal');
+
+  // Not playing: back to 48 kHz works, then 44.1 kHz fails quietly (no unhandled error) and Play still works
+  // once the rate is one the computer can run.
+  await reopenAt(page, 48000);
+  await play.click();
+  await expect(play).toHaveText('■ Stop');
+  await play.click();
+  await expect(play).toHaveText('▶ Play my pedal');
+  await reopenAt(page, 44100);
+  await expect(page.getByTestId('sim-status')).toContainText("couldn't switch to 44100 Hz");
+  await page.waitForTimeout(300);
+  expect(pageErrors).toEqual([]);
+});
