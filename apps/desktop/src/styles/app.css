@@ -41,8 +41,9 @@
   --audio: #1f6fd1;
   --control: #a86400;
   --logic: #178a4a;
-  --ok: #178a4a;
-  --warn: #a86400;
+  /* --ok and --warn are text colours too: dark enough for 4.5:1 on white and on tinted boxes. */
+  --ok: #137a3f;
+  --warn: #8f5400;
   --danger: #c62828;
   --hl: rgba(31, 111, 209, 0.14);
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -76,6 +77,13 @@ input,
 select {
   font: inherit;
   color: inherit;
+}
+/* Every select looks like the app's own fields (the browser's grey box was low-contrast in the dark theme). */
+select {
+  background-color: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 4px;
 }
 .mono,
 code {
@@ -216,6 +224,7 @@ code {
   padding: 2px 8px;
   font-size: 12.5px;
   min-width: 28px;
+  min-height: 24px; /* WCAG 2.5.8 target size */
 }
 .toggle-btn.is-on {
   border-color: var(--accent);
@@ -472,6 +481,8 @@ code {
 .under-the-hood summary {
   cursor: pointer;
   color: var(--accent);
+  min-height: 24px; /* WCAG 2.5.8 target size */
+  padding: 2px 0;
 }
 .learn-more-body {
   font-size: 13px;
@@ -825,7 +836,16 @@ p.meter-warn {
     display: none;
   }
   .play-source select {
-    max-width: 132px;
+    max-width: 160px; /* room for the longest clip name, "Strummed chords" */
+  }
+}
+/* The smallest windows (1280 px): a little less space between top-bar items, so the source list keeps its room. */
+@media (max-width: 1340px) {
+  .topbar {
+    gap: 4px;
+  }
+  .play-source select {
+    max-width: 148px; /* still fits "Strummed chords" */
   }
 }
 /* Top-bar items never wrap their words; only the program name shrinks (with an ellipsis). */
@@ -918,7 +938,7 @@ p.meter-warn {
   stroke-linecap: round;
 }
 .knob-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 .pedal-row {
@@ -1204,6 +1224,7 @@ p.meter-warn {
   color: var(--text);
 }
 .param .bind-field select {
+  padding: 3px 1px; /* "Slow start (log)" fits next to the arrow */
   font-size: 12px;
   background: var(--panel);
 }
@@ -1212,6 +1233,24 @@ p.meter-warn {
   display: flex;
   gap: 16px;
   font-size: 12px;
+}
+.bind-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px; /* WCAG 2.5.8 target size, label included */
+}
+/* A choice's off/on menus take the whole row: option names like "Low-pass (keeps the lows)" are long. */
+.bind-field.is-wide {
+  grid-column: 1 / -1;
+}
+/* React Flow's credit link: kept, at the app's smallest text size and readable contrast. */
+.react-flow__attribution {
+  background: var(--panel) !important;
+}
+.react-flow__attribution a {
+  font-size: 12px;
+  color: var(--text-dim) !important;
 }
 .bind-zones {
   grid-column: 1 / -1;
@@ -1263,8 +1302,9 @@ p.meter-warn {
 .knob-wrap.is-unused .knob-pointer {
   stroke: var(--text-dim);
 }
+/* An unused pot's label stays readable (AA contrast): only its pointer is dimmed. */
 .knob-wrap.is-unused .knob-label {
-  opacity: 0.7;
+  font-style: italic;
 }
 .toggle.is-used:not(.is-on) {
   border-color: var(--control);
@@ -1360,7 +1400,7 @@ p.meter-warn {
 }
 .ab-trim {
   font-weight: 400;
-  font-size: 11px;
+  font-size: 12px;
 }
 .clip-dot {
   width: 9px;

@@ -118,6 +118,25 @@ test('LFO, switch and tap bindings: each picks its own editor, and the switch au
   expect(on - off).toBeLessThan(31);
 });
 
+test('tap tempo says what it does (ADR-023): a time follows the tap gap, a speed makes one cycle per tap', async ({
+  page,
+}) => {
+  await openApp(page);
+  await dropBlock(page, 'time.delay', 150, 120);
+  await page.getByTestId('source-time').selectOption('tap');
+  await expect(page.getByTestId('bind-time-tap-note')).toHaveText(
+    'Follows the time between your taps, up to the longest time.',
+  );
+  await dropBlock(page, 'mod.tremolo', 450, 120);
+  await page.getByTestId('source-rate').selectOption('tap');
+  await expect(page.getByTestId('bind-rate-tap-note')).toHaveText(
+    'One cycle per tap: tap faster and it speeds up. It stays between Lowest and Highest.',
+  );
+  // A level on tap tempo gets no note.
+  await page.getByTestId('source-depth').selectOption('tap');
+  await expect(page.getByTestId('bind-depth-tap-note')).toHaveCount(0);
+});
+
 test('sliders: double-click resets to the default, and a drag near it sticks there', async ({ page }) => {
   await buildInputGainOutput(page);
   await page.getByTestId('node-gain-1').click();

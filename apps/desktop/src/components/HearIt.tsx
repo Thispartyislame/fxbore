@@ -161,7 +161,11 @@ export function HearIt({ def, node }: { def: BlockDef; node: GraphNode }) {
           onClick={() => (playing ? void stop() : void play())}
           disabled={!image}
           data-testid="hear-it-play"
-          title="Play just this block on a test sound"
+          title={
+            image
+              ? 'Play just this block on a test sound'
+              : `Can't preview this block right now${reason ? `: ${reason}` : '.'}`
+          }
         >
           {playing ? '■ Stop preview' : '▶ Preview this block'}
         </button>

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import type { Curve, GraphNode, ParamBinding, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, usePatch } from '../store/index.ts';
-import { unitLabel } from '../lib/format.ts';
+import { numberText, unitLabel } from '../lib/format.ts';
 import {
   choiceOptions,
   clampRangeValue,
@@ -112,12 +112,13 @@ function NumberField({
   onCommit: (v: number) => void;
   testId: string;
 }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [text, setText] = useState(numberText(value));
+  useEffect(() => setText(numberText(value)), [value]);
   const commit = () => {
+    if (text === numberText(value)) return; // unchanged: keep the exact value behind the rounded text
     const v = Number(text);
     if (text.trim() !== '' && Number.isFinite(v)) onCommit(v);
-    else setText(String(value));
+    else setText(numberText(value));
   };
   return (
     <label className="bind-field">
@@ -273,6 +274,14 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
           ))}
         </select>
       </label>
+      {/* ADR-023: a time follows the tap gap; a speed in Hz makes one cycle per tap. Both stay in range. */}
+      {b.kind === 'tap' && (tapTime || p.unit === 'Hz') && (
+        <p className="bind-note" data-testid={id('tap-note')}>
+          {tapTime
+            ? 'Follows the time between your taps, up to the longest time.'
+            : 'One cycle per tap: tap faster and it speeds up. It stays between Lowest and Highest.'}
+        </p>
+      )}
       <div className="bind-checks">
         {b.kind === 'pot' && (
           <label title="Uses the chip's smoothed pot reading, so fast turns glide instead of stepping">
@@ -308,7 +317,7 @@ function ChoiceBindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b: 
 
   if (b.kind === 'switch') {
     const optionSelect = (label: string, value: number, key: 'off' | 'on') => (
-      <label className="bind-field">
+      <label className="bind-field is-wide">
         <span>{label}</span>
         <select
           value={value}

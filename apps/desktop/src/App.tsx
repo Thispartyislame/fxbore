@@ -103,7 +103,7 @@ export function App() {
               className="btn"
               onClick={() => patchStore.getState().undo()}
               disabled={!canUndo}
-              title="Undo (Ctrl/Cmd+Z)"
+              title={canUndo ? 'Undo (Ctrl/Cmd+Z)' : 'Nothing to undo yet'}
             >
               Undo
             </button>
@@ -112,7 +112,9 @@ export function App() {
               className="btn"
               onClick={() => patchStore.getState().redo()}
               disabled={!canRedo}
-              title="Redo (Shift+Ctrl/Cmd+Z)"
+              title={
+                canRedo ? 'Redo (Shift+Ctrl/Cmd+Z)' : 'Nothing to redo: Redo brings back what Undo took away'
+              }
             >
               Redo
             </button>

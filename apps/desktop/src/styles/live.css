@@ -14,7 +14,13 @@
   box-shadow: var(--shadow);
   white-space: normal;
 }
+/*
+ * The folded strip stays while Live guitar is picked, so it hangs to the left from the play controls' right
+ * edge, over the canvas toolbar's empty middle, instead of covering the Overview map button and the inspector.
+ */
 .live-strip {
+  left: auto;
+  right: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -208,8 +214,8 @@
 }
 .live-scale {
   position: relative;
-  height: 14px;
-  font-size: 11px;
+  height: 16px;
+  font-size: 12px; /* no text under 12 px (e2e/ui-sweep.spec.ts) */
   color: var(--text-dim);
 }
 .live-scale span {
