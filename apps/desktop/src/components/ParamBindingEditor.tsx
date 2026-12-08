@@ -9,28 +9,35 @@ import { blocks } from '../services.ts';
 import { patchStore, usePatch } from '../store/index.ts';
 import { unitLabel } from '../lib/format.ts';
 import {
+  choiceOptions,
   clampRangeValue,
   CURVE_LABELS,
   firstFreeIndex,
+  isCappedWhenBound,
+  isChoice,
   isSugar,
   KNOB_COUNT,
   makeBinding,
+  potZones,
+  potZonesText,
+  shortOptionLabel,
   SMOOTHING_ON_MS,
   SOURCE_LABELS,
+  sourcesFor,
   SWITCH_COUNT,
   type SourceKind,
   type Sugar,
 } from '../lib/binding.ts';
 
+type ConstValue = number | string | boolean;
+
 /** The fixed value each bound setting had, so choosing "Fixed value" again gives it back. */
-const lastConst = new Map<string, number>();
+const lastConst = new Map<string, ConstValue>();
 const constKey = (node: string, param: string) => `${node}\u0000${param}`;
 
-export function rememberConst(node: string, param: string, v: number) {
+export function rememberConst(node: string, param: string, v: ConstValue) {
   lastConst.set(constKey(node, param), v);
 }
-
-const SOURCE_ORDER: SourceKind[] = ['const', 'pot', 'switch', 'lfo', 'tap'];
 
 /** The "Controlled by" menu. */
 export function SourcePicker({ node, p }: { node: GraphNode; p: ParamDef }) {
@@ -39,13 +46,20 @@ export function SourcePicker({ node, p }: { node: GraphNode; p: ParamDef }) {
   const kind: SourceKind = isSugar(b) ? b.kind : 'const';
   const choose = (k: SourceKind) => {
     if (k === kind) return;
-    if (b?.kind === 'const' && typeof b.value === 'number') rememberConst(node.id, p.id, b.value);
-    const fallback = lastConst.get(constKey(node.id, p.id)) ?? Number(p.default);
+    if (b?.kind === 'const') rememberConst(node.id, p.id, b.value);
+    const fallback = lastConst.get(constKey(node.id, p.id)) ?? (isChoice(p) ? p.default : Number(p.default));
     const except = { node: node.id, param: p.id };
-    const next = makeBinding(k, p, b, fallback, {
-      pot: firstFreeIndex(graph, 'pot', except),
-      switch: firstFreeIndex(graph, 'switch', except),
-    });
+    const next = makeBinding(
+      k,
+      p,
+      b,
+      fallback,
+      {
+        pot: firstFreeIndex(graph, 'pot', except),
+        switch: firstFreeIndex(graph, 'switch', except),
+      },
+      node.type,
+    );
     patchStore.getState().setBinding(node.id, p.id, next);
   };
   return (
@@ -57,7 +71,7 @@ export function SourcePicker({ node, p }: { node: GraphNode; p: ParamDef }) {
       title="Choose what sets this: a fixed value, or something that can change while you play"
       data-testid={`source-${p.id}`}
     >
-      {SOURCE_ORDER.map((k) => (
+      {(sourcesFor(p).includes(kind) ? sourcesFor(p) : [...sourcesFor(p), kind]).map((k) => (
         <option key={k} value={k}>
           {SOURCE_LABELS[k]}
         </option>
@@ -116,9 +130,10 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
   const set = (next: ParamBinding) => patchStore.getState().setBinding(node.id, p.id, next);
   const unit = unitLabel(p.unit);
   const id = (s: string) => `bind-${p.id}-${s}`;
-  const rangeVal = (v: number) => Number(clampRangeValue(p, v).toFixed(6));
+  const rangeVal = (v: number) => Number(clampRangeValue(p, v, node.type).toFixed(6));
+  if (isChoice(p)) return <ChoiceBindingEditor node={node} p={p} b={b} />;
   const capNote =
-    p.unit === 'dB' ? (
+    p.unit === 'dB' && isCappedWhenBound(node.type, p) ? (
       <p className="bind-note">
         A pot, switch or wobble can only turn the sound down, so the loudest setting is 0 dB.
       </p>
@@ -263,6 +278,113 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
         </label>
       </div>
       {capNote}
+    </div>
+  );
+}
+
+/** Pot or switch on a choice (ADR-019): the pot's travel split into zones, or the switch's two options. */
+function ChoiceBindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b: Sugar }) {
+  const set = (next: ParamBinding) => patchStore.getState().setBinding(node.id, p.id, next);
+  const id = (s: string) => `bind-${p.id}-${s}`;
+  const options = choiceOptions(p);
+
+  if (b.kind === 'switch') {
+    const optionSelect = (label: string, value: number, key: 'off' | 'on') => (
+      <label className="bind-field">
+        <span>{label}</span>
+        <select
+          value={value}
+          onChange={(e) => set({ ...b, [key]: Number(e.target.value) })}
+          aria-label={`${p.label} ${label.toLowerCase()}`}
+          data-testid={id(key)}
+        >
+          {options.map((o, i) => (
+            <option key={String(o.value)} value={i}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+    return (
+      <div className="bind-editor" data-testid={`binding-${p.id}`} data-kind="switch">
+        <label className="bind-field">
+          <span>Switch</span>
+          <select
+            value={b.index}
+            onChange={(e) => set({ ...b, index: Number(e.target.value) as typeof b.index })}
+            aria-label={`Which switch controls ${p.label}`}
+            data-testid={id('index')}
+          >
+            {Array.from({ length: SWITCH_COUNT }, (_, i) => (
+              <option key={i} value={i}>
+                Switch {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        {optionSelect('When off', b.off, 'off')}
+        {optionSelect('When on', b.on, 'on')}
+        {options.length > 2 && (
+          <p className="bind-note" data-testid={id('switch-note')}>
+            A switch has two positions, so it picks between two of the {options.length} choices. To reach all{' '}
+            {options.length}, use a pot.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (b.kind === 'pot') {
+    const zones = potZones(p, b.invert);
+    return (
+      <div className="bind-editor" data-testid={`binding-${p.id}`} data-kind="pot">
+        <label className="bind-field">
+          <span>Pot</span>
+          <select
+            value={b.index}
+            onChange={(e) => set({ ...b, index: Number(e.target.value) as typeof b.index })}
+            aria-label={`Which pot controls ${p.label}`}
+            data-testid={id('index')}
+          >
+            {Array.from({ length: KNOB_COUNT }, (_, i) => (
+              <option key={i} value={i}>
+                Pot {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="bind-zones" data-testid={id('zones')} title={potZonesText(p, b)}>
+          <p>Turn Pot {b.index + 1} to pick:</p>
+          <ul>
+            {zones.map((z) => (
+              <li key={z.where}>
+                <span className="bind-zone-where">{z.where}:</span> {z.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bind-checks">
+          <label title="Turn the pot up to go back through the choices">
+            <input
+              type="checkbox"
+              checked={b.invert}
+              onChange={(e) => set({ ...b, invert: e.target.checked })}
+              data-testid={id('invert')}
+            />{' '}
+            Reverse
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  // Only a hand-edited file puts a wobble or tap tempo on a choice; say what it follows.
+  return (
+    <div className="bind-editor" data-testid={`binding-${p.id}`} data-kind={b.kind}>
+      <p className="bind-note">
+        Picks among {options.map((o) => shortOptionLabel(o.label)).join(', ')} as it moves.
+      </p>
     </div>
   );
 }
