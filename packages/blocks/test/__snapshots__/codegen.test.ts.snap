@@ -11966,6 +11966,47 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
+          "sym": "n::param.depth",
+        },
+        {
+          "imm": 0.5002593994140625,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 1,
+        },
+      ],
+      "op": "sls",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "inv",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::squaredepth",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "phys": "ACC32",
         },
         {
@@ -12002,7 +12043,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "sym": "n::param.depth",
+          "sym": "n::squaredepth",
         },
       ],
       "op": "multrr",
@@ -12012,22 +12053,8 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
         {
           "phys": "ACC32",
         },
-        {
-          "imm": 0.5001373291015625,
-        },
       ],
-      "op": "multri",
-    },
-    {
-      "args": [
-        {
-          "phys": "ACC32",
-        },
-        {
-          "imm": 1,
-        },
-      ],
-      "op": "sls",
+      "op": "neg",
     },
     {
       "args": [
@@ -12173,6 +12200,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::square",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::squaredepth",
     },
   ],
 }
