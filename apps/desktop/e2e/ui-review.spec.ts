@@ -87,6 +87,33 @@ test('one primary play control: "Play my pedal" in the top bar; "Preview this bl
   await expect(play).toHaveText('▶ Play my pedal');
 });
 
+test('at 1366 x 768 with Learn mode off (everything shown), the top bar still fits on one line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openApp(page);
+  await expect(page.getByTestId('budget-chip')).toBeVisible();
+  const fit = await page
+    .locator('header.topbar')
+    .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  const play = (await page.getByTestId('play').boundingBox())!;
+  const bar = (await page.locator('header.topbar').boundingBox())!;
+  console.log(`1366 top bar: content ${fit.scroll}px in ${fit.client}px`);
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  expect(play.y + play.height).toBeLessThanOrEqual(bar.y + bar.height);
+  // Nothing is squeezed on top of anything else: each item ends before the next one starts.
+  const boxes = await page.locator('header.topbar > *:visible').evaluateAll((els) =>
+    els
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => [r.left, r.right]),
+  );
+  for (let i = 1; i < boxes.length; i++)
+    expect(boxes[i]![0]!).toBeGreaterThanOrEqual(boxes[i - 1]![1]! - 0.5);
+  if (process.env.SCREENSHOT === '1')
+    await page.locator('header.topbar').screenshot({ path: 'docs/ui-review/topbar-1366-learn-off.png' });
+});
+
 test('the whole-pedal footswitch reads "Whole pedal: On/Off" and explains it is the bypass footswitch', async ({
   page,
 }) => {

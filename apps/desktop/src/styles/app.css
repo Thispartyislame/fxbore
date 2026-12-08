@@ -788,7 +788,7 @@ p.meter-warn {
   white-space: nowrap;
 }
 .play-source select {
-  max-width: 150px;
+  max-width: 180px;
   padding: 3px 4px;
   background: var(--panel-2);
   border: 1px solid var(--border);
@@ -796,7 +796,7 @@ p.meter-warn {
   font-size: 13px;
 }
 .play-controls .out-meter {
-  width: 64px;
+  width: 56px;
 }
 .play-problem {
   color: var(--warn);
@@ -816,6 +816,28 @@ p.meter-warn {
   .brand {
     display: none;
   }
+  /* The select keeps its "What goes in" name (aria-label and tooltip); only the visible word goes. */
+  .play-source > span {
+    display: none;
+  }
+  .play-source select {
+    max-width: 132px;
+  }
+}
+/* Top-bar items never wrap their words; only the program name shrinks (with an ellipsis). */
+.topbar > *,
+.topbar .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.topbar > .spacer {
+  flex: 1 1 0;
+}
+.topbar > .program-name {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- Simulator tab: virtual pedal ---------- */

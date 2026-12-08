@@ -92,7 +92,7 @@ export function App() {
         <header className="topbar">
           <HomeButton onClick={openHome} />
           <span className="brand">FXCore Studio</span>
-          <span className="program-name" title="Program name">
+          <span className="program-name" title={`Program name: ${programName}`}>
             {programName}
           </span>
           <ProjectButtons />
