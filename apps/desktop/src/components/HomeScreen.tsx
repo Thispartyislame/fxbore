@@ -344,7 +344,7 @@ export function HomeScreen({ onWelcomeAgain }: { onWelcomeAgain: () => void }) {
                 </h2>
                 <p className="home-note">
                   Finished pedals to play with and change. Open one, press ▶ Play my pedal, then turn the
-                  knobs.
+                  pots.
                 </p>
                 <ul className="home-recipes">
                   {RECIPES.map((r) => (
