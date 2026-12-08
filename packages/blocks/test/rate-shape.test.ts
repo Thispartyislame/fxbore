@@ -4,36 +4,31 @@ import { emitRateShape, emitShape, s15Encoded, type Shape, type Taper } from '..
 
 /**
  * A float model of the few instructions the shapes use, with S.15 immediates as the official assembler encodes
- * them (truncate(v * (2^31 - 1)) >> 16, ADR-012) and S.31 header presets exact. Good to ~1e-9, far below the
+ * them (truncate(v * (2^31 - 1)) >> 16, ADR-012) and ADDI's integer in S.31 LSBs. Good to ~1e-9, far below the
  * S.15 effects under test.
  */
-function evaluate(shape: Shape, s: number, rate: boolean): { value: number; ops: string[]; consts: number } {
+function evaluate(shape: Shape, s: number, rate: boolean): { value: number; ops: string[] } {
   const lines: Array<[string, Operand[]]> = [];
   const emit = (op: string, ...args: Operand[]) => lines.push([op, args]);
-  const consts: number[] = [];
-  const constant = (v: number): Operand => {
-    consts.push(v);
-    return { sym: `k${consts.length - 1}` };
-  };
   const src = { sym: 'src' };
   const dst = { sym: 'dst' };
-  const shaped = rate ? emitRateShape(emit, src, dst, shape, constant) : emitShape(emit, src, dst, shape);
-  if (!shaped) return { value: s, ops: [], consts: 0 };
+  const shaped = rate ? emitRateShape(emit, src, dst, shape) : emitShape(emit, src, dst, shape);
+  if (!shaped) return { value: s, ops: [] };
   const reg: Record<string, number> = { src: s, dst: 0, ACC32: 0 };
-  consts.forEach((v, i) => (reg[`k${i}`] = v));
   const rd = (o: Operand): number =>
     'imm' in o ? s15Encoded(o.imm) : reg['sym' in o ? o.sym : 'phys' in o ? o.phys : '']!;
   const sat = (x: number) => Math.max(-1, Math.min(1 - 2 ** -31, x));
   for (const [op, [a, b]] of lines) {
     if (op === 'multri') reg.ACC32 = rd(a!) * rd(b!);
     else if (op === 'multrr') reg.ACC32 = rd(a!) * rd(b!);
-    else if (op === 'addsi' || op === 'adds') reg.ACC32 = sat(rd(a!) + rd(b!));
+    else if (op === 'addsi') reg.ACC32 = sat(rd(a!) + rd(b!));
+    else if (op === 'addi') reg.ACC32 = rd(a!) + (b as { imm: number }).imm / 2 ** 31;
     else if (op === 'sra') reg.ACC32 = rd(a!) / 2 ** (b as { imm: number }).imm;
     else if (op === 'sls') reg.ACC32 = sat(rd(a!) * 2 ** (b as { imm: number }).imm);
     else if (op === 'cpy_cc') reg[(a as { sym: string }).sym] = rd(b!);
     else throw new Error(`unexpected ${op}`);
   }
-  return { value: reg.dst!, ops: lines.map(([op]) => op), consts: consts.length };
+  return { value: reg.dst!, ops: lines.map(([op]) => op) };
 }
 
 const curve = (shape: Shape, s: number): number => {
@@ -74,26 +69,27 @@ describe('emitRateShape: the binding shape of an LFO rate', () => {
     expect(worstOld).toBeGreaterThan(0.005); // emitShape's slow end really was off (by 1.1% or more)
   });
 
-  it('costs what emitShape does for a plain or log curve; +1 inverted or antilog; +1 for a narrow span', () => {
+  it('costs emitShape + 1 (the ADDI) for a plain or log curve; +1 more inverted or antilog, or for a narrow span', () => {
     const count = (shape: Shape, rate: boolean) => evaluate(shape, 0.5, rate).ops.length;
     const wide = { lo: 0.05 / 20, hi: 1, invert: false };
-    expect(count({ ...wide, taper: 'linear' }, true)).toBe(count({ ...wide, taper: 'linear' }, false));
-    expect(count({ ...wide, taper: 'log' }, true)).toBe(count({ ...wide, taper: 'log' }, false));
-    expect(count({ ...wide, taper: 'antilog' }, true)).toBe(count({ ...wide, taper: 'antilog' }, false) + 1);
-    expect(count({ ...wide, taper: 'linear', invert: true }, true)).toBe(
-      count({ ...wide, taper: 'linear', invert: true }, false) + 1,
-    );
-    const narrow = { lo: 1 / 20, hi: 1.5 / 20, invert: false, taper: 'linear' as const };
-    expect(count(narrow, true)).toBe(count(narrow, false) + 1);
+    for (const [shape, extra] of [
+      [{ ...wide, taper: 'linear' }, 1],
+      [{ ...wide, taper: 'log' }, 1],
+      [{ ...wide, taper: 'antilog' }, 2],
+      [{ ...wide, taper: 'linear', invert: true }, 2],
+      [{ lo: 1 / 20, hi: 1.5 / 20, invert: false, taper: 'linear' }, 2],
+    ] as Array<[Shape, number]>) {
+      expect(count(shape, true), JSON.stringify(shape)).toBe(count(shape, false) + extra);
+    }
   });
 
-  it('adds the slow end with ADDSI when S.15 holds it to 0.01%, else from one S.31 preset', () => {
-    // 0.05 Hz of 20 (81.92 steps): a preset. 10 Hz of 20 (0.5, exactly 16384 steps): ADDSI, no register.
-    const pre = evaluate({ lo: 0.05 / 20, hi: 1, taper: 'linear', invert: false }, 0, true);
-    expect(pre.consts).toBe(1);
-    expect(pre.ops).toEqual(['multri', 'adds', 'cpy_cc']);
+  it('adds the slow end with ADDI + ADDSI to 1 LSB; ADDSI alone when S.15 holds it to 0.01%', () => {
+    // 0.05 Hz of 20 (81.92 steps of 2^-15): 82 steps with ADDSI, minus 0.08 of a step (5243 LSBs) with ADDI.
+    const fine = evaluate({ lo: 0.05 / 20, hi: 1, taper: 'linear', invert: false }, 0, true);
+    expect(fine.ops).toEqual(['multri', 'addi', 'addsi', 'cpy_cc']);
+    expect(Math.abs(fine.value / (0.05 / 20) - 1)).toBeLessThan(1e-6);
+    // 10 Hz of 20 (0.5, exactly 16384 steps): ADDSI alone, exact.
     const half = evaluate({ lo: 0.5, hi: 1, taper: 'linear', invert: false }, 0, true);
-    expect(half.consts).toBe(0);
     expect(half.ops).toEqual(['multri', 'addsi', 'cpy_cc']);
     expect(half.value).toBe(0.5);
   });

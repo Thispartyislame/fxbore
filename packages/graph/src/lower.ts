@@ -289,15 +289,9 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       const dst: Operand = { sym: `${id}::param.${p.id}` };
       const startLen = code.length;
       code.push({ comment: `${p.label}: shape the control signal` });
-      // An LFO rate keeps its slow end accurate: its offset may need an S.31 header preset (emitRateShape).
-      const constant = (value: number): Operand => {
-        const sym = `${id}::param.${p.id}.base`;
-        addRes({ sym, cls: 'coreReg', lifetime: 'persistent' });
-        presets.push({ sym, value, format: 'S.31' });
-        return { sym };
-      };
+      // An LFO rate is shaped so its slow end is as accurate as its fast end (emitRateShape).
       const shaped = isRateParam(w.type, p)
-        ? emitRateShape(emit, src, dst, shape, constant)
+        ? emitRateShape(emit, src, dst, shape)
         : emitShape(emit, src, dst, shape);
       if (shaped) {
         addRes({ sym: dst.sym, cls: 'coreReg', lifetime: 'sample' });

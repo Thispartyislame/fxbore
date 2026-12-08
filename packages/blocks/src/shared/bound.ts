@@ -412,20 +412,16 @@ export function s15Encoded(v: number): number {
  *     -1.0 is exact in S.15, IS p.11); 1 - s^2 as s^2 - 1; (1 - s)^2 by ADDSI src, -1.0 then MULTRR ACC32, ACC32.
  *   MULTRI ACC32, +-span * 2^j  (IS p.21)  j as large as S.15 allows, so the scale keeps 15 bits
  *   SRA ACC32, j                (IS p.17)  only if j > 0
- *   ADDSI ACC32, m              (IS p.15)  if S.15 holds m to within 0.01%, else
- *   ADDS ACC32, mReg            (IS p.14)  mReg a header preset of m in S.31 (`constant`: +1 core register)
+ *   ADDI ACC32, r               (IS p.14)  r = m - k * 2^-15 in S.31 LSBs, |r| <= 2^15 (a signed 16-bit integer,
+ *                                          modulo, but ACC32 is far from full scale here); skipped if under 0.01%
+ *   ADDSI ACC32, k * 2^-15      (IS p.15)  k = m rounded to S.15 (saturating, so the sum never wraps)
  *   CPY_CC dst, ACC32           (IS p.23)
- * Same instruction count as emitShape for a plain or log curve from the slow end; +1 when inverted or antilog
- * (the 1 - s step) and +1 when the span is under 0.49 of full scale (the SRA). Returns false, emitting nothing,
- * for the identity. Falls back to emitShape for a negative value or a span of 1 or more (no rate binding has one).
+ * so m lands to 1 LSB of S.31 with no register. Against emitShape: +1 instruction (the ADDI) for a plain or log
+ * curve from the slow end, +1 more when inverted or antilog (the 1 - s step) and when the span is under 0.49 of
+ * full scale (the SRA). Returns false, emitting nothing, for the identity. Falls back to emitShape for a negative
+ * value or a span of 1 or more (no rate binding has one).
  */
-export function emitRateShape(
-  emit: Emit,
-  src: Operand,
-  dst: Operand,
-  shape: Shape,
-  constant: (value: number) => Operand,
-): boolean {
+export function emitRateShape(emit: Emit, src: Operand, dst: Operand, shape: Shape): boolean {
   let a = shape.lo;
   let b = shape.hi;
   if (shape.invert) [a, b] = [b, a];
@@ -463,11 +459,12 @@ export function emitRateShape(
   emit('multri', base, { imm: s15(f * 2 ** j) });
   if (j > 0) emit('sra', ACC, { imm: j });
   if (m !== 0) {
+    const k = Math.round(m * 32768);
+    const r = Math.max(-32768, Math.min(32767, Math.trunc(m * (2 ** 31 - 1)) - k * 65536));
+    if (Math.abs(r) / 2 ** 31 > 1e-4 * m) emit('addi', ACC, { imm: r });
     // The assembler truncates (v * (2^31 - 1)) >> 16 (ADR-012), so k/32768 itself would come out as k - 1:
     // half a step up lands on k.
-    const k = Math.round(m * 32768);
-    if (k > 0 && Math.abs(k / 32768 - m) <= 1e-4 * m) emit('addsi', ACC, { imm: (k + 0.5) / 32768 });
-    else emit('adds', ACC, constant(m));
+    if (k !== 0) emit('addsi', ACC, { imm: (k + 0.5) / 32768 });
   }
   emit('cpy_cc', dst, ACC);
   return true;
