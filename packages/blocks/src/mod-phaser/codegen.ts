@@ -51,7 +51,7 @@ export function allpassCoefficient(hz: number, fs: number): number {
  * Stages on a control (a pot in four zones, a switch between two of the options): emitZones (3 boundaries,
  * 15 instructions, 3 registers) before the sweep, then all 8 stages run, the outputs after stages 2, 4, 6 and 8
  * are copied to registers (CPY_CC, IS p.23) and emitChoose picks one (11 instructions) before the feedback copy,
- * so the feedback loop follows the chosen chain. Against 4 fixed stages: +38 instructions, +7 core registers,
+ * so the feedback loop follows the chosen chain. Against 4 fixed stages: +38 instructions, +6 core registers,
  * +4 MREGs.
  * Speed and Speed range: see phaserLfo.
  */

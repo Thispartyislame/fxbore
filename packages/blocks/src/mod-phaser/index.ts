@@ -125,7 +125,7 @@ export const modPhaser: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 37 instructions (8 stages), 4 core registers. Stages on a control: all 8 stages run.
+  // Unbound: up to 30 instructions (8 stages), 4 core registers. Stages on a control: all 8 stages run.
   // Worst case: everything on controls (72 instructions), or Speed range on a control with a fixed Speed (+3
   // registers for its two preset LFO values and the zone). See BINDABILITY.md.
   cost: { instructions: 72, coreRegs: 13, mregs: 8, sineLfos: 1 },

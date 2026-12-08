@@ -428,6 +428,11 @@ describe("Steve's pedal: phaser -> square tremolo, tremolo on a switch", () => {
     const { used, available } = r.report;
     const kinds = ['instructions', 'coreRegs', 'mregs', 'sineLfos', 'rampLfos', 'delayWords'] as const;
     log(`Steve's pedal resources: ${kinds.map((k) => `${k} ${used[k]}/${available[k]}`).join(', ')}`);
+    log(
+      `Steve's pedal by node: ${Object.entries(r.report.byNode)
+        .map(([n, u]) => `${n} ${u.instructions ?? 0} instr / ${u.coreRegs ?? 0} regs`)
+        .join(', ')}; warnings: ${r.diagnostics.map((d) => d.code).join(', ') || 'none'}`,
+    );
     for (const k of kinds) expect(used[k]).toBeLessThanOrEqual(available[k]);
     build(g); // assembles
   });
