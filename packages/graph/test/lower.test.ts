@@ -75,18 +75,55 @@ describe('lower', () => {
       args: [{ sym: 'gain#amount::out.out' }, { phys: 'POT0_SMTH' }],
     });
     const gain = ir.instances[2]!;
-    // log curve, -40 dB .. just under 0 dB, as ratios
-    expect(ops(gain.code)).toEqual(['multrr', 'multri', 'addsi', 'cpy_cc', 'multrr', 'cpy_cc']);
-    expect(gain.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: dbToRatio(-40) }] });
+    // Amount is a dB level (dB / 60): log curve -40..0 dB is -40/60 + 40/60 * pot^2, then an EXP2 gain.
+    expect(ops(gain.code)).toEqual([
+      'multrr',
+      'multri',
+      'addsi',
+      'cpy_cc',
+      'multri',
+      'addsi',
+      'exp2',
+      'multrr',
+      'sls',
+      'cpy_cc',
+    ]);
+    expect(gain.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: -40 / 60 }] });
     expect(gain.code).toContainEqual({
-      op: 'multrr',
-      args: [{ sym: 'in::out.l' }, { sym: 'gain::param.amount' }],
+      op: 'multri',
+      args: [{ sym: 'gain::param.amount' }, { imm: expect.any(Number) }],
     });
+    expect(gain.code).toContainEqual({ op: 'multrr', args: [ACC, { sym: 'in::out.l' }] });
+    expect(gain.code).toContainEqual({ op: 'sls', args: [ACC, { imm: 2 }] });
     expect(gain.resources).toContainEqual({ sym: 'gain::param.amount', cls: 'coreReg', lifetime: 'sample' });
   });
 
-  it('a bound gain above 0 dB is capped with a beginner warning', () => {
+  it('a bound gain covers -60..+12 dB: a boost on a pot is a real boost, with no warning', () => {
     const g = setParam(m1Patch(), 'gain', 'amount', {
+      kind: 'pot',
+      index: 0,
+      min: -60,
+      max: 12,
+      curve: 'linear',
+      smoothingMs: 0,
+      invert: false,
+    });
+    const { ir, diagnostics } = lower(g, DEFS);
+    expect(diagnostics).toEqual([]);
+    const gain = ir.instances.find((i) => i.nodeId === 'gain')!;
+    // -1 .. +0.2 (dB / 60) is a span of 1.2, so it is scaled by half and shifted back up once (emitShape).
+    expect(gain.code).toContainEqual({ op: 'multri', args: [{ sym: 'gain#amount::out.out' }, { imm: 0.6 }] });
+    expect(gain.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: -0.5 }] });
+    expect(gain.code).toContainEqual({ op: 'sls', args: [ACC, { imm: 1 }] });
+  });
+
+  it('a cut-only (ratio) dB setting bound above 0 dB is still capped with a beginner warning', () => {
+    // No library block has a ratio dB setting above 0 dB any more; a test block keeps the safety net covered.
+    const gainDef = DEFS.get('util.gain')!;
+    const defs = new Map(DEFS).set('test.ratio', { ...gainDef, type: 'test.ratio' });
+    let g = m1Patch();
+    g = { ...g, nodes: g.nodes.map((n) => (n.id === 'gain' ? { ...n, type: 'test.ratio' } : n)) };
+    g = setParam(g, 'gain', 'amount', {
       kind: 'pot',
       index: 0,
       min: -40,
@@ -95,17 +132,13 @@ describe('lower', () => {
       smoothingMs: 0,
       invert: false,
     });
-    const { ir, diagnostics } = lower(g, DEFS);
+    const { ir, diagnostics } = lower(g, defs);
     expect(diagnostics.map((d) => d.code)).toEqual(['BOUND_GAIN_CAPPED']);
     expect(diagnostics[0]!.message).toMatch(/only turn the sound down/);
     const gain = ir.instances.find((i) => i.nodeId === 'gain')!;
     expect(gain.code).toContainEqual({
       op: 'multri',
       args: [{ sym: 'gain#amount::out.out' }, { imm: S15_MAX - dbToRatio(-40) }],
-    });
-    expect(ir.instances[0]!.code).toContainEqual({
-      op: 'cpy_cs',
-      args: [{ sym: 'gain#amount::out.out' }, { phys: 'POT0' }],
     });
   });
 

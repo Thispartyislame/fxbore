@@ -15766,13 +15766,54 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ut
     {
       "args": [
         {
-          "sym": "n::in.in",
+          "sym": "n::param.amount",
         },
         {
-          "sym": "n::param.amount",
+          "imm": 0.3114307588956902,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": -0.062530517578125,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "exp2",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::in.in",
         },
       ],
       "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 2,
+        },
+      ],
+      "op": "sls",
     },
     {
       "args": [
