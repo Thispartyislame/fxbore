@@ -12,6 +12,7 @@ import { useUi } from '../store/ui.ts';
 import { saveNotice, saveUserFile } from './saveFile.ts';
 import { addRecent, type RecentProject } from './recent.ts';
 import { createUnsavedTracker } from './unsaved.ts';
+import { recipeProjectText, useOpenedRecipe, type Recipe } from './recipes.ts';
 
 export const unsaved = createUnsavedTracker(patchStore);
 
@@ -48,17 +49,22 @@ export async function saveCurrentProject(): Promise<boolean> {
   return false;
 }
 
-/** Open `.fxstudio` text (a picked file or a recent copy). Shows why if it can't. Returns true when opened. */
-export function openProjectText(text: string, file?: string): boolean {
+/**
+ * Open `.fxstudio` text (a picked file, a recent copy or an example pedal). Shows why if it can't. Returns
+ * true when opened. `recent: false` keeps it off the Recent list (example pedals are always on Home anyway).
+ */
+export function openProjectText(text: string, file?: string, opts: { recent?: boolean } = {}): boolean {
   const notice = useNotice.getState().show;
   try {
     const r = loadProject(text);
     patchStore.getState().load(r.project.patch, r.project.snapshots ?? []);
     useUi.setState({ readOnly: r.readOnly });
     setViewport(r.project.ui?.viewport ?? { x: 0, y: 0, zoom: 1 });
-    const entry: RecentProject = { name: r.project.patch.globals.programName, at: Date.now(), text };
-    if (file) entry.file = file;
-    addRecent(entry);
+    if (opts.recent !== false) {
+      const entry: RecentProject = { name: r.project.patch.globals.programName, at: Date.now(), text };
+      if (file) entry.file = file;
+      addRecent(entry);
+    }
     const first = r.diagnostics[0];
     if (first) notice(first);
     return true;
@@ -67,6 +73,17 @@ export function openProjectText(text: string, file?: string): boolean {
     else notice({ severity: 'error', message: "That file couldn't be opened.", detail: String(e) });
     return false;
   }
+}
+
+/**
+ * Open an example pedal as a new, unsaved patch: no file behind it, so Save always asks where to put it and
+ * the bundled copy is never written to. Returns true when opened.
+ */
+export function openRecipe(r: Recipe): boolean {
+  const text = recipeProjectText(r);
+  if (text === undefined || !openProjectText(text, undefined, { recent: false })) return false;
+  useOpenedRecipe.setState({ id: r.id, loadSeq: patchStore.getState().loadSeq });
+  return true;
 }
 
 export type NewPatchKind = 'empty' | 'thru';
