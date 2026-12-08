@@ -24,6 +24,8 @@ export {
   createAudioEngine,
   listAudioInputs,
   liveConstraints,
+  openLiveStream,
   toLiveInputError,
   type DomEngineOptions,
+  type LiveStreamContext,
 } from './dom.ts';
