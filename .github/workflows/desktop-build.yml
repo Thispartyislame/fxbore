@@ -6,7 +6,8 @@ name: Desktop build
 on:
   workflow_dispatch:
   push:
-    branches: [agent/a4-desktop-build]
+    # agent/a4-live-input: temporary, to build the live-input branch (remove before merging to main).
+    branches: [agent/a4-desktop-build, agent/a4-live-input]
 permissions:
   contents: read
 concurrency:
@@ -59,6 +60,12 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dv --verbose=2 "$APP" 2>&1 | grep -E "Signature|Identifier|flags"
           plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|CFBundleIdentifier|LSMinimumSystemVersion"
+          # Live guitar input (ADR-018): the hardened runtime needs the audio-input entitlement, and macOS needs
+          # a microphone usage text. Fail the build if either is missing from the signed app.
+          codesign -dv "$APP" 2>&1 | grep -E "flags=.*runtime"
+          codesign -d --entitlements - "$APP" 2>&1 | tee entitlements.txt
+          grep -q "com.apple.security.device.audio-input" entitlements.txt
+          plutil -extract NSMicrophoneUsageDescription raw -o - "$APP/Contents/Info.plist"
           for dmg in "${{ matrix.bundle-dir }}"/dmg/*.dmg; do hdiutil verify "$dmg"; ls -l "$dmg"; done
       - name: List the Windows installers
         if: runner.os == 'Windows'
