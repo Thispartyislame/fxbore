@@ -2,7 +2,7 @@
 
 ## play
 
-This pedal has a **Tone Filter**. Press **Play** in the **Simulator** tab.
+This pedal has a **Tone Filter**. Press **▶ Play my pedal** at the top of the window.
 
 ## darker
 

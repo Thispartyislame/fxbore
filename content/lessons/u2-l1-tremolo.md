@@ -2,8 +2,8 @@
 
 ## play
 
-This pedal has a **Tremolo** block, and the Simulator now plays long strummed chords so the effect is easy to
-hear. Press **Play** in the **Simulator** tab and listen: the volume pulses up and down by itself.
+This pedal has a **Tremolo** block, and the sound going in is now long strummed chords, so the effect is easy to
+hear. Press **▶ Play my pedal** at the top and listen: the volume pulses up and down by itself.
 
 ## faster
 

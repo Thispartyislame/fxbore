@@ -2,7 +2,7 @@
 
 ## play
 
-Same pedal: Input, Gain, Output. Open the **Simulator** tab at the bottom and press **Play**.
+Same pedal: Input, Gain, Output. Press **▶ Play my pedal** at the top of the window.
 
 ## boost
 

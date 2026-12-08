@@ -3,7 +3,7 @@
 ## play
 
 This pedal sends your guitar two ways: straight to a **Dry/Wet Mixer**, and through a **Delay** first.
-Press **Play** in the **Simulator** tab. You hear each note, then an echo of it.
+Press **▶ Play my pedal** at the top of the window. You hear each note, then an echo of it.
 
 ## short
 
