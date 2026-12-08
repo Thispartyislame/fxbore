@@ -55,28 +55,29 @@ describe('which settings can follow a pot or a switch', () => {
 });
 
 describe('bound ranges come from the block library', () => {
-  it('boosts keep their range above 0 dB; Gain stays cut-only', () => {
+  it('boosts keep their range above 0 dB, Gain included (Steve)', () => {
     expect(defaultRange('filter.shelf', shelfGain)).toEqual({ min: -15, max: 12 });
     expect(defaultRange('dyn.drive', param('dyn.drive', 'drive'))).toEqual({ min: 0, max: 36 });
     expect(defaultRange('dyn.compressor', param('dyn.compressor', 'makeup'))).toEqual({ min: 0, max: 24 });
     expect(defaultRange('dyn.envelope', param('dyn.envelope', 'gain'))).toEqual({ min: 0, max: 30 });
-    expect(defaultRange('util.gain', gainAmount)).toEqual({ min: -60, max: 0 });
-    expect(isCappedWhenBound('util.gain', gainAmount)).toBe(true);
+    expect(defaultRange('util.gain', gainAmount)).toEqual({ min: -60, max: 12 });
+    expect(isCappedWhenBound('util.gain', gainAmount)).toBe(false);
     expect(isCappedWhenBound('filter.shelf', shelfGain)).toBe(false);
   });
 
-  it('typed range ends: boosts may go above 0 dB, Gain may not, a choice snaps to an option', () => {
+  it('typed range ends: boosts (Gain too) may go above 0 dB up to their top, a choice snaps to an option', () => {
     expect(clampRangeValue(shelfGain, 12, 'filter.shelf')).toBe(12);
     expect(clampRangeValue(shelfGain, 20, 'filter.shelf')).toBe(12);
     expect(clampRangeValue(shelfGain, -20, 'filter.shelf')).toBe(-15);
-    expect(clampRangeValue(gainAmount, 6, 'util.gain')).toBe(0);
+    expect(clampRangeValue(gainAmount, 6, 'util.gain')).toBe(6);
+    expect(clampRangeValue(gainAmount, 20, 'util.gain')).toBe(12);
     expect(clampRangeValue(svfMode, 2.6, 'filter.svf')).toBe(3);
     expect(clampRangeValue(svfMode, 9, 'filter.svf')).toBe(3);
   });
 
-  it('a pot on a boost starts straight in dB; a cut-only level starts on the slow-start curve', () => {
+  it('a pot on a dB level (Gain included) starts straight in dB', () => {
     expect(defaultCurve(shelfGain, 'filter.shelf')).toBe('linear');
-    expect(defaultCurve(gainAmount, 'util.gain')).toBe('log');
+    expect(defaultCurve(gainAmount, 'util.gain')).toBe('linear');
     expect(makeBinding('pot', shelfGain, undefined, 6, free, 'filter.shelf')).toMatchObject({
       kind: 'pot',
       index: 1,

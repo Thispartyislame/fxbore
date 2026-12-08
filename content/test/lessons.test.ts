@@ -253,12 +253,15 @@ describe('what the lessons promise is what the emulator plays', () => {
     expect(peak(loud, 4800)).toBeGreaterThan(0.99); // hits the biggest number the chip holds
     expect(thd(loud, 220, 4800)).toBeGreaterThan(0.1);
   });
-  it('u1-l4: Pot 1 up = as loud as before, down = almost silent', () => {
-    const x = sine(440, 0.25, 2),
+  it('u1-l4: Pot 1 up = about 12 dB louder, five-sixths up = as loud as before, down = almost silent', () => {
+    // Quiet enough (-26 dBFS) that +12 dB does not clip, so the level reads cleanly.
+    const x = sine(440, 0.05, 2),
       g = patch('patches/u1-knob-wired.fxstudio');
     const ref = rms(x, FS);
-    expect(db(rms(render(g, x, [1, 0, 0, 0, 0, 0]).out, FS) / ref)).toBeGreaterThan(-0.5);
-    expect(db(rms(render(g, x, [0, 0, 0, 0, 0, 0]).out, FS) / ref)).toBeLessThan(-40);
+    const at = (pot: number) => db(rms(render(g, x, [pot, 0, 0, 0, 0, 0]).out, FS) / ref);
+    expect(Math.abs(at(1) - 12)).toBeLessThan(0.5);
+    expect(Math.abs(at(5 / 6))).toBeLessThan(0.5);
+    expect(at(0)).toBeLessThan(-40);
   });
   it('u2-l1: Speed 10 Hz pulses ~10 times a second; Depth 100% reaches silence; Depth 0% does not wobble', () => {
     const x = sine(440, 0.25, 2);

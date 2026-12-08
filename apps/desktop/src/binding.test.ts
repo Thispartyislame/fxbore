@@ -64,8 +64,8 @@ describe('sugar binding labels are 1-based', () => {
 });
 
 describe('making bindings', () => {
-  it('a bound dB setting can only turn down, so the range stops at 0 dB', () => {
-    expect(defaultRange('util.gain', amount)).toEqual({ min: -60, max: 0 });
+  it('a bound Gain covers its whole range, boost included (-60..+12 dB)', () => {
+    expect(defaultRange('util.gain', amount)).toEqual({ min: -60, max: 12 });
   });
 
   it('keeps range/curve/invert when switching between knob, LFO and tap', () => {

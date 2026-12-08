@@ -115,7 +115,7 @@ export function sugarSourceText(b: Sugar): string {
 
 /**
  * The range a new binding starts with, from the block library (`boundRange`, ADR-019): the whole param range,
- * except a level that can only turn the sound down (e.g. Gain's Amount) stops at 0 dB. Boosts (Drive, Makeup,
+ * except a level that can only turn the sound down stops at 0 dB (no library block has one since Gain boosts too). Boosts (Drive, Makeup,
  * Sensitivity, Shelf Boost/Cut) keep their range above 0 dB. A choice runs from option 0 to the last option.
  */
 export function defaultRange(type: string, p: ParamDef): { min: number; max: number } {

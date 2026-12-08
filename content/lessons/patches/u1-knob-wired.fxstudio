@@ -55,7 +55,7 @@
             },
             "invert": false,
             "kind": "wire",
-            "max": 0,
+            "max": 12,
             "min": -60,
             "restore": 0,
             "smoothingMs": 0

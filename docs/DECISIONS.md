@@ -206,3 +206,15 @@ binding costs extra instructions and core registers per setting, recorded per bl
 bound at once. **Open:** `util.gain` bound to a control still covers −60…0 dB (cut only), because a boost range
 would change the pot feel that the Unit 1 lessons are built on; Drive, Makeup and Shelf boosts keep their full
 range. Switch polarity on hardware is UNVERIFIED (STATUS).
+
+## ADR-020 — Gain boosts on a pot too (Accepted, Steve; closes ADR-019's open item)
+
+Steve: "Let Gain boost on a pot too." `util.gain` Amount on a control (pot, switch, LFO, tap or wire) now covers
+the param's full −60…+12 dB, mapped straight in dB (EXP2, as for Drive, Makeup and Shelf). The default for a new
+binding is that full range, so 0 dB sits at five-sixths of the pot and the top is a +12 dB boost that can clip;
+lesson u1-l4 says so, after u1-l3 has taught clipping. **Cost (gate 6):** a bound Amount goes from 2 to 6
+instructions (Pot → Gain with its shape 5 → 10), still one core register; a constant Amount is unchanged and
+unbound programs are byte-identical. **Behaviour change:** a saved project whose Gain is on a pot with the old
+"log" curve now follows a curve in dB (about −45 dB at half-way instead of −12); there is no migration, because
+the app is pre-release. A user can pick the "antilog" curve for a feel close to the old one.
+`BOUND_GAIN_CAPPED` stays only as a safety net: no library block is cut-only now.
