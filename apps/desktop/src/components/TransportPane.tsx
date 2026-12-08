@@ -6,6 +6,8 @@ import { compileCached, usePatch } from '../store/index.ts';
 import { graphForChoice, useAb } from '../store/ab.ts';
 import { Knob } from './Knob.tsx';
 import { controlUses, drivesUserOutputs } from '../lib/binding.ts';
+import { recipeById, useOpenedRecipe } from '../lib/recipes.ts';
+import { RecipeControls } from './RecipeControls.tsx';
 
 export { initialControls } from '../store/controls.ts';
 
@@ -52,6 +54,10 @@ export function TransportPane() {
   const problem = !!error || !compiled.sim.ok;
   const ctl = useControls.getState();
   const ledsUsed = override !== null || drivesUserOutputs(asmText(compiled.asm));
+  // An example pedal opened from Home, and nothing loaded since: show what its controls do.
+  const opened = useOpenedRecipe();
+  const loadSeq = usePatch((s) => s.loadSeq);
+  const recipe = opened.id && opened.loadSeq === loadSeq ? recipeById(opened.id) : undefined;
 
   return (
     <div className="transport">
@@ -67,99 +73,104 @@ export function TransportPane() {
       >
         {statusText(running, compiled, error)}
       </p>
-      <div className="pedal" aria-label="Virtual pedal" data-testid="pedal" data-tour="transport">
-        <div className="pedal-knobs">
-          {controls.pots.map((v, i) => {
-            const uses = controlUses(graph, 'pot', i, titleOf, paramLabel);
-            return (
-              <Knob
-                key={i}
-                label={`Pot ${i + 1}`}
-                value={v}
-                testId={`knob-${i}`}
-                used={uses.length > 0}
-                title={
-                  uses.length
-                    ? `Pot ${i + 1} controls ${uses.join(', ')}`
-                    : `Pot ${i + 1} isn't used by this patch yet`
-                }
-                onChange={(nv) => ctl.setPot(i, nv)}
-              />
-            );
-          })}
-        </div>
-        <div className="pedal-row">
-          <div className="pedal-switches" role="group" aria-label="Switches">
-            {controls.switches.map((on, i) => {
-              const uses = controlUses(graph, 'switch', i, titleOf, paramLabel);
+      <div className="transport-row">
+        <div className="pedal" aria-label="Virtual pedal" data-testid="pedal" data-tour="transport">
+          <div className="pedal-knobs">
+            {controls.pots.map((v, i) => {
+              const uses = controlUses(graph, 'pot', i, titleOf, paramLabel);
               return (
-                <button
+                <Knob
                   key={i}
-                  type="button"
-                  className={`toggle${on ? ' is-on' : ''}${uses.length ? ' is-used' : ''}`}
-                  aria-pressed={on}
-                  aria-label={`Switch ${i + 1}`}
+                  label={`Pot ${i + 1}`}
+                  value={v}
+                  testId={`knob-${i}`}
+                  used={uses.length > 0}
                   title={
                     uses.length
-                      ? `Switch ${i + 1} controls ${uses.join(', ')}`
-                      : `Switch ${i + 1} isn't used by this patch yet`
+                      ? `Pot ${i + 1} controls ${uses.join(', ')}`
+                      : `Pot ${i + 1} isn't used by this patch yet`
                   }
-                  onClick={() => ctl.setSwitch(i, !on)}
-                  data-testid={`switch-${i}`}
-                >
-                  S{i + 1}
-                </button>
+                  onChange={(nv) => ctl.setPot(i, nv)}
+                />
               );
             })}
           </div>
-          <button
-            type="button"
-            className={`toggle tap${controls.tap ? ' is-on' : ''}`}
-            onPointerDown={() => ctl.setTap(true)}
-            onPointerUp={() => ctl.setTap(false)}
-            onPointerLeave={() => ctl.setTap(false)}
-            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && ctl.setTap(true)}
-            onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && ctl.setTap(false)}
-            title="Tap tempo: tap in time with the music to set the speed of echoes and wobbles."
-            data-testid="tap"
-          >
-            Tap
-          </button>
-          <div
-            className={`leds${ledsUsed ? '' : ' is-unused'}`}
-            aria-label="Lights"
-            data-testid="leds"
-            data-used={ledsUsed ? 'yes' : 'no'}
-            title={
-              ledsUsed
-                ? 'The two lights on the pedal, lit by your patch.'
-                : 'Nothing in this patch lights the lights yet, so they stay off.'
-            }
-          >
-            {leds.map((on, i) => (
-              <span
-                key={i}
-                className={`led${on ? ' is-on' : ''}`}
-                role="img"
-                aria-label={`Light ${i + 1} ${on ? 'on' : 'off'}`}
-                data-testid={`led-${i}`}
-              />
-            ))}
+          <div className="pedal-row">
+            <div className="pedal-switches" role="group" aria-label="Switches">
+              {controls.switches.map((on, i) => {
+                const uses = controlUses(graph, 'switch', i, titleOf, paramLabel);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`toggle${on ? ' is-on' : ''}${uses.length ? ' is-used' : ''}`}
+                    aria-pressed={on}
+                    aria-label={`Switch ${i + 1}`}
+                    title={
+                      uses.length
+                        ? `Switch ${i + 1} controls ${uses.join(', ')}`
+                        : `Switch ${i + 1} isn't used by this patch yet`
+                    }
+                    onClick={() => ctl.setSwitch(i, !on)}
+                    data-testid={`switch-${i}`}
+                  >
+                    S{i + 1}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className={`toggle tap${controls.tap ? ' is-on' : ''}`}
+              onPointerDown={() => ctl.setTap(true)}
+              onPointerUp={() => ctl.setTap(false)}
+              onPointerLeave={() => ctl.setTap(false)}
+              onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && ctl.setTap(true)}
+              onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && ctl.setTap(false)}
+              title="Tap tempo: tap in time with the music to set the speed of echoes and wobbles."
+              data-testid="tap"
+            >
+              Tap
+            </button>
+            <div
+              className={`leds${ledsUsed ? '' : ' is-unused'}`}
+              aria-label="Lights"
+              data-testid="leds"
+              data-used={ledsUsed ? 'yes' : 'no'}
+              title={
+                ledsUsed
+                  ? 'The two lights on the pedal, lit by your patch.'
+                  : 'Nothing in this patch lights the lights yet, so they stay off.'
+              }
+            >
+              {leds.map((on, i) => (
+                <span
+                  key={i}
+                  className={`led${on ? ' is-on' : ''}`}
+                  role="img"
+                  aria-label={`Light ${i + 1} ${on ? 'on' : 'off'}`}
+                  data-testid={`led-${i}`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={controls.enabled}
+              className={`bypass-switch footswitch${controls.enabled ? ' is-on' : ''}`}
+              onClick={() => ctl.setEnabled(!controls.enabled)}
+              title="Whole pedal: this is the pedal's bypass footswitch. On: you hear your effect. Off (bypass): you hear your guitar without any effect."
+              data-testid="bypass"
+            >
+              {controls.enabled ? 'Whole pedal: On' : 'Whole pedal: Off'}
+            </button>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={controls.enabled}
-            className={`bypass-switch footswitch${controls.enabled ? ' is-on' : ''}`}
-            onClick={() => ctl.setEnabled(!controls.enabled)}
-            title="Whole pedal: this is the pedal's bypass footswitch. On: you hear your effect. Off (bypass): you hear your guitar without any effect."
-            data-testid="bypass"
-          >
-            {controls.enabled ? 'Whole pedal: On' : 'Whole pedal: Off'}
-          </button>
+          {!ledsUsed && (
+            <p className="pedal-note">The lights stay off: nothing in this patch turns them on yet.</p>
+          )}
         </div>
-        {!ledsUsed && (
-          <p className="pedal-note">The lights stay off: nothing in this patch turns them on yet.</p>
+        {recipe && (
+          <RecipeControls recipe={recipe} className="transport-recipe" testId="sim-recipe-controls" />
         )}
       </div>
     </div>

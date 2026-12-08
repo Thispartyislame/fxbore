@@ -7,8 +7,10 @@ import { useUi } from '../store/ui.ts';
 import { usePatch } from '../store/index.ts';
 import { getStartScreen, setStartScreen } from '../lib/startScreen.ts';
 import { fileLabel, listRecent, removeRecent, type RecentProject } from '../lib/recent.ts';
-import { confirmReplace, newPatch, openProjectText, type NewPatchKind } from '../lib/project.ts';
+import { confirmReplace, newPatch, openProjectText, openRecipe, type NewPatchKind } from '../lib/project.ts';
+import { RECIPES, type Recipe } from '../lib/recipes.ts';
 import { OpenProjectInput } from './ProjectButtons.tsx';
+import { RecipeControls } from './RecipeControls.tsx';
 import { closeHome } from '../lib/home.ts';
 
 /** Unit names from the curriculum (brief §4.6). App UI text. */
@@ -132,6 +134,10 @@ export function HomeScreen({ onWelcomeAgain }: { onWelcomeAgain: () => void }) {
     if (!(await confirmReplace('open another patch'))) return;
     if (openProjectText(r.text, r.file)) useUi.setState({ home: false });
     else setRecent(listRecent());
+  };
+  const openExample = async (r: Recipe) => {
+    if (!(await confirmReplace('open this example pedal'))) return;
+    if (openRecipe(r)) useUi.setState({ home: false });
   };
   const tour = async () => {
     if (!(await confirmReplace('take the tour'))) return;
@@ -330,6 +336,39 @@ export function HomeScreen({ onWelcomeAgain }: { onWelcomeAgain: () => void }) {
                 onOpened={() => useUi.setState({ home: false })}
               />
             </section>
+
+            {RECIPES.length > 0 && (
+              <section className="home-card" aria-labelledby="home-recipes-title" data-testid="home-recipes">
+                <h2 id="home-recipes-title" className="home-h2">
+                  Example pedals
+                </h2>
+                <p className="home-note">
+                  Finished pedals to play with and change. Open one, press ▶ Play my pedal, then turn the
+                  knobs.
+                </p>
+                <ul className="home-recipes">
+                  {RECIPES.map((r) => (
+                    <li key={r.id} className="home-recipe" data-testid={`home-recipe-${r.id}`}>
+                      <div className="home-recipe-head">
+                        <h3 className="home-recipe-title">{r.title}</h3>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => void openExample(r)}
+                          aria-label={`Open ${r.title}`}
+                          title="Opens a copy as a new patch. Saving asks where to put it."
+                          data-testid={`home-recipe-open-${r.id}`}
+                        >
+                          Open
+                        </button>
+                      </div>
+                      <p className="home-recipe-summary">{r.summary}</p>
+                      <RecipeControls recipe={r} testId={`home-recipe-controls-${r.id}`} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="home-card" aria-labelledby="home-recent-title">
               <h2 id="home-recent-title" className="home-h2">
