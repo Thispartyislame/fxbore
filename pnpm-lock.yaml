@@ -47,6 +47,9 @@ importers:
       '@fxstudio/graph':
         specifier: workspace:*
         version: link:../../packages/graph
+      '@fxstudio/player':
+        specifier: workspace:*
+        version: link:../../packages/player
       '@fxstudio/programmers':
         specifier: workspace:*
         version: link:../../packages/programmers
@@ -152,6 +155,12 @@ importers:
       '@fxstudio/fxcore-core':
         specifier: workspace:*
         version: link:../fxcore-core
+
+  packages/player:
+    dependencies:
+      '@fxstudio/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/programmers:
     dependencies:

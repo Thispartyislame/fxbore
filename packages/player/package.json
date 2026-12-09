@@ -1,0 +1,16 @@
+{
+  "name": "@fxstudio/player",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A4: the client test player, one self-contained HTML file (ADR-027).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fxstudio/contracts": "workspace:*"
+  }
+}
