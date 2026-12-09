@@ -1,0 +1,76 @@
+name: Player browsers
+# The client test player (ADR-027) in the browsers clients use, on Windows and macOS: Chrome, Edge, Firefox,
+# WebKit (Playwright), and the real Safari app (WebDriver). Each opens the player file from disk.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'ci/player-browsers']
+    paths:
+      - 'packages/player/**'
+      - 'packages/audio/**'
+      - 'packages/fxcore-core/**'
+      - 'apps/desktop/e2e/player.spec.ts'
+      - 'apps/desktop/playwright.player-browsers.config.ts'
+      - 'apps/desktop/scripts/safari-player-check.py'
+      - '.github/workflows/player-browsers.yml'
+jobs:
+  playwright:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            projects: chrome,msedge,firefox
+          - os: macos-latest
+            projects: chrome,firefox,webkit
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Chrome and Edge are the runners' installed browsers (channel); Firefox and WebKit are Playwright's.
+      - run: pnpm --filter @fxstudio/desktop exec playwright install firefox webkit
+      - name: Player tests
+        working-directory: apps/desktop
+        env:
+          PLAYER_PROJECTS: ${{ matrix.projects }}
+        run: pnpm exec playwright test -c playwright.player-browsers.config.ts --reporter=list
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: player-browsers-${{ matrix.os }}
+          path: apps/desktop/player-browsers-results.json
+  safari:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Write the player file
+        working-directory: apps/desktop
+        env:
+          PLAYER_PROJECTS: chromium
+          PLAYER_FIXTURE_OUT: ${{ runner.temp }}/client-player.html
+        run: |
+          pnpm exec playwright install chromium
+          pnpm exec playwright test -c playwright.player-browsers.config.ts -g "real-Safari" --reporter=list
+          ls -l "$PLAYER_FIXTURE_OUT"
+      - name: Real Safari
+        run: |
+          sudo safaridriver --enable
+          python3 -m pip install --quiet selenium
+          python3 apps/desktop/scripts/safari-player-check.py "${{ runner.temp }}/client-player.html" safari-out
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: player-safari
+          path: safari-out

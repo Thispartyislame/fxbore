@@ -6,7 +6,7 @@
  * Chromium's fake capture device stands in for an audio interface: input 1 plays a 1 kHz tone at −6 dBFS,
  * input 2 a 440 Hz tone at −20 dBFS (as live-guitar.spec.ts).
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -48,18 +48,36 @@ function wav(name: string, seconds: number, channels: Array<{ hz: number; db: nu
   return file;
 }
 
+// Fake capture device and autoplay, per browser engine. Chromium (Chrome, Edge): a WAV as the interface.
+// Firefox: its built-in fake tone. WebKit has no fake device: the live guitar test is skipped there.
+const FAKE_WAV = wav('fake-interface.wav', 4, [
+  { hz: 1000, db: -6 },
+  { hz: 440, db: -20 },
+]);
 test.use({
-  launchOptions: {
-    args: [
-      '--use-fake-ui-for-media-stream',
-      '--use-fake-device-for-media-stream',
-      `--use-file-for-fake-audio-capture=${wav('fake-interface.wav', 4, [
-        { hz: 1000, db: -6 },
-        { hz: 440, db: -20 },
-      ])}`,
-      '--autoplay-policy=no-user-gesture-required',
-    ],
-  },
+  launchOptions: [
+    async ({ browserName }, use) => {
+      if (browserName === 'chromium')
+        await use({
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+            `--use-file-for-fake-audio-capture=${FAKE_WAV}`,
+            '--autoplay-policy=no-user-gesture-required',
+          ],
+        });
+      else if (browserName === 'firefox')
+        await use({
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+            'media.autoplay.default': 0,
+          },
+        });
+      else await use({});
+    },
+    { scope: 'worker' },
+  ],
 });
 
 /**
@@ -163,6 +181,10 @@ async function playSine(page: Page) {
 }
 
 test('a Gain patch plays at the level the app measures (within 0.5 dB)', async ({ page, context }) => {
+  test.skip(
+    !!process.env.PLAYER_BROWSERS,
+    'needs the app (dev server); the browsers run covers the player alone',
+  );
   // In the app: Input -> Gain (-6 dB) -> Output Left, a steady -12 dBFS tone.
   await buildInputGainOutput(page);
   await page.getByTestId('node-gain-1').click();
@@ -335,7 +357,14 @@ test("the client's own audio file plays through the pedal", async ({ page }) => 
   expect(level).toBeLessThan(-5.4);
 });
 
-test('live guitar from an audio interface: pick it, see the level, hear it', async ({ page }) => {
+test('live guitar from an audio interface: pick it, see the level, hear it', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'only Chromium can play a WAV as a fake interface; see the next test',
+  );
   await openPlayer(page, potPlayer());
   await page.getByTestId('tab-live').click();
   await expect(page.getByTestId('live-headphones')).toContainText('Use headphones');
@@ -409,4 +438,29 @@ test('the pedal fits a 1280 x 720 window without scrolling', async ({ page }) =>
   }
   const foot = (await page.getByTestId('footswitch').boundingBox())!;
   expect(foot.y + foot.height).toBeLessThanOrEqual(720);
+});
+
+test('live guitar opens an input in every browser that has a fake one (Firefox too)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'WebKit has no fake capture device: real Safari is checked by hand');
+  await openPlayer(page, potPlayer());
+  await page.getByTestId('tab-live').click();
+  const device = page.getByTestId('live-device');
+  await expect(device.locator('option')).not.toHaveCount(1);
+  const first = await device.locator('option').nth(1).getAttribute('value');
+  await device.selectOption(first!);
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('play')).toHaveText('■ Stop');
+  await page.waitForTimeout(800);
+  const level = await outMedian(page.getByTestId('in-meter'));
+  console.log(`${browserName} live input: ${level} dBFS`);
+  expect(level).toBeGreaterThan(-60);
+});
+
+/** CI (player-browsers workflow): write a player file for the real-Safari check, which WebDriver opens. */
+test('writes a player file for the real-Safari check', async () => {
+  test.skip(!process.env.PLAYER_FIXTURE_OUT, 'only when PLAYER_FIXTURE_OUT is set');
+  writeFileSync(process.env.PLAYER_FIXTURE_OUT!, readFileSync(potPlayer()));
 });
