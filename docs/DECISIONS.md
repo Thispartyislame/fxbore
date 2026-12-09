@@ -343,15 +343,15 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 From now on, the graph lowering ends every program with a bypass on each Output:
 
 - `out = dry + g · (wet − dry)`, where dry is the chip input of the same channel (IN0 for Left, IN1 for Right), read directly. It does not depend on any Input block in the graph.
-- `g` follows ENABLEDB through a one-pole whose 10–90 % rise is 5 ms, so switching does not click.
+- The fade follows ENABLEDB through two equal one-poles in a row (`emitEase`, blocks/shared/ease.ts) whose combined 10–90 % rise is 5 ms, so switching does not click. A single one-pole starts with a sudden change of slope: A2 measured 36× the clean signal's largest second difference at 82 Hz with one, and 1.65× with two. The code computes `out = wet − h·wet + h·dry` with h = 1 − g, so a pedal that is on outputs exactly what it did before, and no difference that could overflow is formed.
 - `g` is preset to 1 in the header, so the program starts "on".
 
 This adds a few instructions per Output and one persistent register per program; that resource change is accepted here (§5 gate 6). There are no trails yet: delays and reverbs stop when the pedal is bypassed.
 
-**Square tremolo.** Square used to switch the volume within one sample. On a sustained note that is a click at every edge, which Steve heard. The square's gain now moves through a one-pole with a 2 ms 10–90 % rise:
+**Square tremolo.** Square used to switch the volume within one sample. On a sustained note that is a click at every edge, which Steve heard. The square's gain now moves through the same two-stage ease with a 2 ms 10–90 % rise:
 
-- At 220 Hz, the edge's largest second difference fell from 35× to 1.6× that of the clean signal.
+- The edge's largest second difference, against the clean note's, fell from 35–1206× to 1.3–2.4× at 220 Hz (LFO at 3, 5 and 7.3 Hz) and from about 8550× to 11× at 82 Hz. On a low note, a 2 ms edge bends the wave more than the note does on its own.
 - The off half at 100 % depth settles below −150 dB.
-- This costs +4 instructions and +2 registers on the fixed-depth path. The rule that full depth is exactly silent becomes "below −150 dB once settled".
+- Fixed-depth Square went from 5–6 to 14 instructions; the declared worst case is now 34 instructions and 6 core registers (was 28 / 4). The bypass costs 12 instructions once plus 6 per channel. The largest recipe went from 127 to 161 instructions (the limit is 1024), and each lesson patch grows by 24. The rule that full depth is exactly silent becomes "below −150 dB once settled".
 
-**UNVERIFIED.** Whether a given pedal also has a relay or hardware true bypass on its footswitch. If it does, the program's bypass is never heard there, but it does no harm. This is on the questions list for Steve.
+**UNVERIFIED.** That ENABLEDB reads 1 while the pedal is on: the pin is "Enable/nBypass" with a pull-up (DS_V1 p.4), and p.18 only says "debounced level". Also whether a given pedal also has a relay or hardware true bypass on its footswitch. If it does, the program's bypass is never heard there, but it does no harm. This is on the questions list for Steve.

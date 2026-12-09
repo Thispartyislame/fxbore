@@ -151,7 +151,7 @@ describe('Awkward Teen Phase', () => {
     expect(20 * Math.log10(hi / Math.max(lo, 1e-9))).toBeGreaterThan(30);
   });
 
-  it('Switch 1 on: a hard square tremolo, silent about half the time and full level the rest', () => {
+  it('Switch 1 on: a square tremolo, silent about half the time and full level the rest', () => {
     const { l } = render(g(), x, POTS, [true, false, false, false, false]);
     const off = render(g(), x, POTS, [false, false, false, false, false]).l;
     // Count samples that are silent (< -100 dBFS) where the phaser alone is clearly sounding.
@@ -166,7 +166,9 @@ describe('Awkward Teen Phase', () => {
     }
     expect(silent / n).toBeGreaterThan(0.4);
     expect(silent / n).toBeLessThan(0.6);
-    expect((silent + same) / n).toBeGreaterThan(0.99);
+    // The rest are the eased edges (2 ms 10-90 %, ADR-028), counted until the fade is below -100 dBFS:
+    // measured 4.5 % of samples.
+    expect((silent + same) / n).toBeGreaterThan(0.93);
   });
 
   it('Switch 2 (fast) and Switch 3 (8 stages) each change the sound', () => {

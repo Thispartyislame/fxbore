@@ -98,7 +98,7 @@ test('Home lists Awkward Teen Phase; Open asks "Save first?", loads it, plays it
   );
   expect(off.max).toBeGreaterThan(-30);
 
-  // Pot 4 (tremolo depth) all the way up, then Switch 1 on: the hard on/off tremolo chops the sound, so the
+  // Pot 4 (tremolo depth) all the way up, then Switch 1 on: the square tremolo chops the sound, so the
   // quietest readings drop far below anything the phaser alone does.
   await page.getByTestId('knob-3').focus();
   await page.keyboard.press('End');
