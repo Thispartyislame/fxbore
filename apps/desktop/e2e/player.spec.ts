@@ -174,6 +174,33 @@ async function settledEars(page: Page): Promise<[number, number]> {
   return best;
 }
 
+/** When a test fails in the cross-browser run, say what the page itself said and what made it tall. */
+test.afterEach(async ({ page }, info) => {
+  if (!process.env.PLAYER_BROWSERS || info.status === info.expectedStatus) return;
+  const said = await page
+    .evaluate(() => {
+      const text = (id: string) => document.getElementById(id)?.textContent?.trim() ?? '';
+      const tall = [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => el.offsetParent !== null && el.children.length === 0)
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .sort((a, b) => b.r.bottom - a.r.bottom)
+        .slice(0, 6)
+        .map(
+          ({ el, r }) =>
+            `${el.tagName.toLowerCase()}#${el.id}.${el.className} y=${Math.round(r.top)}..${Math.round(r.bottom)}`,
+        );
+      return {
+        status: text('status'),
+        liveProblem: text('live-problem'),
+        unsupported: text('unsupported'),
+        scrollHeight: document.documentElement.scrollHeight,
+        lowest: tall,
+      };
+    })
+    .catch((e: unknown) => ({ error: String(e) }));
+  console.log(`[${info.project.name}] page said:`, JSON.stringify(said, null, 1));
+});
+
 async function playSine(page: Page) {
   await page.getByTestId('builtin').selectOption('test:sine');
   await page.getByTestId('play').click();
@@ -438,6 +465,22 @@ test('the pedal fits a 1280 x 720 window without scrolling', async ({ page }) =>
   }
   const foot = (await page.getByTestId('footswitch').boundingBox())!;
   expect(foot.y + foot.height).toBeLessThanOrEqual(720);
+});
+
+test('a blocked audio interface explains itself and the page still fits 1280 x 720', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // As a browser does when the client said no to the microphone prompt.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.enumerateDevices = () => Promise.resolve([]);
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+  });
+  await openPlayer(page, potPlayer());
+  await page.getByTestId('tab-live').click();
+  await expect(page.getByTestId('live-problem')).toHaveAttribute('data-code', 'permission-denied');
+  await expect(page.getByTestId('live-problem')).toContainText('Privacy');
+  await expect(page.getByTestId('in-meter')).toBeHidden();
+  const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(scroll).toBeLessThanOrEqual(720);
 });
 
 test('live guitar opens an input in every browser that has a fake one (Firefox too)', async ({

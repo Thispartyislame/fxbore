@@ -735,13 +735,25 @@ function buildFile(): void {
 // ---------------------------------------------------------------------------------------------------------
 // Live guitar
 
+/** Only to word help for the computer in front of the client; nothing changes how the pedal runs. */
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+const ON_MAC = /Macintosh|Mac OS X/.test(UA);
+const BROWSER = /Edg\//.test(UA)
+  ? 'Microsoft Edge'
+  : /Firefox\//.test(UA)
+    ? 'Firefox'
+    : /Chrome\//.test(UA)
+      ? 'Google Chrome'
+      : /Safari\//.test(UA)
+        ? 'Safari'
+        : 'your browser';
+
 const hasMic = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 let devicesListed = false;
 let listing = false;
 
 const LIVE_TEXT: Record<LiveInputErrorCode | 'lost', string> = {
-  'permission-denied':
-    'The browser wasn’t allowed to use your audio interface. Click the microphone or lock icon in the address bar, choose Allow for the microphone, then press Look for inputs. (Browsers call every audio input a microphone.) If that doesn’t help, your computer may block it: on Windows, Settings → Privacy & security → Microphone; on a Mac, System Settings → Privacy & Security → Microphone. Turn it on for Chrome or Edge.',
+  'permission-denied': `The browser wasn’t allowed to use your audio interface (browsers call every input a microphone). Allow the microphone for this page, then press Look for inputs. Still blocked? Open ${ON_MAC ? 'System Settings → Privacy & Security → Microphone' : 'Settings → Privacy & security → Microphone'} and turn it on for ${BROWSER}.`,
   'not-found':
     'Your audio interface wasn’t found. Check that it is plugged in and switched on, then press Look for inputs and pick it again.',
   busy: 'Your audio interface is there, but it couldn’t be started. Close other programs that use sound (music players, video calls, recording software), or unplug it and plug it back in. Then press Look for inputs.',
@@ -755,6 +767,8 @@ function showLiveProblem(text: string | null): void {
   const el = $('live-problem');
   el.textContent = text ?? '';
   el.hidden = !text;
+  // With no input there's no level to show: give the message the meter's room, so the page still fits.
+  $('in-meter').hidden = !!text;
 }
 function liveProblem(code: LiveInputErrorCode | 'lost' | null): void {
   showLiveProblem(code ? LIVE_TEXT[code] : null);

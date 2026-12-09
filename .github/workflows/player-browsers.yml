@@ -44,7 +44,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: player-browsers-${{ matrix.os }}
-          path: apps/desktop/player-browsers-results.json
+          path: |
+            apps/desktop/player-browsers-results.json
+            apps/desktop/test-results/
   safari:
     runs-on: macos-latest
     steps:
@@ -67,8 +69,9 @@ jobs:
       - name: Real Safari
         run: |
           sudo safaridriver --enable
-          python3 -m pip install --quiet selenium
-          python3 apps/desktop/scripts/safari-player-check.py "${{ runner.temp }}/client-player.html" safari-out
+          python3 -m venv "${{ runner.temp }}/venv"
+          "${{ runner.temp }}/venv/bin/pip" install --quiet selenium
+          "${{ runner.temp }}/venv/bin/python" apps/desktop/scripts/safari-player-check.py "${{ runner.temp }}/client-player.html" safari-out
       - if: always()
         uses: actions/upload-artifact@v7
         with:

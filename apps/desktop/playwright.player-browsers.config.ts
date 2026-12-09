@@ -20,7 +20,7 @@ export default defineConfig({
   testMatch: 'player.spec.ts',
   timeout: 60_000,
   reporter: [['list'], ['json', { outputFile: 'player-browsers-results.json' }]],
-  use: { trace: 'off', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  use: { trace: 'off', screenshot: 'only-on-failure', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   projects: all
     .filter((p) => pick.includes(p.name))
     .map((p) => ({ ...p, use: { ...p.use, viewport: { width: 1440, height: 900 } } })),
