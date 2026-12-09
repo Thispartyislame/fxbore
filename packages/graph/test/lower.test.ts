@@ -3,6 +3,8 @@ import type { IRLine, PatchGraph } from '@fxstudio/contracts';
 import { S15_MAX } from '@fxstudio/blocks';
 import {
   addNode,
+  BYPASS_EASE_SYM,
+  BYPASS_SYM,
   connect,
   createGraph,
   dbToRatio,
@@ -194,6 +196,9 @@ describe('lower', () => {
     expect(ir.presets).toEqual([
       { sym: 'out::in.l.zero', value: 0, format: 'S.31' },
       { sym: 'out::in.r.zero', value: 0, format: 'S.31' },
+      // ADR-028: every program with an Output gets the footswitch bypass registers, starting on (0 = not bypassed).
+      { sym: BYPASS_EASE_SYM, value: 0, format: 'S.31' },
+      { sym: BYPASS_SYM, value: 0, format: 'S.31' },
     ]);
   });
 
@@ -242,6 +247,8 @@ describe('lower', () => {
     expect(lfo.ir.instances[0]!.blockType).toBe('control.lfo');
     expect(lfo.ir.presets).toEqual([
       { sym: 'gain#amount::lfo.F', value: (2 * Math.PI * 3) / 48000, format: 'S.31' },
+      { sym: BYPASS_EASE_SYM, value: 0, format: 'S.31' }, // ADR-028
+      { sym: BYPASS_SYM, value: 0, format: 'S.31' },
     ]);
   });
 

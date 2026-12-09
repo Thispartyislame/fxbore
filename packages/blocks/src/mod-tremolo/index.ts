@@ -56,21 +56,22 @@ export const modTremolo: BlockDef = {
       default: 'sine',
       options: [
         { value: 'sine', label: 'Smooth (sine)' },
-        { value: 'square', label: 'Square (hard on/off)' },
+        { value: 'square', label: 'Square (fast on/off)' },
       ],
       bindable: true,
       docs: {
-        what: 'How the volume moves: a smooth wave up and down, or a hard chop between two levels.',
+        what: 'How the volume moves: a smooth wave up and down, or a quick chop between two levels.',
         low: 'Smooth (sine): the volume glides down and back up, a soft, wavy pulse.',
         mid: 'Put Shape on a switch to flip between a soft pulse and a hard chop while you play.',
-        high: 'Square (hard on/off): the sound is full for half of each beat and cut for the other half. At 100% Depth it stops dead, like flicking a switch on and off very fast.',
+        high: 'Square (fast on/off): the sound is full for half of each beat and cut for the other half. At 100% Depth it goes silent, like flicking a switch on and off very fast. Each change takes about 2 thousandths of a second, so it chops without clicking.',
         sensibleRange:
           'Smooth for a vintage amp feel; Square with Depth near 100% for a choppy, stuttering rhythm.',
       },
     },
   ],
-  // Unbound: 7 (Smooth) or 5-6 (Square) instructions. Shape on a control computes both: up to 28 with Speed and Depth bound too, 4 registers (Square with Depth on a control is exact silence at full, +3 and +1 register).
-  cost: { instructions: 28, coreRegs: 4, sineLfos: 1 },
+  // Unbound: 7 (Smooth) or 14 (Square: the 2 ms edge easing is 8 of them) instructions. Shape on a control computes
+  // both: up to 34 with Speed and Depth bound too, 6 registers (ADR-028).
+  cost: { instructions: 34, coreRegs: 6, sineLfos: 1 },
   codegen,
   docs: {
     oneLiner: 'Makes the volume pulse up and down, like a fast wobbling volume knob.',
@@ -88,16 +89,17 @@ export const modTremolo: BlockDef = {
         'An LFO (low-frequency oscillator) is a slow wave that goes up and down a few times per second. This ' +
         'block uses the wave to turn the volume down a little and back up again, over and over. Depth sets how ' +
         'far down it goes; Speed sets how fast the wave moves. Shape Square only looks at whether the wave is ' +
-        'below or above the middle: below, the volume drops by Depth; above, it is full. That makes a hard ' +
-        'on/off chop with the off and on halves exactly the same length.',
+        'below or above the middle: below, the volume drops by Depth; above, it is full. That makes an on/off ' +
+        'chop with the off and on halves the same length. Each jump is smoothed over about 2 milliseconds, ' +
+        'because a volume change that happens all at once is heard as a click.',
       diagram:
         'LFO wave -> (smooth, or square: below the middle?) -> (depth) -> volume;  In -> (x volume) -> Out',
     },
     commonMistakes: [
       'Depth at 0% and wondering why nothing happens.',
       'A very high Speed with full Depth can sound like a buzzing or ringing tone instead of a pulse.',
-      'Square at 100% Depth on a sustained note can click a little at each edge: the cut is instant. A lower ' +
-        'Depth or Smooth shape softens it.',
+      'Expecting Square to cut in an instant. Each on/off change is smoothed over about 2 milliseconds so it ' +
+        "doesn't click. At very high Speed the chop starts to sound rounder for that reason.",
     ],
     related: { blocks: ['control.lfo', 'util.gain'], lessons: ['u2-l1-tremolo'] },
   },

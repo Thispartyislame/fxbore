@@ -30,6 +30,8 @@ import {
   normalizeBound,
   paramScale,
   S15_MAX,
+  easeK,
+  emitEase,
   TAP_LED_LONGEST_MS,
   TAP_TIMEOUT_FACTOR,
   tapScale,
@@ -418,6 +420,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   }
 
   raiseMaxTempo(instances, work, g.globals.sampleRate, diagnostics, presets);
+  addBypass(instances, presets, g.globals.sampleRate);
 
   return {
     ir: { ...header, instances, presets },
@@ -487,6 +490,94 @@ function raiseMaxTempo(
     comment: `Tap tempo: wait up to ${need} samples between taps (MAXTEMPO, set in the header)`,
   });
   presets.push({ sym: MAXTEMPO_PRESET_SYM, value: need, format: 'int' });
+}
+
+/** How long the footswitch takes to fade between the effect and the clean input, 10 % to 90 % (ADR-028). */
+export const BYPASS_FADE_MS = 5;
+/** Coefficient of each of the two one-poles (emitEase) whose 10-90 % time is BYPASS_FADE_MS. */
+export function bypassK(fs: number): number {
+  return easeK(BYPASS_FADE_MS, fs);
+}
+/** The register that holds how far the pedal is bypassed (0 = effect, about 1.0 = clean). '#' keeps it apart. */
+export const BYPASS_SYM = `${HIDDEN_SEP}bypass::amount`;
+/** The first of the two easing stages in front of BYPASS_SYM. */
+export const BYPASS_EASE_SYM = `${HIDDEN_SEP}bypass::ease`;
+const OUT_TO_IN: Record<string, string> = { OUT0: 'IN0', OUT1: 'IN1' }; // IS p.40: IN0/IN1 SFRs 0/1, OUT0/OUT1 4/5
+
+/**
+ * ADR-028: the footswitch (ENABLE pin) is only an input the program reads, SWITCH bit 15 ENABLEDB, "ENABLE pin
+ * debounced level" (DS_V1 p.18). Nothing bypasses the chip by itself, so every Output block's write to OUT0/OUT1
+ * becomes a crossfade between the effect (wet) and the chip input of the same channel (dry: IN0 for left, IN1 for
+ * right, read directly so it doesn't depend on an Input block):
+ *   out = wet - h * wet + h * dry
+ * h is how far the pedal is bypassed (h = 1 - g in ADR-028's terms). Once per program, before the first Output, the
+ * target (0 while on, 0x7FFFFFFF while off) eases into h through two one-poles in a row, 10-90 % in BYPASS_FADE_MS
+ * (emitEase in @fxstudio/blocks). A single one-pole, as ADR-028 first said, starts with a sudden change of slope that
+ * measured up to 36x the second difference of a clean low note; two in a row start and end gently.
+ *   CPY_CS ACC32, SWITCH     (IS p.23; SWITCH is SFR 9, IS p.40)
+ *   ANDI ACC32, 0x8000       (IS p.31)  ENABLEDB, bit 15 (DS_V1 p.18)
+ *   XORI ACC32, 0x8000       (IS p.31)  set while the pedal is off
+ *   SLS ACC32, 16            (IS p.16)  0x8000 << 16 overflows and saturates to 0x7FFFFFFF; 0 stays 0: the target
+ *   emitEase, 8 instructions  -> h (two persistent registers, both preset to 0 in the header, .CREG IS p.45, so the
+ *                                program starts on)
+ * The multiplies keep the 32 MSBs (IS p.20-21; floor in our emulator), so h falls all the way to exactly 0 while the
+ * pedal is on, and every Output then writes the effect bit for bit as before. While off, h settles a few dozen
+ * steps below 0x7FFFFFFF: a few 1e-8 of the effect still leak through (measured about -147 dB).
+ * Per channel (wet in register w). The dry part is multiplied on its own, so nothing overflows, as wet - dry could:
+ *   MULTRR w, h; SUBS w, ACC32; CPY_CC t, ACC32   (IS p.20, p.15, p.23)  t = wet - h * wet
+ *   CPY_CS ACC32, INn; MULTRR ACC32, h            (IS p.23, p.20)        h * dry
+ *   ADDS ACC32, t; CPY_SC OUTn, ACC32             (IS p.15, p.24)
+ * Cost: 12 instructions once, 7 per channel instead of 1, two persistent and one temporary core register.
+ * UNVERIFIED: that ENABLEDB reads 1 while the pedal is on (DS_V1 p.18 gives only "debounced level"), and whether a
+ * given pedal also has a relay or true bypass; if it does, this bypass is never heard but does no harm.
+ */
+function addBypass(instances: IRInstance[], presets: IRPreset[], fs: number): void {
+  const h: Operand = { sym: BYPASS_SYM };
+  const acc: Operand = { phys: 'ACC32' };
+  let first = true;
+  for (const inst of instances) {
+    if (inst.blockType !== 'io.output') continue;
+    const code: IRInstance['code'] = [];
+    const tSym = `${inst.nodeId}::bypass.wetpart`;
+    const t: Operand = { sym: tSym };
+    const op = (o: string, ...args: Operand[]) => code.push({ op: o, args: args.map((a) => ({ ...a })) });
+    for (const line of inst.code) {
+      const dst = 'op' in line && line.op === 'cpy_sc' ? line.args[0] : undefined;
+      const dry = dst && 'phys' in dst ? OUT_TO_IN[dst.phys] : undefined;
+      if (!('op' in line) || !dst || !dry) {
+        code.push(line);
+        continue;
+      }
+      const wet = line.args[1]!;
+      if (first) {
+        first = false;
+        for (const sym of [BYPASS_EASE_SYM, BYPASS_SYM]) {
+          inst.resources.push({ sym, cls: 'coreReg', lifetime: 'persistent' });
+          presets.push({ sym, value: 0, format: ZERO_PRESET_FORMAT });
+        }
+        code.push({ comment: 'Footswitch: fade toward the clean input while the pedal is off (ENABLE)' });
+        op('cpy_cs', acc, { phys: 'SWITCH' });
+        op('andi', acc, { imm: 0x8000 });
+        op('xori', acc, { imm: 0x8000 });
+        op('sls', acc, { imm: 16 });
+        emitEase(op, { sym: BYPASS_EASE_SYM }, h, bypassK(fs));
+      }
+      if (!inst.resources.some((r) => r.sym === tSym)) {
+        inst.resources.push({ sym: tSym, cls: 'coreReg', lifetime: 'sample' });
+      }
+      code.push({
+        comment: `${dry === 'IN0' ? 'Left' : 'Right'}: the effect, or the clean input (${dry}) while off`,
+      });
+      op('multrr', wet, h);
+      op('subs', wet, acc);
+      op('cpy_cc', t, acc);
+      op('cpy_cs', acc, { phys: dry });
+      op('multrr', acc, h);
+      op('adds', acc, t);
+      op('cpy_sc', dst, acc);
+    }
+    inst.code = code;
+  }
 }
 
 /** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */

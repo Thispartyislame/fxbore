@@ -11985,7 +11985,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "op": "cpy_sc",
     },
     {
-      "comment": "Tremolo: shape from control, smooth (sine) or square (hard on/off)",
+      "comment": "Tremolo: shape from control, smooth (sine) or square (fast on/off)",
     },
     {
       "args": [
@@ -12067,14 +12067,6 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
-          "phys": "ACC32",
-        },
-      ],
-      "op": "inv",
-    },
-    {
-      "args": [
-        {
           "sym": "n::squaredepth",
         },
         {
@@ -12111,7 +12103,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "sym": "n::in.in",
+          "sym": "n::squaredepth",
         },
       ],
       "op": "and",
@@ -12122,18 +12114,98 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "sym": "n::squaredepth",
+          "sym": "n::squareease",
         },
       ],
-      "op": "multrr",
+      "op": "subs",
     },
     {
       "args": [
         {
           "phys": "ACC32",
         },
+        {
+          "imm": 0.03437346089292259,
+        },
       ],
-      "op": "neg",
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::squareease",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::squareease",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::squaregain",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.03437346089292259,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::squaregain",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::squaregain",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::in.in",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "multrr",
     },
     {
       "args": [
@@ -12263,6 +12335,16 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "sym": "n::shape1",
       "value": 0,
     },
+    {
+      "format": "S.31",
+      "sym": "n::squareease",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "n::squaregain",
+      "value": 0,
+    },
   ],
   "resources": [
     {
@@ -12279,6 +12361,16 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::square",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::squareease",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::squaregain",
     },
     {
       "cls": "coreReg",

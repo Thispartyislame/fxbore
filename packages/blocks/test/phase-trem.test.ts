@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS } from '../src/index.ts';
 import { phaserRateShift } from '../src/mod-phaser/codegen.ts';
-import { SQUARE_FULL_SCALE } from '../src/mod-tremolo/codegen.ts';
+import { SQUARE_FULL_SCALE, squareEdgeK } from '../src/mod-tremolo/codegen.ts';
 import { ops, run } from './fakeCtx.ts';
 
 const phaser = BLOCKS.get('mod.phaser')!;
@@ -11,6 +11,8 @@ const tremolo = BLOCKS.get('mod.tremolo')!;
 const lfoF = (hz: number) => (2 * Math.PI * hz) / 48000;
 const count = (xs: string[], op: string) => xs.filter((x) => x === op).length;
 const ACC = { phys: 'ACC32' };
+/** emitEase: two one-poles in a row (shared/ease.ts). */
+const EASE = ['subs', 'multri', 'adds', 'cpy_cc', 'subs', 'multri', 'adds', 'cpy_cc'];
 
 describe('mod.phaser: 8 stages', () => {
   it('8 fixed stages: 8 all-pass pairs on 8 MREGs, no choice code', () => {
@@ -96,39 +98,43 @@ describe('mod.tremolo: Shape', () => {
     ]);
   });
 
-  it('Square: the LFO sign as a mask (SRA 31), AND with the input, depth, subtract', () => {
-    expect(ops(run(tremolo, { shape: 'square', depth: 60 }).lines)).toEqual([
-      'cpy_cs',
-      'sra',
-      'and',
-      'multri',
-      'subs',
-      'cpy_cc',
-    ]);
+  it('Square: the LFO sign as a mask (SRA 31), AND with the exact depth pattern, eased, times the input', () => {
+    const r = run(tremolo, { shape: 'square', depth: 60 });
+    expect(ops(r.lines)).toEqual(['cpy_cs', 'sra', 'and', ...EASE, 'multrr', 'subs', 'cpy_cc']);
+    // The off level's depth is a header preset of its exact bit pattern; the two easing stages start at 0.
+    expect(r.presets).toContainEqual({
+      sym: 'n::squaredepth',
+      value: Math.trunc(0.6 * 0x7fffffff),
+      format: 'int',
+    });
+    expect(r.presets).toContainEqual({ sym: 'n::squareease', value: 0, format: 'S.31' });
+    expect(r.presets).toContainEqual({ sym: 'n::squaregain', value: 0, format: 'S.31' });
+    // Each stage: k for a 2 ms 10-90 % edge (two one-poles in a row), within S.15.
+    const k = r.lines
+      .filter((l) => 'op' in l && l.op === 'multri')
+      .map((l) => (l as { args: Array<{ imm?: number }> }).args[1]!.imm!);
+    expect(k).toEqual([squareEdgeK(48000), squareEdgeK(48000)]);
+    expect(k[0]).toBeGreaterThan(0.01);
+    expect(k[0]).toBeLessThan(0.05);
   });
 
-  it('Square at a fixed 100%: no depth multiply, so the off half is exactly in - in = 0', () => {
-    expect(ops(run(tremolo, { shape: 'square', depth: 100 }).lines)).toEqual([
-      'cpy_cs',
-      'sra',
-      'and',
-      'subs',
-      'cpy_cc',
-    ]);
+  it('Square at a fixed 100%: the target is 0x7FFFFFFF, no depth multiply', () => {
+    const r = run(tremolo, { shape: 'square', depth: 100 });
+    expect(ops(r.lines)).toEqual(['cpy_cs', 'sra', 'and', ...EASE, 'multrr', 'subs', 'cpy_cc']);
+    expect(r.presets).toContainEqual({ sym: 'n::squaredepth', value: 0x7fffffff, format: 'int' });
   });
 
-  it('Square with Depth on a control: the depth saturates at full, so the off half is exactly in - in', () => {
+  it('Square with Depth on a control: the depth saturates at full, then the target is eased the same way', () => {
     const r = run(tremolo, { shape: 'square' }, ['depth']);
     expect(ops(r.lines)).toEqual([
       'multri',
       'sls',
-      'inv',
       'cpy_cc',
       'cpy_cs',
       'sra',
       'and',
+      ...EASE,
       'multrr',
-      'neg',
       'subs',
       'cpy_cc',
     ]);
@@ -136,6 +142,8 @@ describe('mod.tremolo: Shape', () => {
       op: 'multri',
       args: [{ sym: 'n::param.depth' }, { imm: SQUARE_FULL_SCALE }],
     });
+    // The mask picks the saturated depth itself: no 0x7FFFFFFF register and no multiply.
+    expect(r.lines).toContainEqual({ op: 'and', args: [ACC, { sym: 'n::squaredepth' }] });
     // What the official assembler makes of the immediate (truncation, ADR-012): exactly 16392 / 32768.
     expect(Math.floor(Math.trunc(SQUARE_FULL_SCALE * (2 ** 31 - 1)) / 65536)).toBe(16392);
     // The top of a pot (4095/4096) times 1 + 2^-11 passes 1.0, so SLS saturates it to full depth.
@@ -148,6 +156,7 @@ describe('mod.tremolo: Shape', () => {
     const o = ops(r.lines);
     expect(count(o, 'xor')).toBe(2);
     expect(count(o, 'and')).toBe(2); // the square mask and the pick
-    expect(r.resources.filter((x) => x.cls === 'coreReg')).toHaveLength(2);
+    // zone mask, kept square term, the saturated depth and the square's two easing stages
+    expect(r.resources.filter((x) => x.cls === 'coreReg')).toHaveLength(5);
   });
 });
