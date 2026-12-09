@@ -206,7 +206,7 @@ function SendToClient({ recipe }: { recipe: Recipe | undefined }) {
       >
         Send to a client…
       </button>
-      <span id="send-client-why" className="pedal-note" data-testid="send-client-why">
+      <span id="send-client-why" className="send-client-why" data-testid="send-client-why">
         {why ?? 'A test player file: they open it in their browser, no install.'}
       </span>
       <SendToClientDialog open={open} onClose={() => setOpen(false)} recipe={recipe} />
