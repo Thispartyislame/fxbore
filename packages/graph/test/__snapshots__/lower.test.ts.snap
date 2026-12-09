@@ -214,15 +214,288 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           "comment": "Output: write left and right audio out",
         },
         {
+          "comment": "Footswitch: fade toward the clean input while the pedal is off (ENABLE)",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "SWITCH",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 32768,
+            },
+          ],
+          "op": "andi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 32768,
+            },
+          ],
+          "op": "xori",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 16,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::amount",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "Left: the effect, or the clean input (IN0) while off",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain::out.out",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "gain::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.wetpart",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "IN0",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "out::bypass.wetpart",
+            },
+          ],
+          "op": "adds",
+        },
+        {
           "args": [
             {
               "phys": "OUT0",
             },
             {
-              "sym": "gain::out.out",
+              "phys": "ACC32",
             },
           ],
           "op": "cpy_sc",
+        },
+        {
+          "comment": "Right: the effect, or the clean input (IN1) while off",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.r",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "in::out.r",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.wetpart",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "IN1",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "out::bypass.wetpart",
+            },
+          ],
+          "op": "adds",
         },
         {
           "args": [
@@ -230,20 +503,47 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
               "phys": "OUT1",
             },
             {
-              "sym": "in::out.r",
+              "phys": "ACC32",
             },
           ],
           "op": "cpy_sc",
         },
       ],
       "nodeId": "out",
-      "resources": [],
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#bypass::ease",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#bypass::amount",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "out::bypass.wetpart",
+        },
+      ],
       "title": "Output",
     },
   ],
   "irVersion": 1,
   "name": "First sound",
-  "presets": [],
+  "presets": [
+    {
+      "format": "S.31",
+      "sym": "#bypass::ease",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "#bypass::amount",
+      "value": 0,
+    },
+  ],
   "sampleRate": 48000,
 }
 `;
@@ -1311,15 +1611,288 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "comment": "Output: write left and right audio out",
         },
         {
+          "comment": "Footswitch: fade toward the clean input while the pedal is off (ENABLE)",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "SWITCH",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 32768,
+            },
+          ],
+          "op": "andi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 32768,
+            },
+          ],
+          "op": "xori",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 16,
+            },
+          ],
+          "op": "sls",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::amount",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "Left: the effect, or the clean input (IN0) while off",
+        },
+        {
+          "args": [
+            {
+              "sym": "mix::out.out",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "mix::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.wetpart",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "IN0",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "out::bypass.wetpart",
+            },
+          ],
+          "op": "adds",
+        },
+        {
           "args": [
             {
               "phys": "OUT0",
             },
             {
-              "sym": "mix::out.out",
+              "phys": "ACC32",
             },
           ],
           "op": "cpy_sc",
+        },
+        {
+          "comment": "Right: the effect, or the clean input (IN1) while off",
+        },
+        {
+          "args": [
+            {
+              "sym": "mix::out.out",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "sym": "mix::out.out",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.wetpart",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "phys": "IN1",
+            },
+          ],
+          "op": "cpy_cs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "multrr",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "out::bypass.wetpart",
+            },
+          ],
+          "op": "adds",
         },
         {
           "args": [
@@ -1327,14 +1900,30 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "phys": "OUT1",
             },
             {
-              "sym": "mix::out.out",
+              "phys": "ACC32",
             },
           ],
           "op": "cpy_sc",
         },
       ],
       "nodeId": "out",
-      "resources": [],
+      "resources": [
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#bypass::ease",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#bypass::amount",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "out::bypass.wetpart",
+        },
+      ],
       "title": "Output",
     },
   ],
@@ -1365,6 +1954,16 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "format": "int",
       "sym": "MAXTEMPO",
       "value": 192000,
+    },
+    {
+      "format": "S.31",
+      "sym": "#bypass::ease",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "#bypass::amount",
+      "value": 0,
     },
   ],
   "sampleRate": 48000,
