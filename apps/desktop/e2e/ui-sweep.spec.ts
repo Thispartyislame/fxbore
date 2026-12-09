@@ -9,6 +9,7 @@
  * Screens: Home (with Example pedals), the welcome, the editor empty and with Awkward Teen Phase, every bottom
  * tab, the inspector for every block (fixed values, then every setting on a pot, a switch, a wobble and tap
  * tempo, which covers the pot-zone list and the switch off/on menus), the glossary popover, "Save first?",
+ * "Send to a client…",
  * the lessons menu, an open lesson card and the live guitar panel.
  *
  * Set SWEEP_REPORT=<file> to also write every finding (allowed ones too) as JSON.
@@ -212,6 +213,12 @@ for (const size of SIZES) {
         await page.waitForTimeout(300);
         await s.check('editor Awkward Teen Phase');
         await editorTabs(s, 'Awkward Teen Phase');
+        // "Send to a client…" (Simulator tab; editorTabs ends there): the dialog with the recipe's 9 labels.
+        await page.getByTestId('send-client').click();
+        await expect(page.getByTestId('send-client-dialog')).toBeVisible();
+        await s.check('send to a client');
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('send-client-dialog')).toBeHidden();
         for (const node of await page
           .locator('.react-flow__node')
           .evaluateAll((els) => els.map((e) => e.getAttribute('data-id')!))) {

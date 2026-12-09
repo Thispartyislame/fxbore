@@ -51,6 +51,21 @@ describe('saving files', () => {
     }
   });
 
+  it('the client test player: an .html file whose name keeps its spaces', async () => {
+    const { saver, calls } = fakeSaver(async () => null);
+    await saveUserFile('player', 'Awkward Teen Phase - test player', '<!doctype html>', saver, noDownload);
+    expect(calls[0]!.req).toMatchObject({
+      suggestedName: 'Awkward Teen Phase - test player',
+      extension: 'html',
+    });
+    const got: string[] = [];
+    const o = await saveUserFile('player', 'P - test player', '<p>', null, (name, _t, mime) =>
+      got.push(name, mime),
+    );
+    expect(o).toEqual({ how: 'download', fileName: 'P - test player.html' });
+    expect(got).toEqual(['P - test player.html', 'text/html']);
+  });
+
   it('cancelling the dialog writes nothing and says nothing', async () => {
     const { saver } = fakeSaver(async () => null);
     const o = await saveUserFile('project', 'p', '{}', saver, noDownload);

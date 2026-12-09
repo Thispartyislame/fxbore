@@ -1,12 +1,21 @@
 /**
- * Saving the files the user asks for (project, `.fxc`, `.hex`). In the desktop app the OS "Save as…" dialog
+ * Saving the files the user asks for (project, `.fxc`, `.hex`, the client test player). In the desktop app the OS "Save as…" dialog
  * picks the place (A4's `save_text_file` command); in a plain browser, or if the desktop shell has no save
  * dialog, the file is downloaded as before.
  */
 import { createDefaultSaveFile, SAVE_KINDS, type SaveFile } from '../services.ts';
 import { downloadText, safeBaseName } from './download.ts';
 
-export type SaveKind = keyof typeof SAVE_KINDS;
+/**
+ * What the app saves. `player` is the client test player (ADR-027): its name is already file-system safe
+ * (`playerFileBase`, spaces kept), so it isn't squashed to dashes like the others.
+ */
+const KINDS = {
+  ...SAVE_KINDS,
+  player: { extension: 'html', filterName: 'Test player (web page)', title: 'Save the test player' },
+} as const;
+
+export type SaveKind = keyof typeof KINDS;
 
 export type SaveOutcome =
   /** Written through the native dialog, at `path`. */
@@ -22,6 +31,7 @@ const MIME: Record<SaveKind, string> = {
   project: 'application/json',
   fxc: 'text/plain',
   hex: 'text/plain',
+  player: 'text/html',
 };
 
 /**
@@ -35,8 +45,8 @@ export async function saveUserFile(
   saver: SaveFile | null = createDefaultSaveFile(),
   download: (fileName: string, text: string, mime: string) => void = downloadText,
 ): Promise<SaveOutcome> {
-  const base = safeBaseName(name);
-  const k = SAVE_KINDS[kind];
+  const base = kind === 'player' ? name : safeBaseName(name);
+  const k = KINDS[kind];
   if (!saver) {
     const fileName = `${base}.${k.extension}`;
     download(fileName, text, MIME[kind]);
