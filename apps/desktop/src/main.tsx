@@ -19,6 +19,8 @@ if (import.meta.env.DEV) {
     controls: useControls,
     /** Peak (dBFS) of what reaches the speakers, after the A/B trim; null before the first Play. */
     speakerPeakDb: () => currentSimHandle()?.speakerPeakDb() ?? null,
+    /** Peaks (dBFS) in the [left, right] ear after the Headphones choice; null before the first Play. */
+    earPeaksDb: () => currentSimHandle()?.earPeaksDb() ?? null,
     /** Play hand-written FXCore assembly instead of the patch (null = back to the patch). */
     overrideProgram(fxc: string | null) {
       const image = fxc === null ? null : assembleText(fxc, 'override');

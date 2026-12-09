@@ -1619,3 +1619,15 @@ p.meter-warn {
   opacity: 0.45;
   cursor: default;
 }
+
+/* Simulator tab: Headphones listening choice (stereo, or one output in both ears). */
+.listen-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.listen-field span {
+  font-weight: 600;
+}

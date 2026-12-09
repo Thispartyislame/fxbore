@@ -343,6 +343,9 @@ export { LiveInputError } from '@fxstudio/audio';
 export type { LiveAudioEngine, LiveInputInfo } from '@fxstudio/audio';
 
 /** An audio engine plus the AudioContext it owns. */
+/** What the headphones play: the pedal's stereo outputs, or one of them in both ears. */
+export type ListenMode = 'stereo' | 'left' | 'right';
+
 export interface SimEngineHandle {
   /** A4's desktop engine: the contract plus live input (device list, input meter, delay, unplug event). */
   engine: LiveAudioEngine;
@@ -351,6 +354,10 @@ export interface SimEngineHandle {
   /** Output trim after the emulator, in dB (0 or less), for A/B level matching. Meters read before it. */
   readonly trimDb: number;
   setTrimDb(db: number): void;
+  /** Which output each ear hears (after the trim and meters). Doesn't change the program. */
+  setListen(mode: ListenMode): void;
+  /** Peaks of the last ~170 ms in the [left, right] ear, after the listening choice, in dBFS. For tests. */
+  earPeaksDb(): [number, number];
   /** Peak of the last ~170 ms that went to the left speaker (after the trim), in dBFS. For tests and debugging. */
   speakerPeakDb(): number;
   /** Stops the engine and closes its AudioContext. */
@@ -364,6 +371,12 @@ export async function createSimEngine(sampleRate: number): Promise<SimEngineHand
 }
 
 let current: SimEngineHandle | null = null;
+let listenMode: ListenMode = 'stereo';
+/** Set what the headphones play; kept for engines made later (a new sample rate makes a new one). */
+export function setListenMode(mode: ListenMode): void {
+  listenMode = mode;
+  current?.setListen(mode);
+}
 let queue: Promise<unknown> = Promise.resolve();
 /**
  * The simulator's audio engine: A4's AudioWorklet host running A1's emulator (ADR-010). Created on first use,
@@ -382,6 +395,7 @@ export function getAudioEngine(sampleRate = 48000): Promise<SimEngineHandle> {
       await old.close();
     }
     current = await createSimEngine(sampleRate);
+    current.setListen(listenMode);
     return current;
   };
   const p = queue.then(run, run);

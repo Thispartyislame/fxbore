@@ -8,6 +8,8 @@ import { Knob } from './Knob.tsx';
 import { controlUses, drivesUserOutputs } from '../lib/binding.ts';
 import { recipeById, useOpenedRecipe } from '../lib/recipes.ts';
 import { RecipeControls } from './RecipeControls.tsx';
+import { LISTEN_LABELS, useListen } from '../store/listen.ts';
+import type { ListenMode } from '../services.ts';
 
 export { initialControls } from '../store/controls.ts';
 
@@ -73,6 +75,7 @@ export function TransportPane() {
       >
         {statusText(running, compiled, error)}
       </p>
+      <ListenPicker />
       <div className="transport-row">
         <div className="pedal" aria-label="Virtual pedal" data-testid="pedal" data-tour="transport">
           <div className="pedal-knobs">
@@ -174,5 +177,29 @@ export function TransportPane() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Headphones: hear the pedal's stereo outputs, or one output in both ears (a listening choice only). */
+function ListenPicker() {
+  const mode = useListen((s) => s.mode);
+  return (
+    <label
+      className="listen-field"
+      title="Only changes what you hear on this computer. The pedal's program and its two outputs stay the same."
+    >
+      <span>Headphones</span>
+      <select
+        value={mode}
+        onChange={(e) => useListen.getState().setMode(e.target.value as ListenMode)}
+        data-testid="listen-mode"
+      >
+        {(Object.keys(LISTEN_LABELS) as ListenMode[]).map((m) => (
+          <option key={m} value={m}>
+            {LISTEN_LABELS[m]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
