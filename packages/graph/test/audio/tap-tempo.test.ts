@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ControlState, ParamBinding, PatchGraph } from '@fxstudio/contracts';
+import { MAXTEMPO_PRESET_SYM } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import { compile, createEmulator, runProgram, toolchain } from '@fxstudio/fxcore-core';
 import { lower } from '../../src/index.ts';
@@ -439,15 +440,17 @@ describe('MAXTEMPO and the Longest time (ADR-023)', () => {
       ),
       fs,
     );
+  // ADR-024: a header preset (`.sreg MAXTEMPO n`), never code; one preset, whatever the number of tap users.
   const maxTempoOf = (g: PatchGraph): number | undefined => {
-    const code = lower(g, BLOCKS).ir.instances.flatMap((i) => i.code);
-    const k = code.findIndex(
-      (l) =>
-        'op' in l && l.op === 'cpy_sc' && l.args[0] && 'phys' in l.args[0] && l.args[0].phys === 'MAXTEMPO',
+    const { ir } = lower(g, BLOCKS);
+    const code = ir.instances.flatMap((i) => i.code);
+    expect(code.some((l) => 'op' in l && l.args.some((a) => 'phys' in a && a.phys === 'MAXTEMPO'))).toBe(
+      false,
     );
-    if (k < 0) return undefined;
-    const imm = (l: (typeof code)[number]) => ('op' in l ? Number((l.args[1] as { imm: number }).imm) : NaN);
-    return imm(code[k - 2]!) * 65536 + imm(code[k - 1]!);
+    const p = ir.presets.filter((x) => x.sym === MAXTEMPO_PRESET_SYM);
+    expect(p.length).toBeLessThanOrEqual(1);
+    if (p[0]) expect(p[0].format).toBe('int');
+    return p[0]?.value;
   };
 
   it('is raised to twice the Longest time when that is more than the header’s 32767 samples, never lowered', () => {

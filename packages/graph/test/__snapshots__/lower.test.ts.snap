@@ -635,40 +635,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "blockType": "control.tap",
       "code": [
         {
-          "comment": "Tap tempo: wait up to 192000 samples between taps (MAXTEMPO)",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "imm": 2,
-            },
-          ],
-          "op": "wrdld",
-        },
-        {
-          "args": [
-            {
-              "phys": "ACC32",
-            },
-            {
-              "imm": 60928,
-            },
-          ],
-          "op": "ori",
-        },
-        {
-          "args": [
-            {
-              "phys": "MAXTEMPO",
-            },
-            {
-              "phys": "ACC32",
-            },
-          ],
-          "op": "cpy_sc",
+          "comment": "Tap tempo: wait up to 192000 samples between taps (MAXTEMPO, set in the header)",
         },
         {
           "comment": "Tap tempo: period / 96000 samples",
@@ -1393,6 +1360,11 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "format": "S.31",
       "sym": "chorus::lfo.F",
       "value": 0.00010471975511965977,
+    },
+    {
+      "format": "int",
+      "sym": "MAXTEMPO",
+      "value": 192000,
     },
   ],
   "sampleRate": 48000,

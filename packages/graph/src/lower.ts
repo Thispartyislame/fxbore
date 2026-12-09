@@ -14,10 +14,10 @@ import type {
   PortRef,
   ResourceRequest,
 } from '@fxstudio/contracts';
+import { MAXTEMPO_PRESET_SYM } from '@fxstudio/contracts';
 import {
   choiceCount,
   dbToRatio,
-  emitMaxTempo,
   emitRateShape,
   emitShape,
   emitTapRate,
@@ -413,7 +413,7 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     instances.push({ nodeId: id, blockType: w.type, title: w.title, resources, code });
   }
 
-  raiseMaxTempo(instances, work, g.globals.sampleRate, diagnostics);
+  raiseMaxTempo(instances, work, g.globals.sampleRate, diagnostics, presets);
 
   return {
     ir: { ...header, instances, presets },
@@ -440,7 +440,8 @@ function ledUsesTap(w: WorkNode): boolean {
  * is 32767 (0.68 s at 48 kHz, 0.34 s at 96 kHz). ADR-023: a tap user must never wait longer than that. The
  * program needs twice the longest Longest time of its Tap Tempo blocks (taps up to twice as slow still count and
  * read as the longest), and 2 s for an LED blinking with the tap tempo; when that is more than 32767 samples, the
- * first tap user in the program writes MAXTEMPO every sample (emitMaxTempo, 3 instructions). A count the 32-bit
+ * program header presets MAXTEMPO (`.sreg MAXTEMPO n`, settable: IS v1.2 p.41, header SFR word 7; no
+ * instructions, ADR-024). A count the 32-bit
  * register can't hold is refused with a plain message (it takes a sample rate in the tens of MHz).
  */
 function raiseMaxTempo(
@@ -448,6 +449,7 @@ function raiseMaxTempo(
   work: Map<string, WorkNode>,
   fs: number,
   diagnostics: Diagnostic[],
+  presets: IR['presets'],
 ): void {
   let need = 0;
   let first: IRInstance | undefined;
@@ -477,11 +479,10 @@ function raiseMaxTempo(
     need = Math.max(need, samples);
   }
   if (!first || need <= MAXTEMPO_HEADER_DEFAULT) return;
-  const lines: IRInstance['code'] = [
-    { comment: `Tap tempo: wait up to ${need} samples between taps (MAXTEMPO)` },
-  ];
-  emitMaxTempo((op, ...args) => lines.push({ op, args: args.map((a) => ({ ...a })) }), need);
-  first.code.unshift(...lines);
+  first.code.unshift({
+    comment: `Tap tempo: wait up to ${need} samples between taps (MAXTEMPO, set in the header)`,
+  });
+  presets.push({ sym: MAXTEMPO_PRESET_SYM, value: need, format: 'int' });
 }
 
 /** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */

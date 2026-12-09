@@ -63,7 +63,14 @@ export interface IRInstance {
   code: IRLine[];
 }
 
+/**
+ * `IRPreset.sym` for the program header's MAXTEMPO (SFR 44, settable by `.SREG`, 32 bits: IS v1.2 p.41, p.46;
+ * header SFR word 7). Format `'int'`, a whole number of samples from 1 to 2^31-1 (ADR-024).
+ */
+export const MAXTEMPO_PRESET_SYM = 'MAXTEMPO';
+
 export interface IRPreset {
+  /** A declared symbol, or a fixed settable register by name with no `::` (only `MAXTEMPO_PRESET_SYM`, ADR-024). */
   sym: SymbolName;
   value: number;
   /** `'S.31'`: a fraction in -1..1 (written with a decimal point); `'int'`: raw register bits. Others are errors (ADR-014). */

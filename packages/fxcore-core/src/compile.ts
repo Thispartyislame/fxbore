@@ -24,6 +24,7 @@ import type {
   ResourceReport,
   SourceOrigin,
 } from '@fxstudio/contracts';
+import { MAXTEMPO_PRESET_SYM } from '@fxstudio/contracts';
 import { FXCORE_LIMITS } from './chip/limits.ts';
 import { SFR_BY_NAME } from './chip/datasheet.ts';
 import { isCoreRegister, isMreg } from './asm/names.ts';
@@ -113,7 +114,7 @@ interface PresetInfo {
  * FXCoreCmdAsm 2026.1 aborts on a decimal `.sreg` value above 2^31-1 (test/maxtempo-official.test.ts), and
  * whether the chip compares the count signed or unsigned is UNVERIFIED (no document says).
  */
-export const MAXTEMPO_PRESET_SYM = 'MAXTEMPO';
+export { MAXTEMPO_PRESET_SYM };
 /** Fixed SFRs that an IR preset may target by name (upper case). */
 const FIXED_SFR_PRESETS: ReadonlySet<string> = new Set([MAXTEMPO_PRESET_SYM]);
 
