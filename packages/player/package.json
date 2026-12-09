@@ -8,9 +8,16 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "build": "node scripts/build-template.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fxstudio/contracts": "workspace:*"
+    "@fxstudio/audio": "workspace:*",
+    "@fxstudio/contracts": "workspace:*",
+    "@fxstudio/fxcore-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "vite": "^6.0.0"
   }
 }
