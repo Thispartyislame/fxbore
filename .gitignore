@@ -9,3 +9,7 @@ coverage/
 docs/reference/*
 !docs/reference/README.md
 .claude/worktrees/
+
+# Python bytecode and the player-browsers report
+__pycache__/
+apps/desktop/player-browsers-results.json
