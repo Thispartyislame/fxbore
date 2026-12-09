@@ -201,10 +201,18 @@ test.afterEach(async ({ page }, info) => {
   console.log(`[${info.project.name}] page said:`, JSON.stringify(said, null, 1));
 });
 
+/** Play has taken hold. The first start compiles the chip's sound engine: Firefox on a CI Windows machine took
+ * over 5 s, so allow 20 and log how long it took. */
+async function playing(page: Page) {
+  const t0 = Date.now();
+  await expect(page.getByTestId('play')).toHaveText('■ Stop', { timeout: 20_000 });
+  if (process.env.PLAYER_BROWSERS) console.log(`started in ${Date.now() - t0} ms`);
+}
+
 async function playSine(page: Page) {
   await page.getByTestId('builtin').selectOption('test:sine');
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('■ Stop');
+  await playing(page);
 }
 
 test('a Gain patch plays at the level the app measures (within 0.5 dB)', async ({ page, context }) => {
@@ -376,7 +384,7 @@ test("the client's own audio file plays through the pedal", async ({ page }) => 
   await page.getByTestId('file').setInputFiles(wav('own.wav', 2, [{ hz: 500, db: -6 }]));
   await expect(page.getByTestId('file-name')).toContainText('own.wav');
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('■ Stop');
+  await playing(page);
   await page.waitForTimeout(400);
   const level = await outMedian(page.getByTestId('out-meter'));
   console.log(`own file at -6 dBFS: ${level} dBFS out`);
@@ -400,7 +408,7 @@ test('live guitar from an audio interface: pick it, see the level, hear it', asy
   const first = await device.locator('option').nth(1).getAttribute('value');
   await device.selectOption(first!);
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('■ Stop');
+  await playing(page);
   const inMeter = page.getByTestId('in-meter');
   await page.waitForTimeout(600);
   const in1 = await outMedian(inMeter);
@@ -495,7 +503,7 @@ test('live guitar opens an input in every browser that has a fake one (Firefox t
   const first = await device.locator('option').nth(1).getAttribute('value');
   await device.selectOption(first!);
   await page.getByTestId('play').click();
-  await expect(page.getByTestId('play')).toHaveText('■ Stop');
+  await playing(page);
   await page.waitForTimeout(800);
   const level = await outMedian(page.getByTestId('in-meter'));
   console.log(`${browserName} live input: ${level} dBFS`);
