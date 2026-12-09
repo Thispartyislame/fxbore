@@ -24,6 +24,7 @@ import {
   SMOOTHING_ON_MS,
   SOURCE_LABELS,
   sourcesFor,
+  tapsExactly,
   SWITCH_COUNT,
   type SourceKind,
   type Sugar,
@@ -199,6 +200,9 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
   const tapDef = blocks.get('control.tap')?.params.find((q) => q.id === 'range');
   // Tap tempo on a time setting follows the tapped time itself: only the longest time can be chosen.
   const tapTime = b.kind === 'tap' && p.unit === 'ms';
+  // ADR-023: a time or a speed on tap follows the taps exactly; curve and reverse don't apply to it.
+  const tapExact = b.kind === 'tap' && tapsExactly(p);
+  const settingMin = p.min ?? 0;
 
   return (
     <div className="bind-editor" data-testid={`binding-${p.id}`} data-kind={b.kind}>
@@ -237,7 +241,14 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
           unit={unit}
           testId={id('max')}
           onCommit={(v) =>
-            set({ ...b, min: 0, max: Math.min(tapDef?.max ?? v, Math.max(tapDef?.min ?? v, rangeVal(v))) })
+            set({
+              ...b,
+              min: settingMin,
+              max: Math.min(
+                Math.min(tapDef?.max ?? Infinity, p.max ?? Infinity),
+                Math.max(Math.max(tapDef?.min ?? -Infinity, settingMin), rangeVal(v)),
+              ),
+            })
           }
         />
       ) : (
@@ -258,22 +269,24 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
           />
         </>
       )}
-      <label className="bind-field">
-        <span>Curve</span>
-        <select
-          value={curveName(b.curve)}
-          onChange={(e) => set({ ...b, curve: e.target.value as Curve })}
-          aria-label={`Curve for ${p.label}`}
-          data-testid={id('curve')}
-          title="How the setting moves as the control moves: evenly, slowly at first, or quickly at first"
-        >
-          {(Object.keys(CURVE_LABELS) as Array<keyof typeof CURVE_LABELS>).map((c) => (
-            <option key={c} value={c}>
-              {CURVE_LABELS[c]}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!tapExact && (
+        <label className="bind-field">
+          <span>Curve</span>
+          <select
+            value={curveName(b.curve)}
+            onChange={(e) => set({ ...b, curve: e.target.value as Curve })}
+            aria-label={`Curve for ${p.label}`}
+            data-testid={id('curve')}
+            title="How the setting moves as the control moves: evenly, slowly at first, or quickly at first"
+          >
+            {(Object.keys(CURVE_LABELS) as Array<keyof typeof CURVE_LABELS>).map((c) => (
+              <option key={c} value={c}>
+                {CURVE_LABELS[c]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {/* ADR-023: a time follows the tap gap; a speed in Hz makes one cycle per tap. Both stay in range. */}
       {b.kind === 'tap' && (tapTime || p.unit === 'Hz') && (
         <p className="bind-note" data-testid={id('tap-note')}>
@@ -294,15 +307,17 @@ export function BindingEditor({ node, p, b }: { node: GraphNode; p: ParamDef; b:
             Smooth
           </label>
         )}
-        <label title="Turn the control up and the setting goes down">
-          <input
-            type="checkbox"
-            checked={b.invert}
-            onChange={(e) => set({ ...b, invert: e.target.checked })}
-            data-testid={id('invert')}
-          />{' '}
-          Reverse
-        </label>
+        {!tapExact && (
+          <label title="Turn the control up and the setting goes down">
+            <input
+              type="checkbox"
+              checked={b.invert}
+              onChange={(e) => set({ ...b, invert: e.target.checked })}
+              data-testid={id('invert')}
+            />{' '}
+            Reverse
+          </label>
+        )}
       </div>
       {capNote}
     </div>

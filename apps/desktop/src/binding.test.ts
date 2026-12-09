@@ -16,7 +16,9 @@ import {
   drivesUserOutputs,
   firstFreeIndex,
   makeBinding,
+  sourcesFor,
   sugarSourceText,
+  TAP_FASTEST_HZ,
 } from './lib/binding.ts';
 import { matchTrims, measureLoudness, sourceSamples } from './lib/loudness.ts';
 import { sliderValue, SNAP_TO_DEFAULT, toSlider } from './lib/format.ts';
@@ -288,5 +290,31 @@ describe('sliders stick to the default and the LEDs know when nothing lights the
     expect(drivesUserOutputs('  set user1|4, r0\n')).toBe(true);
     const r = compilePatch(chain().s.getState().graph);
     expect(drivesUserOutputs(r.asm.lines.map((l) => l.text).join('\n'))).toBe(false);
+  });
+});
+
+describe('tap tempo is offered where it follows the taps (ADR-023)', () => {
+  const param = (type: string, id: string): ParamDef => {
+    const p = BLOCKS.get(type)?.params.find((q) => q.id === id);
+    if (!p) throw new Error(`${type}.${id} missing`);
+    return p;
+  };
+
+  it('offers tap on every speed and on no frequency it could never reach', () => {
+    expect(TAP_FASTEST_HZ).toBe(20);
+    for (const d of BLOCKS.values())
+      for (const p of d.params) {
+        if (p.unit !== 'Hz' || !p.bindable) continue;
+        const reachable = (p.max ?? Infinity) <= TAP_FASTEST_HZ;
+        expect(sourcesFor(p).includes('tap'), `${d.type}.${p.id}`).toBe(reachable);
+      }
+    expect(sourcesFor(param('mod.tremolo', 'rate'))).toContain('tap');
+    expect(sourcesFor(param('filter.svf', 'freq'))).not.toContain('tap');
+  });
+
+  it('a time on tap starts at the setting minimum', () => {
+    const p = param('time.delay', 'time');
+    const b = makeBinding('tap', p, undefined, 300, { pot: 0, switch: 0 }, 'time.delay');
+    expect(b.kind === 'tap' && b.min).toBe(p.min ?? 0);
   });
 });

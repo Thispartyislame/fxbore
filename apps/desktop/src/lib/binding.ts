@@ -5,7 +5,7 @@
  * Their `index` is 0-based in the file; users always see it 1-based ("Pot 1" is `index: 0`).
  */
 import type { BindingShape, Curve, GraphNode, ParamBinding, ParamDef, PatchGraph } from '@fxstudio/contracts';
-import { boundRange, choiceCount, isDbLevel } from '@fxstudio/blocks';
+import { boundRange, choiceCount, isDbLevel, TAP_LONGEST_MIN_MS } from '@fxstudio/blocks';
 import { formatValue } from './format.ts';
 
 export type SourceKind = 'const' | 'pot' | 'switch' | 'lfo' | 'tap';
@@ -45,9 +45,27 @@ export function isChoice(p: ParamDef): boolean {
   return choiceCount(p) > 0;
 }
 
-/** The sources a setting can follow. A choice offers a pot or a switch only (ADR-019). */
+/**
+ * The sources a setting can follow. A choice offers a pot or a switch only (ADR-019). A frequency in Hz offers
+ * tap tempo only when it is a speed: tap makes one cycle per tap (ADR-023), at most one per shortest tap gap
+ * (20 Hz), so a filter's cutoff, which reaches far above that, would sit at its lowest setting.
+ */
 export function sourcesFor(p: ParamDef): SourceKind[] {
-  return isChoice(p) ? ['const', 'pot', 'switch'] : ['const', 'pot', 'switch', 'lfo', 'tap'];
+  if (isChoice(p)) return ['const', 'pot', 'switch'];
+  return tapsExactly(p) && p.unit === 'Hz' && (p.max ?? Infinity) > TAP_FASTEST_HZ
+    ? ['const', 'pot', 'switch', 'lfo']
+    : ['const', 'pot', 'switch', 'lfo', 'tap'];
+}
+
+/** The fastest a speed on tap tempo goes: one cycle per shortest tap gap. */
+export const TAP_FASTEST_HZ = 1000 / TAP_LONGEST_MIN_MS;
+
+/**
+ * A time (ms) or a speed (Hz) on tap tempo follows the taps exactly (ADR-023): lowering ignores curve and
+ * reverse for it, so the editor doesn't offer them.
+ */
+export function tapsExactly(p: ParamDef): boolean {
+  return p.unit === 'ms' || p.unit === 'Hz';
 }
 
 /** A choice's options in order, with their stored values. A bool is Off (false), On (true). */
@@ -235,7 +253,13 @@ export function makeBinding(
     case 'lfo':
       return { kind: 'lfo', shape: 'sine', rateHz: 2, ...shape, smoothingMs: 0 };
     case 'tap':
-      return { kind: 'tap', ...shape, smoothingMs: 0 };
+      // A time on tap (ADR-023) is clamped below at the setting's own minimum, not at the pot range's.
+      return {
+        kind: 'tap',
+        ...shape,
+        ...(p.unit === 'ms' ? { min: p.min ?? 0 } : {}),
+        smoothingMs: 0,
+      };
   }
 }
 
