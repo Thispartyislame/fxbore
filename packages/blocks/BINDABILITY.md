@@ -263,35 +263,60 @@ Steve asked for Gain to boost on a pot too. A controlled Amount now reaches code
 - **Limits.** EXP2 needs a negative S5.26 input (IS p.21). At the top of the range the input is −0.00024 (`EXP2_GUARD` keeps it below 0), so the code never reaches what EXP2 does with a positive input (UNVERIFIED, not reached). MULTRR saturates only for −1 × −1 (IS p.20); the gain register is never negative. IS v1.2 uses S.31 registers, S.15 immediates and S5.26 for LOG2/EXP2. It has no S.23 or S1.14 format. The chip's EXP2 rounding is UNVERIFIED (STATUS Q3).
 - **Cost.** The block goes from 2 to 6 instructions when Amount is controlled, with 1 core register. Including the binding shape lowering adds, a Pot → Gain wire goes from 5 to 10 instructions (old −60…0 dB linear: 3 + 2; new: 4 + 6). The M1 test patch's log −40…0 dB pot goes from 6 to 10. One register for the shaped value, as before.
 
+## Phaser and flanger Feedback: no louder than the input
+
+With feedback the phaser's all-pass chain (and the flanger's delay) comes round in phase at some pitch, and the loop boosts that pitch by 1 / (1 − |fb|). The sweep brings almost every pitch to that point, so a steady note peaked at +8 dB (phaser, Feedback 80%, Mix 50%) or +20 dB (flanger, Feedback 95%), and a real guitar's sustained notes clipped. Both blocks now feed the loop (1 − |fb|) · in + fb · last instead of in + fb · last, which scales the shifted sound by (1 − |fb|): its tallest peak is the input level and the dry/wet mix can't pass it either.
+
+- **Phaser** (fb ≥ 0): in + fb · (last − in). SUBS last, in (IS p.15); MULTRI ACC32, fb or MULTRR ACC32, fbReg (IS p.21 / p.20); ADDS ACC32, in (IS p.14). +1 instruction, constant or bound, no registers.
+- **Flanger**, constant fb: in + fb · (last − in) for fb > 0, in + fb · (last + in) for fb < 0 (ADDS instead of SUBS). +1 instruction. Bound fb (either sign): ABS fbReg (IS p.14), MULTRR ACC32, in, SUBS in, ACC32, CPY_CC t, ACC32 (IS p.23), MULTRR last, fbReg, ADDS ACC32, t. +4 instructions, +1 core register (sample lifetime).
+- Feedback 0 emits no feedback code: byte-identical.
+
+Measured in `packages/graph/test/audio/feedback-level.test.ts` (emulator; hardware parity UNVERIFIED): steady sines at −12 dBFS, peak output over a whole sweep, dB against the input, 48 kHz, Speed 0.5 Hz, Depth 100%, Normal range. Phaser, Mix 50%, at 82 / 147 / 300 / 1000 / 2000 / 5000 Hz, before → after:
+
+| Stages | Feedback | Before                                | After                               |
+| ------ | -------- | ------------------------------------- | ----------------------------------- |
+| 4      | 0%       | −0.07 0.00 0.02 0.00 0.00 −0.06       | the same (byte-identical program)   |
+| 4      | 20%      | 0.85 1.02 1.05 1.02 1.00 0.88         | −0.16 −0.01 0.03 0.00 −0.02 −0.14   |
+| 4      | 40%      | 2.10 2.48 2.53 2.49 2.45 2.27         | −0.37 −0.02 0.02 −0.01 −0.04 −0.21  |
+| 4      | 60%      | 3.76 4.78 4.83 4.85 4.78 4.60         | −0.94 −0.08 −0.04 −0.02 −0.05 −0.26 |
+| 4      | 80%      | 5.61 7.93 7.93 7.93 7.93 7.93 (clips) | −2.83 −0.56 −0.51 −0.08 −0.05 −0.30 |
+| 8      | 0%       | 0.19 0.12 0.05 0.01 0.00 0.00         | the same                            |
+| 8      | 40%      | 2.52 2.54 2.54 2.49 2.45 2.27         | 0.01 0.02 0.03 −0.01 −0.03 −0.20    |
+| 8      | 80%      | 6.49 7.32 7.93 7.93 7.93 7.93 (clips) | −1.97 −1.49 −0.75 −0.02 −0.06 −0.28 |
+
+At Mix 100% the shifted sound alone peaked at exactly 1 / (1 − fb) before (+1.94 / +4.44 / +7.96 dB at 20 / 40 / 60%; 80% clipped at +12 dB = full scale) and now peaks at 0.00 to +0.12 dB from 300 Hz up. The sweeping stages themselves overshoot a little at low pitches with no feedback at all (8 stages: +0.4 dB at 82 Hz, Mix 100%; +1.5 dB on Fast, Mix 50%); that is unchanged, and feedback never adds to it (+0.1 dB at most). A pot on Feedback measures the same as the constant. 32 kHz and Fast are in the test.
+
+Flanger, Depth 3 ms, Speed 0.25 Hz, sines at −30 dBFS so the old peaks do not clip, at the same pitches, before → after (Mix 50%): Feedback 95%: 20.2 19.9 18.4 18.2 17.0 14.6 → −0.10 −0.37 −1.33 −1.22 −1.66 −2.54; 60%: 4.9 … 4.5 → 0.00 0.00 −0.01 −0.02 −0.10 −0.31; −95%: −2.0 3.9 17.4 17.7 17.7 15.2 → −5.8 −5.8 −3.5 −3.2 −3.2 −3.5; −40%: −1.3 … −0.2 → −2.9 … −2.3. At very high feedback the ringing peak is narrow and the sweep passes it before it builds up, so mid and high pitches peak 1–3 dB under the input (up to −6 dB at 5 kHz, Mix 100%). Negative feedback is quieter with the dry sound mixed in, because at its peaks the copy is upside down; it also cuts the bass: with the copy alone (Mix 100%), −95% passes 82 Hz at −28.5 dB (before −2.8 dB), since the loop's gain at the lowest pitches is (1 − |fb|) / (1 + |fb|).
+
 ## Cost per block (instructions / core registers)
 
 "Default" is the block as dropped onto the canvas. "Unbound worst" is the declared cost before this work. "Bound worst" is the new declared cost (`cost.test.ts` checks it against every bound / alone / all-but-one variant). Unbound programs are byte-identical to before: the codegen snapshots for every default and constant variant are unchanged.
 
-| Block                    | Default          | Unbound worst | Bound worst       | Other                                                                      |
-| ------------------------ | ---------------- | ------------- | ----------------- | -------------------------------------------------------------------------- |
-| util.gain                | 1 / 1            | 3 / 1         | 6 / 1             | was 2 / 1 bound (MULTRR)                                                   |
-| dyn.compressor           | 23 / 6           | 25 / 7        | 45 / 9            | +1 MREG                                                                    |
-| dyn.envelope             | 12 / 5           | 12 / 5        | 27 / 5            | +1 MREG                                                                    |
-| dyn.drive                | 10 / 2           | 10 / 2        | 13 / 2            |                                                                            |
-| dyn.hardclip             | 4 / 1            | 4 / 1         | 7 / 1             |                                                                            |
-| dyn.asym                 | 18 / 4           | 18 / 4        | 26 / 5            |                                                                            |
-| dyn.gate                 | 20 / 7           | 20 / 7        | 25 / 7            |                                                                            |
-| dyn.chainsaw / dyn.metal | 64 / 10, 67 / 10 | unchanged     | 94 / 13, 111 / 12 | already bindable (main)                                                    |
-| filter.dcblock           | 6 / 2            | 6 / 2         | 13 / 3            |                                                                            |
-| filter.tilt              | 11 / 3           | 18 / 4        | 26 / 5            |                                                                            |
-| filter.shelf             | 14 / 4           | 15 / 4        | 41 / 9            |                                                                            |
-| filter.onepole           | 5 / 2            | 9 / 3         | 18 / 4            |                                                                            |
-| filter.svf               | 13 / 4           | 19 / 6        | 55 / 12           |                                                                            |
-| mod.chorus               | 7 / 1            | 9 / 1         | 14 / 1            | delay words unchanged (962); was 13 / 1 before the Speed fix               |
-| mod.vibrato              | 4 / 1            | 6 / 1         | 11 / 1            | 242; was 10 / 1 before the Speed fix                                       |
-| mod.flanger              | 10 / 2           | 12 / 2        | 17 / 2            | 386; was 16 / 2 before the Speed fix                                       |
-| mod.tremolo              | 7 / 1            | 7 / 1         | 28 / 4            | 25 / 3 before full depth on a control was made exactly silent              |
-| mod.phaser               | 22 / 4           | 30 / 4        | 72 / 13           | 8 MREGs; was 26 / 4 unbound, 49 / 9 bound, 6 MREGs (8 stages, Speed range) |
-| time.multitap            | 17 / 3           | 22 / 3        | 61 / 9            |                                                                            |
-| time.reverb              | 57 / 5           | 60 / 6        | 62 / 7            |                                                                            |
-| util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                                                                            |
-| control.lfo              | 4 / 1            | 6 / 1         | 16 / 3            | was 15 / 3 before the Speed fix                                            |
-| output.led               | 3 / 0            | 17 / 3        | 33 / 6            | 28 / 5 before the follow-mode hysteresis                                   |
+| Block                    | Default          | Unbound worst | Bound worst       | Other                                                                                                    |
+| ------------------------ | ---------------- | ------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| util.gain                | 1 / 1            | 3 / 1         | 6 / 1             | was 2 / 1 bound (MULTRR)                                                                                 |
+| dyn.compressor           | 23 / 6           | 25 / 7        | 45 / 9            | +1 MREG                                                                                                  |
+| dyn.envelope             | 12 / 5           | 12 / 5        | 27 / 5            | +1 MREG                                                                                                  |
+| dyn.drive                | 10 / 2           | 10 / 2        | 13 / 2            |                                                                                                          |
+| dyn.hardclip             | 4 / 1            | 4 / 1         | 7 / 1             |                                                                                                          |
+| dyn.asym                 | 18 / 4           | 18 / 4        | 26 / 5            |                                                                                                          |
+| dyn.gate                 | 20 / 7           | 20 / 7        | 25 / 7            |                                                                                                          |
+| dyn.chainsaw / dyn.metal | 64 / 10, 67 / 10 | unchanged     | 94 / 13, 111 / 12 | already bindable (main)                                                                                  |
+| filter.dcblock           | 6 / 2            | 6 / 2         | 13 / 3            |                                                                                                          |
+| filter.tilt              | 11 / 3           | 18 / 4        | 26 / 5            |                                                                                                          |
+| filter.shelf             | 14 / 4           | 15 / 4        | 41 / 9            |                                                                                                          |
+| filter.onepole           | 5 / 2            | 9 / 3         | 18 / 4            |                                                                                                          |
+| filter.svf               | 13 / 4           | 19 / 6        | 55 / 12           |                                                                                                          |
+| mod.chorus               | 7 / 1            | 9 / 1         | 14 / 1            | delay words unchanged (962); was 13 / 1 before the Speed fix                                             |
+| mod.vibrato              | 4 / 1            | 6 / 1         | 11 / 1            | 242; was 10 / 1 before the Speed fix                                                                     |
+| mod.flanger              | 11 / 2           | 13 / 2        | 21 / 3            | 386; was 16 / 2 before the Speed fix, 17 / 2 before feedback compensation                                |
+| mod.tremolo              | 7 / 1            | 7 / 1         | 28 / 4            | 25 / 3 before full depth on a control was made exactly silent                                            |
+| mod.phaser               | 23 / 4           | 31 / 4        | 73 / 13           | 8 MREGs; was 26 / 4 unbound, 49 / 9 bound, 6 MREGs (8 stages, Speed range); +1 for feedback compensation |
+| time.multitap            | 17 / 3           | 22 / 3        | 61 / 9            |                                                                                                          |
+| time.reverb              | 57 / 5           | 60 / 6        | 62 / 7            |                                                                                                          |
+| util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                                                                                                          |
+| control.lfo              | 4 / 1            | 6 / 1         | 16 / 3            | was 15 / 3 before the Speed fix                                                                          |
+| output.led               | 3 / 0            | 17 / 3        | 33 / 6            | 28 / 5 before the follow-mode hysteresis                                                                 |
 
 The worst cases add up when everything is on a control at once. The largest single block, dyn.metal, uses 111 of the 1024 instructions. Core registers are the tighter limit: the resource meter shows them, and the allocator shares sample-lifetime registers between blocks.
 

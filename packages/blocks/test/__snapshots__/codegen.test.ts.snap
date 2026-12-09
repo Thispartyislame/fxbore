@@ -10188,6 +10188,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "sym": "n::last",
         },
         {
+          "sym": "n::in.in",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
           "imm": 0.5,
         },
       ],
@@ -10366,6 +10377,47 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
+          "sym": "n::param.feedback",
+        },
+      ],
+      "op": "abs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::in.in",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::in.in",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::scaledIn",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "sym": "n::last",
         },
         {
@@ -10380,7 +10432,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
           "phys": "ACC32",
         },
         {
-          "sym": "n::in.in",
+          "sym": "n::scaledIn",
         },
       ],
       "op": "adds",
@@ -10536,6 +10588,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "lifetime": "persistent",
       "sym": "n::last",
     },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::scaledIn",
+    },
   ],
 }
 `;
@@ -10616,6 +10673,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "args": [
         {
           "sym": "n::last",
+        },
+        {
+          "sym": "n::xs",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "imm": 0.3,
@@ -11217,6 +11285,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "args": [
         {
           "sym": "n::last",
+        },
+        {
+          "sym": "n::xs",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
         },
         {
           "sym": "n::param.feedback",

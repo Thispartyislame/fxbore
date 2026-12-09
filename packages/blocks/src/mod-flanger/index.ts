@@ -60,9 +60,9 @@ export const modFlanger: BlockDef = {
       bindable: true,
       docs: {
         what: 'How much of the delayed copy is fed back in. More feedback makes the whoosh ring and whistle.',
-        low: 'Negative values: a hollow, boxy sweep with different peaks than positive values.',
+        low: 'Negative values: a hollow, boxy sweep with different peaks than positive values, with less bass and a little quieter.',
         mid: '0%: a soft, gentle sweep.',
-        high: '70 to 95%: a metallic, ringing, sci-fi whistle.',
+        high: '70 to 95%: a metallic, ringing, sci-fi whistle. It never gets louder than your playing; the sound between the peaks gets quieter instead.',
         sensibleRange: '30 to 70%, or -30 to -70% for a hollow flavour.',
       },
     },
@@ -85,8 +85,9 @@ export const modFlanger: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 12 instructions. Depth on a control: +4, line sized for 8 ms.
-  cost: { instructions: 17, coreRegs: 2, delayWords: 386, sineLfos: 1 },
+  // Unbound: up to 13 instructions. Depth on a control: +4, line sized for 8 ms. Feedback on a control: +4 and
+  // 1 core register (its level compensation needs |fb|, see FL_FEEDBACK_MAX).
+  cost: { instructions: 21, coreRegs: 3, delayWords: 386, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -105,12 +106,16 @@ export const modFlanger: BlockDef = {
       concept:
         'Mixing a sound with a copy that is a few milliseconds late cancels some pitches and boosts others, ' +
         'like the teeth of a comb (a comb filter). An LFO slowly changes the delay, so the teeth slide up and ' +
-        'down and you hear a sweep. Feeding some of the copy back in sharpens the teeth into ringing peaks.',
+        'down and you hear a sweep. Feeding some of the copy back in sharpens the teeth into ringing peaks. ' +
+        'The flanger turns its input down as Feedback goes up, so the tallest peak is never louder than what ' +
+        'you play.',
       diagram: 'In + Feedback -> [delay line, read point moved by LFO] -> copy;  Mixer(In, copy) -> Out',
     },
     commonMistakes: [
       'Mix at 0% removes the effect, and at 100% with no Feedback the whoosh vanishes too: it comes from mixing.',
-      'Feedback near 95% with loud input can get very loud and harsh. Back it off if it starts to scream.',
+      'Expecting more Feedback to make it louder. It makes the sweep sharper and more ringing, not louder: the ' +
+        'peaks stay at your playing level and the rest gets quieter. Negative Feedback also thins out the bass, ' +
+        'most of all with Mix at 100%.',
     ],
     related: { blocks: ['mod.chorus', 'mod.phaser', 'util.mixer'], lessons: [] },
   },

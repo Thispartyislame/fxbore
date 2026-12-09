@@ -10,6 +10,15 @@ boundAsRate('mod.phaser', 'rate'); // Speed on a control: emitRateShape (bound.t
 /** The sweep moves each stage's 90-degree point between these frequencies. */
 export const PH_SWEEP_LO_HZ = 150;
 export const PH_SWEEP_HI_HZ = 2500;
+/**
+ * Top of the Feedback param. Level compensation: the stages pass every pitch at the same level, so with
+ * feedback fb the loop y = A * (x + fb * y_prev) boosts the pitches where the chain (with the loop's one-sample
+ * delay) comes round in phase by 1 / (1 - fb): +1.9 dB at 20%, +4.4 dB at 40%, +14 dB at 80%. The sweep brings
+ * every pitch from about 150 Hz up through that point, so the measured peaks (emulator, steady sines, Mix 100%)
+ * are exactly 1 / (1 - fb) and a real guitar's sustained notes clipped. Feeding the loop (1 - fb) * x instead of
+ * x scales the shifted sound by (1 - fb), so its peak is the input level at every Feedback setting and the dry/wet
+ * mix never exceeds it either. Feedback 0 emits no feedback code at all (unchanged).
+ */
 export const PH_FEEDBACK_MAX = 80;
 /**
  * Headroom shift. Each APMA/APMB stage keeps w = x - a * w1 in its MREG, which grows up to 1 / (1 + a) times the
@@ -47,7 +56,8 @@ export function allpassCoefficient(hz: number, fs: number): number {
  *       (or MULTRR ACC32, depthReg then MULTRI ACC32, aHalf) (IS p.21, p.20); ADDSI ACC32, aMid (IS p.15);
  *       CPY_CC a, ACC32 (IS p.23)
  *   SRA in, 9 (IS p.17) headroom (see PH_HEADROOM_BITS)
- *   feedback: CPY_CC xs, ACC32; MULTRI last, fb or MULTRR last, fbReg; ADDS ACC32, xs (IS p.14)
+ *   feedback: CPY_CC xs, ACC32; SUBS last, xs (IS p.15); MULTRI ACC32, fb or MULTRR ACC32, fbReg;
+ *       ADDS ACC32, xs (IS p.14): the loop input is (1 - fb) * x + fb * last (level compensation, below)
  *   N x (APMA, APMB); with feedback CPY_CC last, ACC32
  *   SLS ACC32, 9 (IS p.16, saturating) back to full level, then the util.mixer dry/wet mix.
  * Stages on a control (a pot in four zones, a switch between two of the options): emitZones (3 boundaries,
@@ -100,10 +110,12 @@ export function codegen(ctx: CodegenContext): void {
   const last = withFb ? ctx.alloc('last', { cls: 'coreReg', lifetime: 'persistent' }) : undefined;
   let xs: Operand | undefined;
   if (last) {
+    // Level-compensated feedback: x + fb * (last - x) = (1 - fb) * x + fb * last (see PH_FEEDBACK_MAX).
     xs = ctx.alloc('xs', { cls: 'coreReg', lifetime: 'sample' });
     emit('cpy_cc', xs, ACC);
-    if (isImm(fb)) emit('multri', last, { imm: s15(fb.imm / 100) });
-    else emit('multrr', last, fb);
+    emit('subs', last, xs);
+    if (isImm(fb)) emit('multri', ACC, { imm: s15(fb.imm / 100) });
+    else emit('multrr', ACC, fb);
     emit('adds', ACC, xs);
   }
   const taps: Operand[] = [];

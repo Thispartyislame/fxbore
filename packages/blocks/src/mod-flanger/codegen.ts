@@ -9,15 +9,27 @@ boundAsRate('mod.flanger', 'rate'); // Speed on a control: emitRateShape (bound.
 
 export const FL_DEPTH_MIN_MS = 0.5;
 export const FL_DEPTH_MAX_MS = 8;
+/**
+ * Feedback limit, either sign. Level compensation: with feedback fb the comb y = D * (u), u = in + fb * y_prev,
+ * boosts the pitches where the delayed copy comes round in phase (fb > 0) or upside down (fb < 0) by
+ * 1 / (1 - |fb|): +1.9 dB at 20%, +8 dB at 60%, +26 dB at 95%; the sweep reaches those peaks at every pitch from
+ * a few hundred Hz up (measured in the emulator). Writing u = (1 - |fb|) * in + fb * y_prev instead scales the
+ * delayed copy by (1 - |fb|), so its peaks never pass the input level and the dry/wet mix never does either.
+ * Feedback 0 emits no feedback code at all (unchanged).
+ */
 export const FL_FEEDBACK_MAX = 95;
 /** Top of the Speed param (the bound Speed register is F / FL_RATE_MAX). */
 export const FL_RATE_MAX = 5;
 
 /**
  * Flanger: a very short delay swept by an LFO, mixed with the dry sound, with feedback.
- *   MULTRI last, fb  or MULTRR last, fbReg  (IS p.21 / p.20)  feedback from last sample's delayed copy
- *   ADDS ACC32, in                          (IS p.14, saturating)
- *   WRDEL line, ACC32                       (IS p.27) write input + feedback at the head of the line
+ *   the line input u = (1 - |fb|) * in + fb * last, last = last sample's delayed copy (level compensation,
+ *   see FL_FEEDBACK_MAX):
+ *     fb a constant > 0: SUBS last, in (IS p.15); MULTRI ACC32, fb (IS p.21); ADDS ACC32, in (IS p.14)
+ *     fb a constant < 0: ADDS last, in (IS p.14); MULTRI ACC32, fb; ADDS ACC32, in
+ *     fb on a control:   ABS fbReg (IS p.14); MULTRR ACC32, in (IS p.20); SUBS in, ACC32; CPY_CC t, ACC32
+ *                        (IS p.23); MULTRR last, fbReg; ADDS ACC32, t
+ *   WRDEL line, ACC32                       (IS p.27) write it at the head of the line
  *   WRDLD R15, D                            (IS p.28) depth in R15[30:16], R15[31] = 0 (IS p.37)
  *   CHR LFOn, line                          (IS p.37) ACC32 = line read at 0..D samples, following the LFO
  *   CPY_CC last, ACC32                      (IS p.23) keep the copy for next sample's feedback
@@ -42,9 +54,20 @@ export function codegen(ctx: CodegenContext): void {
     emit('wrdel', line, input);
   } else {
     const last = ctx.alloc('last', { cls: 'coreReg', lifetime: 'persistent' });
-    if (isImm(fb)) emit('multri', last, { imm: s15(fb.imm / 100) });
-    else emit('multrr', last, fb);
-    emit('adds', ACC, input);
+    if (isImm(fb)) {
+      // (1 - |fb|) * in + fb * last = in + fb * (last - in) for fb > 0, in + fb * (last + in) for fb < 0.
+      emit(fb.imm > 0 ? 'subs' : 'adds', last, input);
+      emit('multri', ACC, { imm: s15(fb.imm / 100) });
+      emit('adds', ACC, input);
+    } else {
+      const t = ctx.alloc('scaledIn', { cls: 'coreReg', lifetime: 'sample' });
+      emit('abs', fb);
+      emit('multrr', ACC, input);
+      emit('subs', input, ACC);
+      emit('cpy_cc', t, ACC);
+      emit('multrr', last, fb);
+      emit('adds', ACC, t);
+    }
     emit('wrdel', line, ACC);
     depth.emitR15(emit);
     emit('chr', lfo.sel, line);

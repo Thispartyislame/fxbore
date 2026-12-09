@@ -62,7 +62,7 @@ export const modPhaser: BlockDef = {
         what: 'How much of the shifted sound is fed back in, which makes the swirl sharper and more vocal.',
         low: '0%: smooth and soft.',
         mid: '30 to 50%: a clearer, more talking sweep.',
-        high: '70 to 80%: a sharp, ringing, almost whistling sweep. Loud notes can clip.',
+        high: '70 to 80%: a sharp, ringing, almost whistling sweep. It never gets louder than your playing: the phaser turns its input down as you add Feedback, so the ringing peaks stay at your normal level.',
         sensibleRange: '0 to 50% for most playing.',
       },
     },
@@ -126,10 +126,10 @@ export const modPhaser: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 30 instructions (8 stages), 4 core registers. Stages on a control: all 8 stages run.
-  // Worst case: everything on controls (72 instructions), or Speed range on a control with a fixed Speed (+3
+  // Unbound: up to 31 instructions (8 stages), 4 core registers. Stages on a control: all 8 stages run.
+  // Worst case: everything on controls (73 instructions), or Speed range on a control with a fixed Speed (+3
   // registers for its two preset LFO values and the zone). See BINDABILITY.md.
-  cost: { instructions: 72, coreRegs: 13, mregs: 8, sineLfos: 1 },
+  cost: { instructions: 73, coreRegs: 13, mregs: 8, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -149,14 +149,16 @@ export const modPhaser: BlockDef = {
         'others (it shifts their phase). After a few of these in a row, some pitches come out exactly opposite ' +
         'to the original. Mixing with the original cancels those pitches, making notches. An LFO changes the ' +
         'filters so the notches slide up and down. Unlike a flanger, the notches are few and spread unevenly. ' +
-        'Every two stages add one notch, so 8 stages give four. Speed range "Fast" runs the LFO four times ' +
-        'faster than the Speed setting.',
+        'Every two stages add one notch, so 8 stages give four. Feedback sends some of the shifted sound back ' +
+        'into the filters, which turns the gaps between the notches into ringing peaks; the phaser turns its ' +
+        'input down by the same amount, so the tallest peak is never louder than what you play. Speed range ' +
+        '"Fast" runs the LFO four times faster than the Speed setting.',
       diagram:
         'In (+ Feedback) -> [all-pass] x 2, 4, 6 or 8 -> shifted;  Mixer(In, shifted) -> Out;  LFO (Speed x range) moves the all-passes',
     },
     commonMistakes: [
       'Mix at 0% or 100% (with no Feedback) removes the swirl: it only exists when both sounds are mixed.',
-      'High Feedback with a loud input clips. Lower the Feedback or put a Gain block in front.',
+      'Expecting more Feedback to make it louder. It makes the sweep sharper, not louder: the peaks stay at your playing level and the rest of the sound gets a little quieter. Use a Gain block after the phaser if you want it louder.',
       'Speed range on Fast with Speed already high: the sweep turns into a fast warble or buzz. Lower Speed.',
     ],
     related: { blocks: ['mod.flanger', 'mod.chorus', 'util.mixer'], lessons: [] },
