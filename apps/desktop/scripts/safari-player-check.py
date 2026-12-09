@@ -44,16 +44,58 @@ def meter_db(d, tid="out-meter", secs=1.5):
     return vals[len(vals) // 2]
 
 
+def page_state(d):
+    """What Safari actually shows: printed when the player's controls aren't there."""
+    try:
+        src = d.page_source or ""
+    except Exception as e:  # noqa: BLE001
+        src = f"<page_source failed: {e!r}>"
+    return f"url={d.current_url!r} title={d.title!r} source[{len(src)}]={src[:300]!r}"
+
+
+def open_player(d, url, label):
+    """Load `url`; True when the Play button appears within 10 s."""
+    d.get(url)
+    end = time.time() + 10
+    while time.time() < end:
+        if d.find_elements(By.CSS_SELECTOR, '[data-testid="play"]'):
+            return True
+        time.sleep(0.25)
+    print(f"NOTE the player did not appear from {label}: {page_state(d)}", flush=True)
+    result.setdefault("notes", []).append(f"not loaded from {label}: {page_state(d)}")
+    return False
+
+
+def serve_locally():
+    """Serve the player's folder on 127.0.0.1, in case WebDriver itself refuses file:// pages."""
+    import functools
+    import http.server
+    import threading
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(player.parent))
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{httpd.server_address[1]}/{player.name}"
+
+
 d = webdriver.Safari()
 try:
     result["safari_version"] = d.capabilities.get("browserVersion")
+    print("Safari", result["safari_version"], flush=True)
     d.set_window_size(1440, 900)
-    d.get(player.as_uri() + "?test")
-    time.sleep(2)
+    result["opened_from"] = "file://"
+    if not open_player(d, player.as_uri() + "?test", "file://"):
+        # The client double-clicks the file, which Safari opens fine by hand; WebDriver may still refuse
+        # file:// URLs. Then check everything else from a local server, and say so in the result.
+        result["opened_from"] = "http://127.0.0.1 (WebDriver would not open file://)"
+        if not open_player(d, serve_locally() + "?test", "http://127.0.0.1"):
+            raise RuntimeError("the player did not load from file:// or a local server")
+    print("opened from", result["opened_from"], flush=True)
+    time.sleep(1)
     d.save_screenshot(str(out / "safari-opened.png"))
     play = by_id(d, "play")
     status = by_id(d, "status").text
-    step("page opens from file://", play.is_displayed(), status)
+    step("page opens and shows the pedal", play.is_displayed(), status)
     step("Play is enabled (AudioWorklet available)", play.is_enabled(), status)
 
     Select(by_id(d, "builtin")).select_by_value("test:sine")
@@ -94,7 +136,7 @@ try:
 
     result["ok"] = all(s["ok"] for s in result["steps"])
 except Exception as e:  # noqa: BLE001 - report every failure plainly
-    step("no unexpected error", False, repr(e))
+    step("no unexpected error", False, repr(e) + " | " + page_state(d))
     try:
         d.save_screenshot(str(out / "safari-error.png"))
     except Exception:  # noqa: BLE001
