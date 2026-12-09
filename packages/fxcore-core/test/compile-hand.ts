@@ -105,6 +105,22 @@ export function handCases(): Array<{ name: string; ir: IR }> {
         { sym: 'a::ramp.F', value: 0.0008333, format: 'S.31' },
       ],
     ),
+    // A fixed-SFR preset (MAXTEMPO) and an integer preset above 2^31-1 (written in hex).
+    hand(
+      'hand-maxtempo-bigint',
+      [
+        {
+          nodeId: 't',
+          blockType: 'test.tap',
+          resources: [{ sym: 't::k', cls: 'coreReg', lifetime: 'persistent' }],
+          code: [op('cpy_cs', S('t::k'), P('TAPTEMPO')), op('cpy_sc', P('OUT0'), S('t::k'))],
+        },
+      ],
+      [
+        { sym: 'MAXTEMPO', value: 1920000, format: 'int' },
+        { sym: 't::k', value: 0xc0000000, format: 'int' },
+      ],
+    ),
     hand('hand-subsymbols', [
       {
         nodeId: 'm',

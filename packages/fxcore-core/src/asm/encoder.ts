@@ -148,6 +148,26 @@ export function sregPresetBits(name: string): number {
   return 32;
 }
 
+/**
+ * Is this preset value written as a decimal whole-number literal, directly, negated or through a chain of
+ * `.equ` names? The official FXCoreCmdAsm 2026.1 stops with an unhandled Int32 overflow (no .hex) when such a
+ * value is above 2147483647 in `.creg`, `.mreg` or `.sreg`, while hex/binary literals up to 0xFFFFFFFF are
+ * accepted (test/maxtempo-official.test.ts).
+ */
+function isDecimalIntLiteral(ast: AsmAst, e: Expr, seen = new Set<string>()): boolean {
+  if (e.paren) return false;
+  if (e.kind === 'number') return !/^0[xb]/i.test(e.text) && !e.text.includes('.');
+  if (e.kind === 'unary' && e.op === '-') return isDecimalIntLiteral(ast, e.operand, seen);
+  if (e.kind === 'ident') {
+    const key = e.name.toLowerCase();
+    const sym = ast.symbols.get(key);
+    if (sym?.kind !== 'equ' || !sym.expr || seen.has(key)) return false;
+    seen.add(key);
+    return isDecimalIntLiteral(ast, sym.expr, seen);
+  }
+  return false;
+}
+
 function formatPreset(p: PresetDirective): string {
   return String(p.value);
 }
@@ -170,6 +190,13 @@ export function presetRaw(
       return {
         message: `${v} does not fit in a 32-bit register.`,
         detail: 'Integer presets must be in -2^31 .. 2^32-1.',
+      };
+    }
+    if (v > 2 ** 31 - 1 && isDecimalIntLiteral(ast, p.expr)) {
+      return {
+        message: `${v} is too big to write as a decimal number here. Write it in hex (0x${v.toString(16).toUpperCase()}).`,
+        detail:
+          'FXCoreCmdAsm 2026.1 stops with an Int32 overflow on a decimal preset above 2147483647; hex up to 0xFFFFFFFF is accepted.',
       };
     }
     return { raw: v >>> 0, signed: v };
