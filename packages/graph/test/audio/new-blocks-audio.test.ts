@@ -150,13 +150,15 @@ describe('mod.flanger', () => {
 
   it('feedback 50%: repeats every d + 1 samples, each half the one before (negative flips the sign)', () => {
     // Speed 0.05 Hz barely moves in 200 samples: the delay is D/2 = 24 samples (LFO starts at 0, sin = 0).
+    // The line is fed (1 - |fb|) * in + fb * copy (level compensation), so the first copy is 0.5 * (1 - |fb|).
     for (const fb of [50, -50]) {
       const g = chain('mod.flanger', { rate: c(0.05), depth: c(1), feedback: c(fb), mix: c(100) });
       const o = run(g, { n: 400, left: (i) => (i === 100 ? 0.5 : 0) });
       const around = (k: number) => o.l.slice(k - 2, k + 3).reduce((s, v) => s + v, 0);
-      expect(around(124)).toBeCloseTo(0.5, 2);
-      expect(around(149)).toBeCloseTo((0.5 * fb) / 100, 2);
-      expect(around(174)).toBeCloseTo(0.5 * (fb / 100) ** 2, 2);
+      const first = 0.5 * (1 - Math.abs(fb) / 100);
+      expect(around(124)).toBeCloseTo(first, 2);
+      expect(around(149)).toBeCloseTo((first * fb) / 100, 2);
+      expect(around(174)).toBeCloseTo(first * (fb / 100) ** 2, 2);
     }
   });
 
@@ -207,13 +209,13 @@ describe('mod.phaser', () => {
     }
   });
 
-  it('feedback 50%: Y = H^4 X / (1 - 0.5 z^-1 H^4) (feedback from the previous sample)', () => {
+  it('feedback 50%: Y = 0.5 H^4 X / (1 - 0.5 z^-1 H^4) (feedback from the previous sample, input scaled by 1 - 0.5)', () => {
     const g = still({ mix: c(100), feedback: c(50) });
     for (const hz of [300, 1000, 3000]) {
       const h4 = chainH(hz, 4);
       const den: C = [1, 0];
       const zh = cmul(zInv(hz), h4);
-      const want = cabs(cdiv(h4, [den[0] - 0.5 * zh[0], -0.5 * zh[1]]));
+      const want = 0.5 * cabs(cdiv(h4, [den[0] - 0.5 * zh[0], -0.5 * zh[1]]));
       expect(gainDb(g, hz)).toBeCloseTo(db(want), 1);
     }
   });
