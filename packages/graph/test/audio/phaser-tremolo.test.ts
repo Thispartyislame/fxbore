@@ -10,6 +10,7 @@ import { compile } from '@fxstudio/fxcore-core';
 import { lower } from '../../src/index.ts';
 import { build, c, chain, db, FS, patch, rms, run, sine, type RunOpts } from './harness.ts';
 import { atPot, chainOf, maxAbsDiff, onPot, onSwitch, pots, switches } from './bindable-harness.ts';
+import { SQUARE_EDGE_MS } from '../../../blocks/src/mod-tremolo/codegen.ts';
 
 const log = (s: string) => console.log(s);
 type Controls = RunOpts['controls'];
@@ -271,9 +272,41 @@ describe('mod.tremolo: Square shape', () => {
   const env = (params: Record<string, ParamBinding>, n: number, controls: Controls = pots()) =>
     run(chainOf('mod.tremolo', { shape: c('square'), ...params }), { n, left: dc, controls }).l;
 
-  /** Rate from the on -> off edges and the duty cycle (share of samples at full level). */
-  const measure = (v: number[]) => {
-    const full = v.map((x) => x > 0.49);
+  /**
+   * The square's volume eases over SQUARE_EDGE_MS (2 ms, 10-90 %) at each edge (ADR-028), so the off half is no
+   * longer a run of exact zeros: it starts and ends with a ramp. Its level is read in the settled middle: the middle
+   * half of each run below `level`, leaving out a run cut by either end of the recording.
+   */
+  const runs = (v: number[], below: boolean, level: number): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    let start = -1;
+    for (let i = 0; i <= v.length; i++) {
+      const inside = i < v.length && (below ? v[i]! < level : v[i]! >= level);
+      if (inside && start < 0) start = i;
+      if (!inside && start >= 0) {
+        if (start > 0 && i < v.length) out.push([start, i]);
+        start = -1;
+      }
+    }
+    return out;
+  };
+  const middles = (v: number[], below: boolean, level: number): number[] =>
+    runs(v, below, level).flatMap(([a, b]) =>
+      v.slice(a + Math.floor((b - a) / 4), b - Math.floor((b - a) / 4)),
+    );
+  /** Loudest settled off-half sample, in dB against the 0.5 input (-Infinity for exact zeros). */
+  const offDb = (v: number[], level = 0.25): number => {
+    const m = Math.max(...middles(v, true, level).map(Math.abs));
+    return m === 0 ? -Infinity : db(m / 0.5);
+  };
+
+  /**
+   * Rate from the on -> off edges and the duty cycle (share of samples at or above half level). Both edges are
+   * the same eased curve, mirrored, so both cross half level the same ~1 ms after the LFO's sign changes: measured
+   * there, the duty cycle is not biased by the ramps (a threshold near full level would count each ramp as off).
+   */
+  const measure = (v: number[], level = 0.25) => {
+    const full = v.map((x) => x >= level);
     const falls: number[] = [];
     for (let i = 1; i < v.length; i++) if (full[i - 1] && !full[i]) falls.push(i);
     const span = falls[falls.length - 1]! - falls[0]!;
@@ -281,11 +314,36 @@ describe('mod.tremolo: Square shape', () => {
     return { hz: ((falls.length - 1) * FS) / span, onShare };
   };
 
-  it('100%: exactly silent for half of each cycle and exactly full for the other half', () => {
+  /** 10-90 % time in ms of the first falling and the first rising edge between levels `hi` and `lo`. */
+  const edgesMs = (v: number[], hi: number, lo: number): [number, number] => {
+    const cross = (from: number, level: number, down: boolean) => {
+      for (let i = from; i < v.length; i++) if (down ? v[i]! <= level : v[i]! >= level) return i;
+      return Infinity;
+    };
+    const [a] = runs(v, true, (hi + lo) / 2)[0]!;
+    const fallFrom = a - 480;
+    const fall = cross(fallFrom, lo + 0.1 * (hi - lo), true) - cross(fallFrom, hi - 0.1 * (hi - lo), true);
+    const riseFrom = cross(a, lo + 0.01 * (hi - lo), true);
+    const rise = cross(riseFrom, hi - 0.1 * (hi - lo), false) - cross(riseFrom, lo + 0.1 * (hi - lo), false);
+    return [(fall / FS) * 1000, (rise / FS) * 1000];
+  };
+
+  it('100%: the settled off half is below -150 dB and the on half is exactly full', () => {
     const v = env({ rate: c(5), depth: c(100) }, FS);
-    const levels = [...new Set(v)].sort();
-    log(`mod.tremolo square 100%: output levels for a 0.5 input: ${levels.join(', ')}`);
-    expect(levels).toEqual([0, 0.5]);
+    const on = [...new Set(middles(v, false, 0.25))];
+    log(
+      `mod.tremolo square 100%: settled off half ${offDb(v).toFixed(1)} dB; on half levels ${on.join(', ')}`,
+    );
+    expect(offDb(v)).toBeLessThan(-150);
+    expect(on).toEqual([0.5]);
+    expect(v.filter((x) => x < 0)).toEqual([]); // never inverted
+  });
+
+  it(`each edge takes about ${SQUARE_EDGE_MS} ms (10-90 %), down and up`, () => {
+    const v = env({ rate: c(5), depth: c(100) }, FS);
+    const [fall, rise] = edgesMs(v, 0.5, 0);
+    log(`mod.tremolo square 100%: edge 10-90 % ${fall.toFixed(3)} ms down, ${rise.toFixed(3)} ms up`);
+    for (const t of [fall, rise]) expect(Math.abs(t - SQUARE_EDGE_MS)).toBeLessThan(0.1);
   });
 
   it('rate and duty cycle at 2, 5 and 10 Hz', () => {
@@ -300,38 +358,40 @@ describe('mod.tremolo: Square shape', () => {
   });
 
   it('depth 50% drops the off half to half level; 100% to silence', () => {
-    // 0.5 as an S.15 immediate is 0.49997 (the official assembler truncates, ADR-012), as for Smooth.
-    const half = [...new Set(env({ rate: c(5), depth: c(50) }, FS))].sort();
-    log(`mod.tremolo square 50%: levels ${half.join(', ')}`);
-    expect(half).toHaveLength(2);
-    expect(half[0]!).toBeCloseTo(0.25, 4);
-    expect(half[1]).toBe(0.5);
+    // 50% as an exact bit pattern preset: the off level is 0.5 * (1 - 0.5), to a few dozen 2^-31.
+    const v = env({ rate: c(5), depth: c(50) }, FS);
+    const off = middles(v, true, 0.375);
+    const on = [...new Set(middles(v, false, 0.375))];
+    log(
+      `mod.tremolo square 50%: settled off level ${Math.min(...off)}..${Math.max(...off)}; on ${on.join(', ')}`,
+    );
+    for (const x of off) expect(x).toBeCloseTo(0.25, 6);
+    expect(on).toEqual([0.5]);
+    expect(offDb(env({ rate: c(5), depth: c(100) }, FS))).toBeLessThan(-150);
   });
 
-  it('Speed and Depth on pots work with Square (the top of the Depth pot is exactly silent)', () => {
+  it('Speed and Depth on pots work with Square (the top of the Depth pot settles below -150 dB)', () => {
     // A bound Speed used to be 0.9% slow (the 20 Hz LFO coefficient alone is 85.8 S.15 steps, truncated to 85);
     // setupLfo now scales it up by 2^k first (speed-accuracy.test.ts).
     const want = atPot(0.05, 20, 0.25);
     const v = env({ rate: onPot(0, 0.05, 20), depth: onPot(1, 0, 100) }, FS * 4, pots(0.25, 1));
     const m = measure(v);
-    const off = Math.max(...v.filter((x) => x < 0.49).map(Math.abs));
+    const off = offDb(v);
     log(
       `mod.tremolo square, Speed on a pot (${want.toFixed(3)} Hz): ${m.hz.toFixed(3)} Hz, on ${(m.onShare * 100).toFixed(2)}%; ` +
-        `Depth pot at the top: off half peak ${off === 0 ? 'exactly 0' : `${db(off / 0.5).toFixed(1)} dB`}`,
+        `Depth pot at the top: settled off half ${off.toFixed(1)} dB`,
     );
     expect(Math.abs(m.hz / want - 1)).toBeLessThan(0.001);
-    expect(off).toBe(0);
+    expect(off).toBeLessThan(-150);
     const half = env({ rate: c(5), depth: onPot(1, 0, 100) }, FS, pots(0, 0.5));
     const low = Math.min(...half);
     log(`mod.tremolo square, Depth pot at 0.5: off level ${(low / 0.5).toFixed(4)} of full`);
     expect(low / 0.5).toBeCloseTo(1 - atPot(0, 100, 0.5) / 100, 3);
   });
 
-  it('Depth at full on any control (pot top, switch, wire, LFO peak) is exactly silent, never inverted', () => {
-    // Before: the off half was in - in * d * (1 + 2^-12). A switch or a wire at full holds d = 1 - 2^-31, so the
-    // product overshot the input by 2^-12 and the off half came out at -72 dB with the sign flipped; the top of
-    // a pot (4095/4096) left -144 dB. Now the depth itself is scaled and saturates, and the off half is in plus
-    // in * INV(g), with INV(0x7FFFFFFF) = -1.0 exactly, so full depth is in - in = 0.
+  it('Depth at full on any control (pot top, switch, wire, LFO peak) settles below -150 dB, never inverted', () => {
+    // Before ADR-028 the off half was exactly 0 here (in - in). The eased gain now stops a few dozen 2^-31 short
+    // of full (the multiplies keep the 32 MSBs), which leaves the input times about 3e-8: still far below hearing.
     const dc = () => 0.5;
     const swPatch = patch(
       [
@@ -373,14 +433,14 @@ describe('mod.tremolo: Square shape', () => {
     for (const [name, g, controls] of cases) {
       const v = run(g, { n: FS * 2, left: dc, controls }).l;
       const neg = v.filter((x) => x < 0).length;
-      const off = v.filter((x) => x < 0.49);
-      const quietest = Math.min(...off.map(Math.abs));
-      log(
-        `mod.tremolo square, Depth ${name}: ${neg} inverted samples; quietest off-half sample ${quietest === 0 ? 'exactly 0' : `${db(quietest / 0.5).toFixed(1)} dB`}`,
-      );
+      // For the LFO, the quietest settled off-half sample (the LFO's peak); for the others, the loudest.
+      const off = middles(v, true, 0.25).map(Math.abs);
+      const level = name === 'LFO 0..100%' ? Math.min(...off) : Math.max(...off);
+      const dB = level === 0 ? -Infinity : db(level / 0.5);
+      log(`mod.tremolo square, Depth ${name}: ${neg} inverted samples; settled off half ${dB.toFixed(1)} dB`);
       expect(neg, name).toBe(0);
-      expect(quietest, name).toBe(0);
-      if (name !== 'LFO 0..100%') expect([...new Set(v)].sort(), name).toEqual([0, 0.5]);
+      expect(dB, name).toBeLessThan(-150);
+      if (name !== 'LFO 0..100%') expect([...new Set(middles(v, false, 0.25))], name).toEqual([0.5]);
     }
   });
 
@@ -408,32 +468,35 @@ describe('mod.tremolo: Square shape', () => {
     }
   });
 
-  it('clicks: the hard edge is a step as large as the signal at that instant', () => {
-    // A sustained 233 Hz note at -6 dBFS (not a whole number of cycles per tremolo half, so the edges land at
-    // every point of the wave). The note's own biggest sample-to-sample change is 0.5 * 2 pi 233 / 48000 = 0.0153;
-    // at a hard edge the output jumps by whatever the note is at that moment.
-    const amp = 0.5;
-    const input = sine(233, amp);
-    const n = FS * 2;
-    const y = run(chainOf('mod.tremolo', { rate: c(5), depth: c(100), shape: c('square') }), {
-      n,
-      left: input,
-    }).l;
-    const steps: number[] = [];
-    let maxNote = 0;
-    for (let i = 1; i < n; i++) {
-      const d = Math.abs(y[i]! - y[i - 1]!);
-      maxNote = Math.max(maxNote, Math.abs(input(i) - input(i - 1)));
-      const edge = Math.abs(y[i - 1]!) < 1e-9 !== Math.abs(y[i]!) < 1e-9;
-      if (edge && d > 2 * maxNote) steps.push(d);
+  it('no clicks: an edge on a held note bends the wave no more than about 2.5x the note itself does', () => {
+    // A sustained note at -6 dBFS. The largest second difference (x[n] - 2 x[n-1] + x[n-2]) of the output is
+    // compared with the note's own. Before ADR-028 the gain switched within one sample and the output jumped by
+    // whatever the note was at that instant (up to 0.5, over 1000x the note's own second difference at 233 Hz).
+    // The two-stage 2 ms ease leaves the edges smooth. Speeds 5 and 7.3 Hz put the edges at different points of
+    // the wave. Lower notes bend less by themselves, so the same edge counts for more there (logged, not asserted).
+    const rows: string[] = [];
+    const ratio = (hz: number, rate: number) => {
+      const input = sine(hz, 0.5);
+      const n = FS * 2;
+      const y = run(chainOf('mod.tremolo', { rate: c(rate), depth: c(100), shape: c('square') }), {
+        n,
+        left: input,
+      }).l;
+      const d2 = (f: (i: number) => number) => {
+        let m = 0;
+        for (let i = 2; i < n; i++) m = Math.max(m, Math.abs(f(i) - 2 * f(i - 1) + f(i - 2)));
+        return m;
+      };
+      const r = d2((i) => y[i]!) / d2(input);
+      rows.push(`${hz} Hz note, ${rate} Hz: ${r.toFixed(2)}x`);
+      return r;
+    };
+    for (const rate of [5, 7.3]) {
+      expect(ratio(233, rate)).toBeLessThan(2.5);
+      expect(ratio(440, rate)).toBeLessThan(2.5);
+      ratio(82.4, rate);
     }
-    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
-    log(
-      `mod.tremolo square 5 Hz 100%, 233 Hz note at ${amp}: ${steps.length} edges with a click in 2 s, ` +
-        `steps up to ${Math.max(...steps).toFixed(3)} (mean ${mean.toFixed(3)}; ${db(Math.max(...steps)).toFixed(1)} dBFS) ` +
-        `vs the note's own largest step ${maxNote.toFixed(4)}`,
-    );
-    expect(steps.length).toBeGreaterThan(0);
+    log(`mod.tremolo square 100%, largest second difference against the note's: ${rows.join('; ')}`);
   });
 });
 
