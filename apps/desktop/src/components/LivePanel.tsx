@@ -258,147 +258,150 @@ export function LivePanel() {
   const lat = latencyText(latency);
   return (
     <div
-      className="live-panel"
+      className={`live-panel${help ? ' has-help' : ''}`}
       role="dialog"
       aria-modal="false"
       aria-labelledby="live-title"
       data-testid="live-panel"
     >
-      <div className="live-panel-head">
-        <h2 id="live-title">Live guitar</h2>
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => live.setOpen(false)}
-          title="Fold this away (Esc). The guitar keeps playing."
-          data-testid="live-done"
-        >
-          Done
-        </button>
-      </div>
-      {learn && (
-        <p className="live-learn" data-testid="live-learn">
-          Plug your guitar into an audio interface and you hear your own playing through the pedal you built,
-          as the chip would play it.
-        </p>
-      )}
-      <p className="live-headphones is-big" data-testid="live-headphones">
-        {HEADPHONES_NOTICE}
-      </p>
-
-      <div className="live-row">
-        <label htmlFor="live-device" className="live-label">
-          Audio interface
-        </label>
-        <div className="live-device-row">
-          <select
-            id="live-device"
-            value={picked ? settings.deviceId : ''}
-            onChange={(e) => {
-              const d = devices?.find((x) => x.deviceId === e.target.value);
-              if (d) live.setDevice(d.deviceId, d.label);
-            }}
-            data-testid="live-device"
-            disabled={!devices || devices.length === 0}
-          >
-            <option value="" disabled>
-              {!devices
-                ? listing
-                  ? 'Looking…'
-                  : 'Press Look again'
-                : settings.label && !picked
-                  ? `${settings.label} (not connected)`
-                  : 'Pick your interface…'}
-            </option>
-            {devices
-              ?.filter((d) => d.deviceId !== '')
-              .map((d, i) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label || `Audio input ${i + 1}`}
-                </option>
-              ))}
-          </select>
+      {/* The setup steps open beside the controls, not under them, so the panel fits without scrolling. */}
+      <div className="live-main">
+        <div className="live-panel-head">
+          <h2 id="live-title">Live guitar</h2>
           <button
             type="button"
             className="btn btn-small"
-            onClick={() => void lookForInputs()}
-            disabled={listing}
-            title="List the audio inputs again (after plugging an interface in, or allowing access)."
-            data-testid="live-look-again"
+            onClick={() => live.setOpen(false)}
+            title="Fold this away (Esc). The guitar keeps playing."
+            data-testid="live-done"
           >
-            {listing ? 'Looking…' : 'Look again'}
+            Done
           </button>
         </div>
-      </div>
-
-      <fieldset className="live-row live-inputs">
-        <legend className="live-label">Guitar is plugged into:</legend>
-        {(['1', '2', 'stereo'] as const).map((k) => {
-          const v: LiveInputChoice = k === 'stereo' ? 'stereo' : (Number(k) as 1 | 2);
-          return (
-            <label key={k} className={`live-seg${settings.input === v ? ' is-on' : ''}`}>
-              <input
-                type="radio"
-                name="live-input"
-                checked={settings.input === v}
-                onChange={() => live.setInput(v)}
-                data-testid={`live-input-${k}`}
-              />
-              {INPUT_LABELS[k]}
-            </label>
-          );
-        })}
-      </fieldset>
-      {mono && (
-        <p className="live-note" data-testid="live-mono">
-          This interface sends the app only one channel, so that one channel feeds both of the pedal’s inputs
-          whichever input you pick.
+        {learn && (
+          <p className="live-learn" data-testid="live-learn">
+            Plug your guitar into an audio interface and you hear your own playing through the pedal you
+            built, as the chip would play it.
+          </p>
+        )}
+        <p className="live-headphones is-big" data-testid="live-headphones">
+          {HEADPHONES_NOTICE}
         </p>
-      )}
 
-      <div className="live-row">
-        <label htmlFor="live-trim" className="live-label">
-          Level trim
-        </label>
-        <div className="live-trim-row">
-          <input
-            id="live-trim"
-            type="range"
-            min={LIVE_GAIN_MIN_DB}
-            max={LIVE_GAIN_MAX_DB}
-            step={0.5}
-            value={settings.gainDb}
-            onChange={(e) => live.setGainDb(Number(e.target.value))}
-            onDoubleClick={() => live.setGainDb(0)}
-            data-testid="live-trim"
-            title="Small corrections only: set the level with the gain knob on your interface. Double-click for 0 dB."
-          />
-          <TrimNumber value={settings.gainDb} onCommit={(db) => live.setGainDb(db)} />
-          <span className="live-unit">dB</span>
+        <div className="live-row">
+          <label htmlFor="live-device" className="live-label">
+            Audio interface
+          </label>
+          <div className="live-device-row">
+            <select
+              id="live-device"
+              value={picked ? settings.deviceId : ''}
+              onChange={(e) => {
+                const d = devices?.find((x) => x.deviceId === e.target.value);
+                if (d) live.setDevice(d.deviceId, d.label);
+              }}
+              data-testid="live-device"
+              disabled={!devices || devices.length === 0}
+            >
+              <option value="" disabled>
+                {!devices
+                  ? listing
+                    ? 'Looking…'
+                    : 'Press Look again'
+                  : settings.label && !picked
+                    ? `${settings.label} (not connected)`
+                    : 'Pick your interface…'}
+              </option>
+              {devices
+                ?.filter((d) => d.deviceId !== '')
+                .map((d, i) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || `Audio input ${i + 1}`}
+                  </option>
+                ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => void lookForInputs()}
+              disabled={listing}
+              title="List the audio inputs again (after plugging an interface in, or allowing access)."
+              data-testid="live-look-again"
+            >
+              {listing ? 'Looking…' : 'Look again'}
+            </button>
+          </div>
         </div>
-        <p className="live-note">
-          Set the level with the gain knob on your interface; use this for small fixes.
+
+        <fieldset className="live-row live-inputs">
+          <legend className="live-label">Guitar is plugged into:</legend>
+          {(['1', '2', 'stereo'] as const).map((k) => {
+            const v: LiveInputChoice = k === 'stereo' ? 'stereo' : (Number(k) as 1 | 2);
+            return (
+              <label key={k} className={`live-seg${settings.input === v ? ' is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name="live-input"
+                  checked={settings.input === v}
+                  onChange={() => live.setInput(v)}
+                  data-testid={`live-input-${k}`}
+                />
+                {INPUT_LABELS[k]}
+              </label>
+            );
+          })}
+        </fieldset>
+        {mono && (
+          <p className="live-note" data-testid="live-mono">
+            This interface sends the app only one channel, so that one channel feeds both of the pedal’s
+            inputs whichever input you pick.
+          </p>
+        )}
+
+        <div className="live-row">
+          <label htmlFor="live-trim" className="live-label">
+            Level trim
+          </label>
+          <div className="live-trim-row">
+            <input
+              id="live-trim"
+              type="range"
+              min={LIVE_GAIN_MIN_DB}
+              max={LIVE_GAIN_MAX_DB}
+              step={0.5}
+              value={settings.gainDb}
+              onChange={(e) => live.setGainDb(Number(e.target.value))}
+              onDoubleClick={() => live.setGainDb(0)}
+              data-testid="live-trim"
+              title="Small corrections only: set the level with the gain knob on your interface. Double-click for 0 dB."
+            />
+            <TrimNumber value={settings.gainDb} onCommit={(db) => live.setGainDb(db)} />
+            <span className="live-unit">dB</span>
+          </div>
+          <p className="live-note">
+            Set the level with the gain knob on your interface; use this for small fixes.
+          </p>
+        </div>
+
+        <InputMeter />
+
+        <p className="live-latency" title={running ? lat.detail : undefined} data-testid="live-latency">
+          {running ? lat.text : 'Delay: shown while playing'}
+          {running && <span className="live-note"> {lat.detail}</span>}
         </p>
+
+        <Problem />
+
+        <button
+          type="button"
+          className="btn btn-small live-help-btn"
+          aria-expanded={help}
+          onClick={() => setHelp(!help)}
+          data-testid="live-help"
+        >
+          {help ? 'Hide setup steps' : 'How to set it up'}
+        </button>
       </div>
-
-      <InputMeter />
-
-      <p className="live-latency" title={running ? lat.detail : undefined} data-testid="live-latency">
-        {running ? lat.text : 'Delay: shown while playing'}
-        {running && <span className="live-note"> {lat.detail}</span>}
-      </p>
-
-      <Problem />
-
-      <button
-        type="button"
-        className="btn btn-small live-help-btn"
-        aria-expanded={help}
-        onClick={() => setHelp(!help)}
-        data-testid="live-help"
-      >
-        {help ? 'Hide setup steps' : 'How to set it up'}
-      </button>
       {help && (
         <ol className="live-help" data-testid="live-help-steps">
           {liveHelpSteps().map((s) => (

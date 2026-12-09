@@ -37,9 +37,35 @@
   max-height: calc(100vh - 70px);
   overflow: auto;
   padding: 12px 14px 14px;
-  display: grid;
-  gap: 10px;
+  display: flex;
+  gap: 18px;
   font-size: 13px;
+}
+.live-main {
+  flex: 0 0 auto;
+  width: 392px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+/*
+ * Setup steps open as a second column, so the panel grows sideways, not down: 590 px tall either way, which fits
+ * a 1280x720 window. Too wide to hang from the play controls, it is centred under the top bar instead.
+ */
+.live-panel.has-help {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(800px, calc(100vw - 24px));
+  max-height: calc(100vh - 64px);
+}
+.live-panel.has-help .live-help {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: start;
+  border-left: 1px solid var(--border);
+  padding: 2px 0 0 34px;
 }
 .live-panel p {
   margin: 0;
