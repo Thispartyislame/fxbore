@@ -2,6 +2,9 @@
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
 import { emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
+import { boundAsLength } from '../shared/bound.ts';
+
+boundAsLength('time.comb', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
 export const COMB_TIME_MIN = 1;
 export const COMB_TIME_MAX = 25;
@@ -11,7 +14,7 @@ export const COMB_TIME_MAX = 25;
  * hears a pitch at fs / D instead of separate echoes: H(z) = 1 / (1 - g z^-D), with peaks of 1 / (1 - g) at
  * multiples of fs / D (g > 0) or at odd multiples of fs / (2D) (g < 0).
  *   read y[n - D]:   WRDLD ACC32, D; INTERP ACC32, line (IS p.28, p.38), or MULTRI t, Dmax/32768; INTERP
- *                    (IS p.21) for a controlled time
+ *                    (IS p.21; emitReadControlled, exact scale) for a controlled time
  *   MULTRI ACC32, g (or MULTRR ACC32, gReg)   (IS p.21 / p.20)
  *   ADDS ACC32, in                             (IS p.14, saturating)
  *   WRDEL line, ACC32                          (IS p.27) y[n], kept to its 16 MSBs (S.15 memory, IS p.50)

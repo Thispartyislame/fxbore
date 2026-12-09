@@ -108,20 +108,20 @@ P is the time between the last two taps. TAPTEMPO (SFR 45, read only) holds it i
 
 Measured in the emulator (lower → compile → assemble → runProgram), two taps P apart:
 
-| Path                                                                                     | 48 kHz                                                                  | 32 kHz                                         |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
-| Speed binding, 1000 / 500 / 250 ms (tremolo, LFO→Gain, vibrato, chorus, flanger, phaser) | 1 / 2 / 4 Hz, all within 0.01%                                          | 1 / 2 / 4 Hz, within 0.005%                    |
-| Tremolo, 2000 ms / 125 ms                                                                | 0.5000 / 7.9999 Hz                                                      | 0.4999 / 7.9998 Hz                             |
-| Tremolo 1..3 Hz: 2000 ms / 250 ms / none                                                 | 1.0006 / 2.9995 / 1.0007 Hz                                             | 1.0006 / 3.0000 / 1.0006 Hz                    |
-| Wired Tap Tempo → tremolo, vibrato: 1000 / 500 / 250 ms                                  | 1.0000 / 2.0000 / 4.0000 Hz                                             | 1.0000 / 1.9999 / 3.9999 Hz                    |
-| Wired, wire range 1.5..20 Hz: 1000 / 250 ms                                              | 1.5009 / 4.0000 Hz                                                      | 1.5009 / 3.9999 Hz                             |
-| LED tap mode: 1000 / 500 / 250 ms                                                        | 1 / 2 / 4 Hz exactly; first blink on the tap                            | same                                           |
-| Delay (binding and wired): 1000 / 500 / 250 / 125 ms                                     | echo at 599.98 / 499.97 / 249.99 / 124.99 ms                            | 599.97 / 499.97 / 249.99 / 124.99 ms           |
-| Compressor Release 10..2000: none, 5, 100, 1000, 2000, 3000                              | 10.01, 10.01, 99.997, 999.97, 1999.94, 2000 ms                          | 10.01, 10.01, 99.999, 999.99, 1999.97, 2000 ms |
-| Comb Time 1..25: none, 10, 20, 40                                                        | 1.0002, 10.0000, 20.0000, 25.0000 ms                                    | 1.0002, 9.9998, 19.9995, 25.0000 ms            |
-| Release at 96 kHz: 500 / 1000 ms                                                         | 499.99 / 999.97 ms (taps further apart than 0.34 s were ignored before) |                                                |
+| Path                                                                                     | 48 kHz                                                                               | 32 kHz                                                                       |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Speed binding, 1000 / 500 / 250 ms (tremolo, LFO→Gain, vibrato, chorus, flanger, phaser) | 1 / 2 / 4 Hz, all within 0.01%                                                       | 1 / 2 / 4 Hz, within 0.005%                                                  |
+| Tremolo, 2000 ms / 125 ms                                                                | 0.5000 / 7.9999 Hz                                                                   | 0.4999 / 7.9998 Hz                                                           |
+| Tremolo 1..3 Hz: 2000 ms / 250 ms / none                                                 | 1.0006 / 2.9995 / 1.0007 Hz                                                          | 1.0006 / 3.0000 / 1.0006 Hz                                                  |
+| Wired Tap Tempo → tremolo, vibrato: 1000 / 500 / 250 ms                                  | 1.0000 / 2.0000 / 4.0000 Hz                                                          | 1.0000 / 1.9999 / 3.9999 Hz                                                  |
+| Wired, wire range 1.5..20 Hz: 1000 / 250 ms                                              | 1.5009 / 4.0000 Hz                                                                   | 1.5009 / 3.9999 Hz                                                           |
+| LED tap mode: 1000 / 500 / 250 ms                                                        | 1 / 2 / 4 Hz exactly; first blink on the tap                                         | same                                                                         |
+| Delay (binding and wired): 1000 / 500 / 250 / 125 ms                                     | echo at 600.00 / 499.99 / 250.00 / 125.00 ms (was 599.98 / 499.97 / 249.99 / 124.99) | 600.00 / 500.00 / 250.00 / 125.00 ms (was 599.97 / 499.97 / 249.99 / 124.99) |
+| Compressor Release 10..2000: none, 5, 100, 1000, 2000, 3000                              | 10.01, 10.01, 99.997, 999.97, 1999.94, 2000 ms                                       | 10.01, 10.01, 99.999, 999.99, 1999.97, 2000 ms                               |
+| Comb Time 1..25: none, 10, 20, 40                                                        | 1.0002, 10.0000, 20.0000, 25.0000 ms                                                 | 1.0002, 9.9998, 19.9995, 25.0000 ms                                          |
+| Release at 96 kHz: 500 / 1000 ms                                                         | 499.99 / 999.97 ms (taps further apart than 0.34 s were ignored before)              |                                                                              |
 
-The clamp points of a rate are on the S.15 grid in the log domain, within 0.07%. The delay's echo also carries its own 600 ms scale, which encodes one step low (MULTRI Dmax/32768 truncates, ADR-012), so it is up to about 1.3 samples early. Tests: `packages/graph/test/audio/tap-tempo.test.ts`.
+The clamp points of a rate are on the S.15 grid in the log domain, within 0.07%. The delay's own 600 ms scale used to encode one step low (MULTRI Dmax/32768 truncates, ADR-012), so echoes were up to about 1.3 samples early; that is fixed, see "Delay time on a control: accuracy". Tests: `packages/graph/test/audio/tap-tempo.test.ts`.
 
 **MAXTEMPO.** It is SFR 44, 32 bits, read/write: the most samples allowed between two taps (IS p.41 SFR table; DS p.17, block 11). If the user waits longer after the first tap, the tap unit resets (IS p.48). The official assembler's header sets it to 32767 (docs/FXCORE_FACTS.md, SFR header word 7). That is 0.68 s at 48 kHz and 0.34 s at 96 kHz, so the old programs ignored taps 1 s apart at 48 kHz, and taps 0.5 s apart above 65 kHz.
 
@@ -205,6 +205,53 @@ After the fix every case is within 0.01%. Speed on a switch: tremolo 0.3 / 6 Hz 
 | mod.phaser (any range) | 26 / 6         | 33 / 6 → 34 / 6            | 34 / 6 → 35 / 6             | 34 / 6 → 36 / 6   |
 
 A bound Speed costs +2 instructions (the SRA in the block and the ADDI in the shape). The phaser costs +1, because it already had the SRA. An inverted or antilog curve adds 1 more. No core registers are added. An earlier version took the bottom from an S.31 header preset, which cost +1 core register; it was dropped because core registers are the tighter limit. Awkward Teen Phase (two Speeds on pots) goes from 120 to 123 of 1024 instructions, and its core registers stay at 13 of 16. A block's declared worst case (the table below) counts only the block's own code, so it rises by 1 for the 0–20 Hz blocks and the flanger; the shape belongs to lowering.
+
+## Delay time on a control: accuracy (Steve: "Fix all issues")
+
+Every block that reads a delay line at a controlled point: `time.delay`, `time.multitap` (every tap), `time.pingpong`, `time.comb` and `time.allpass`. The bar: the echo lands within 0.1 sample, or within 0.01% for times over 1000 samples, of what the pot reading or the taps ask. A constant Time is `WRDLD` (IS p.28) and never had an error; those programs, and every program without a controlled Time, are byte-identical.
+
+**Where the error came from.** The same S.15 truncation as the Speed (ADR-012, ADR-022), in two places:
+
+1. **The read scale (every position, every path).** The block turns the 0..1 control t into a read offset with `MULTRI t, Dmax/32768` (IS p.21): t · Dmax samples in bits 30:16 and the fraction in 15:0, which INTERP uses (IS p.38). Dmax/32768 is exactly on the S.15 grid (IS p.11), but the assembler encodes trunc(v · (2^31 − 1)) >> 16, so k/32768 comes out as k − 1. The scale was one sample short over the whole line: 1 sample at the top of every line, 1/1200 (0.08%) of a 25 ms comb, 1/4800 of a multi-tap's first tap. **Fix:** `emitDelayOffset` (shared/delayline.ts) writes the scale half a step up, (k + ½)/32768, which encodes to exactly k. No extra instruction. A share that is not a whole number of samples (a 4-tap multi-tap at 44.1 kHz: 13230 / 4 = 3307.5) is scaled up by 2^j and shifted back with `SRA ACC32, j` (IS p.17), as in ADR-022: +1 instruction for each such tap, none at 48 or 32 kHz.
+2. **The shortest time of a binding (lowering).** `emitShape` added the bottom of the binding with ADDSI alone (IS p.15), truncated: 1 ms of a 600 ms delay is 54.6 steps, written as 54, 0.5 sample short at 48 kHz, 0.02% at the pot's 0.1. **Fix:** Time params are marked `boundAsLength`, and lowering shapes them with `emitRateShape` (the Speed method: the bottom added as ADDI, IS p.14, for the part under one S.15 step and ADDSI for the rest; SRA when the span is under 0.49 of the top), with its scale rounded to the nearest step instead of truncated. LFO rates keep the truncated scale, so their programs are unchanged.
+
+Chorus, flanger and vibrato **Depth** were checked too and need no change: their scale is already written half a step up (`chorusDepth`), the shaped depth is within 0.03 sample of the pot reading before it is rounded to a whole sample (pot 0.1 / 0.5 / 1 at 48 and 32 kHz), and the whole-sample CHR depth equals the rounded reading at every point. On taps 125, 250 and 500 ms apart they sit exactly at their tops (20, 8, 5 ms), as asked. The reverb has no controlled time; the phaser's Depth is a sweep width in %, not a length.
+
+**Measured** in `packages/graph/test/audio/delay-scale.test.ts` (emulator; hardware parity UNVERIFIED). An impulse goes in; the echo's centre (first moment over the two samples INTERP spreads it across) is the delay, to about 10^−4 sample. Time on Pot 1, linear over the param's whole range; the target is the setting at the chip's pot reading round(p · 4095)/4096 (DS_V1 p.21–22). Error in samples, before → after:
+
+| Block (range)                   | kHz | Pot 0.1         | Pot 0.5         | Pot 1           |
+| ------------------------------- | --- | --------------- | --------------- | --------------- |
+| time.delay (1–600 ms)           | 48  | −0.675 → −0.034 | −1.210 → −0.170 | −1.879 → −0.340 |
+| time.delay                      | 32  | −0.484 → −0.023 | −0.973 → −0.113 | −1.586 → −0.227 |
+| time.multitap, 3rd tap (20–300) | 48  | −0.415 → −0.021 | −0.870 → −0.103 | −1.439 → −0.205 |
+| time.multitap, 1st tap          | 48  | −0.245 → −0.007 | −0.646 → −0.034 | −1.146 → −0.068 |
+| time.multitap, 3rd tap          | 32  | −0.330 → −0.014 | −0.758 → −0.068 | −1.293 → −0.137 |
+| time.pingpong (20–200)          | 48  | −0.430 → +0.053 | −0.814 → +0.029 | −1.293 → +0.000 |
+| time.pingpong                   | 32  | −0.350 → +0.035 | −0.726 → +0.020 | −1.195 → +0.000 |
+| time.comb (1–25)                | 48  | −0.163 → −0.001 | −0.551 → −0.005 | −1.036 → −0.010 |
+| time.comb                       | 32  | −0.154 → −0.001 | −0.541 → −0.003 | −1.024 → −0.007 |
+| time.allpass (1–50)             | 48  | −0.149 → +0.003 | −0.560 → +0.013 | −1.073 → +0.026 |
+| time.allpass                    | 32  | −0.139 → +0.002 | −0.543 → +0.009 | −1.049 → +0.018 |
+
+Worst after, against the bar: 0.29 of it (time.delay at the pot's top, 0.34 sample of 28793, 1.2 × 10^−5). Before: up to 10 times the bar.
+
+On tap tempo (two taps P apart; a Tap binding and a wired Tap Tempo block; the target is P clamped to the setting's top), error in samples, before → after, binding / wired:
+
+| Block                   | kHz  | 125 ms                            | 250 ms                            | 500 ms                            |
+| ----------------------- | ---- | --------------------------------- | --------------------------------- | --------------------------------- |
+| time.delay              | 48   | −0.321 / −0.302 → −0.113 / −0.093 | −0.643 / −0.604 → −0.226 / −0.187 | −1.285 / −1.207 → −0.452 / −0.374 |
+| time.delay              | 32   | −0.212 / −0.211 → −0.004 / −0.003 | −0.424 / −0.422 → −0.008 / −0.005 | −0.849 / −0.844 → −0.015 / −0.011 |
+| time.multitap, 1st tap  | 48   | −0.454 / −0.448 → −0.038 / −0.031 | −0.909 / −0.896 → −0.075 / −0.062 | −1.000 / −1.000 → 0 / 0 (top)     |
+| time.multitap, 3rd tap  | 32   | −0.420 / −0.419 → −0.004 / −0.003 | −0.841 / −0.839 → −0.008 / −0.005 | −1.000 / −1.000 → 0 / 0 (top)     |
+| time.pingpong           | 48   | −0.631 / −0.499 → −0.006 / +0.126 | −1.000 / −1.000 → 0 / 0 (top)     | −1.000 / −1.000 → 0 / 0 (top)     |
+| time.pingpong           | 32   | −0.724 / −0.676 → −0.099 / −0.051 | −1.000 / −1.000 → 0 / 0 (top)     | −1.000 / −1.000 → 0 / 0 (top)     |
+| time.comb, time.allpass | both | −1.000 → 0 (all at their tops)    | −1.000 → 0                        | −1.000 → 0                        |
+
+Worst after: 0.25 of the bar (before: 10 times). What is left on tap comes from the tap-time scale F, already rounded to the nearest S.15 step (`emitTapTime`): at most 2^−16 of the time, 0.45 sample at 500 ms at 48 kHz.
+
+**Cost (gate 6).** Constant and unbound programs are byte-identical; the block code of a controlled Time keeps its instruction count (only the immediate changes). The shape lowering adds for a Time on a control costs +1 instruction (the ADDI) when the binding's shortest time has a rest under one S.15 step larger than 0.01% of itself (the default full-range binding of every block: Pot → Delay 12 → 13 instructions with the Pot block), and +1 more (the SRA) when the span is under 0.49 of the param's top (a quarter-range binding: 12 → 14). A pingpong on its full 20–200 ms range needs neither (18 → 18). Log and antilog curves keep their extra step (+1 each, as before). No core registers. Tap paths: no change in count. A 4-tap multi-tap at 44.1 kHz with a controlled Time: +2 SRA (taps 1 and 3). Delay memory is unchanged.
+
+**Changed emulator hashes** (`emulator-regression.hashes.ts`, to be re-recorded by the owner): `time.delay-bound`, `time.multitap-bound`, `time.pingpong-bound`, `time.comb-bound`, `time.allpass-bound`, `switch-toggle-tap-mixer` (a Tap Tempo block wired into a delay Time) and `perf-pedal` (delay Time on a pot). **Changed snapshots:** blocks `codegen.test.ts` "time.{allpass,comb,delay,multitap,pingpong} with every bindable param bound" (the scale immediate only) and graph `lower.test.ts` "a whole M2 pedal lowers without errors" (the delay's scale immediate).
 
 ## Gain on a control: −60…+12 dB
 

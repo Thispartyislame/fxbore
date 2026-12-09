@@ -23,6 +23,7 @@ import {
   emitTapRate,
   emitTapTime,
   isDbLevel,
+  isLengthParam,
   isRateParam,
   MAXTEMPO_HEADER_DEFAULT,
   msToSamples,
@@ -333,10 +334,13 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
       );
       const startLen = code.length;
       code.push({ comment: `${p.label}: shape the control signal` });
-      // An LFO rate is shaped so its slow end is as accurate as its fast end (emitRateShape).
+      // An LFO rate is shaped so its slow end is as accurate as its fast end (emitRateShape); a delay length the
+      // same way, with its scale rounded to the nearest step, so its shortest time is exact too.
       const shaped = isRateParam(w.type, p)
         ? emitRateShape(emit, src, dst, shape)
-        : emitShape(emit, src, dst, shape);
+        : isLengthParam(w.type, p)
+          ? emitRateShape(emit, src, dst, shape, 'nearest')
+          : emitShape(emit, src, dst, shape);
       if (shaped) {
         addRes({ sym: dst.sym, cls: 'coreReg', lifetime: 'sample' });
         boundOperand.set(p.id, dst);

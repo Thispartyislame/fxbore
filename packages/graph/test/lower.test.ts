@@ -171,11 +171,21 @@ describe('lower', () => {
     g = addNode(g, node('d', 'time.delay'));
     g = setParam(g, 'd', 'time', wire(P('p', 'out'), 120, 480));
     const d = lower(g, DEFS).ir.instances.find((i) => i.nodeId === 'd')!;
+    // A delay length (boundAsLength): the scale and the shortest time are written half an S.15 step above the
+    // nearest step, because the assembler truncates (ADR-012); the S.31 rest of 0.2 (0.4 of a step, 1.2e-5 of
+    // full scale) is under 0.01% of 0.2, so no ADDI.
     expect(d.code).toContainEqual({
       op: 'multri',
-      args: [{ sym: 'p::out.out' }, { imm: 480 / 600 - 120 / 600 }],
+      args: [{ sym: 'p::out.out' }, { imm: (Math.round(0.6 * 32768) + 0.5) / 32768 }],
     });
-    expect(d.code).toContainEqual({ op: 'addsi', args: [ACC, { imm: 120 / 600 }] });
+    expect(d.code).toContainEqual({
+      op: 'addsi',
+      args: [ACC, { imm: (Math.round(0.2 * 32768) + 0.5) / 32768 }],
+    });
+    expect(d.code).toContainEqual({
+      op: 'multri',
+      args: [{ sym: 'd::param.time' }, { imm: 28800.5 / 32768 }],
+    });
   });
 
   it('unconnected inputs read an S.31 zero-preset register', () => {

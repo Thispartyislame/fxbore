@@ -157,7 +157,8 @@ describe('specific codegen', () => {
     expect(r.resources[0]!.size).toBe(28802);
     expect(r.lines).toContainEqual({
       op: 'multri',
-      args: [{ sym: 'n::param.time' }, { imm: 28800 / 32768 }],
+      // Half an S.15 step up: the assembler truncates (ADR-012), so this encodes as exactly 28800 steps.
+      args: [{ sym: 'n::param.time' }, { imm: 28800.5 / 32768 }],
     });
   });
 

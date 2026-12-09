@@ -1161,7 +1161,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "sym": "delay::param.time",
             },
             {
-              "imm": 0.87890625,
+              "imm": 0.8789215087890625,
             },
           ],
           "op": "multri",
