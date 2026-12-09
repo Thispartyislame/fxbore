@@ -2,6 +2,9 @@
 import type { CodegenContext } from '@fxstudio/contracts';
 import { emitter, isImm, msToSamples } from '../shared/fx.ts';
 import { emitAllpass, emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
+import { boundAsLength } from '../shared/bound.ts';
+
+boundAsLength('time.allpass', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
 export const ALLPASS_TIME_MIN = 1;
 export const ALLPASS_TIME_MAX = 50;

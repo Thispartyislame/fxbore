@@ -450,9 +450,11 @@ describe('time.multitap', () => {
       return s / w;
     };
     const D = t * 14400;
-    // Within 1.5 samples: the knob shaping and MULTRI t, Dmax/32768 use truncated S.15 constants (q15).
-    expect(Math.abs(centroid(Math.floor(D) - 5, Math.floor(D) + 6) - D)).toBeLessThan(1.5);
-    expect(Math.abs(centroid(Math.floor(D / 2) - 5, Math.floor(D / 2) + 6) - D / 2)).toBeLessThan(1.5);
+    // Within 0.1 sample or 0.01%: the shortest time is added exactly and every scale encodes to the nearest S.15
+    // step (emitRateShape 'nearest', emitDelayOffset; was within 1.5 samples, see delay-scale.test.ts).
+    const bar = (d: number) => Math.max(0.1, d * 1e-4);
+    expect(Math.abs(centroid(Math.floor(D) - 5, Math.floor(D) + 6) - D)).toBeLessThan(bar(D));
+    expect(Math.abs(centroid(Math.floor(D / 2) - 5, Math.floor(D / 2) + 6) - D / 2)).toBeLessThan(bar(D / 2));
   });
 });
 

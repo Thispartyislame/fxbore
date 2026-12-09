@@ -1,6 +1,10 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
+import { emitReadControlled } from '../shared/delayline.ts';
+import { boundAsLength } from '../shared/bound.ts';
+
+boundAsLength('time.delay', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
 export const TIME_MAX_MS = 600;
 
@@ -8,7 +12,7 @@ export const TIME_MAX_MS = 600;
  * Echo with feedback.
  *   read:  WRDLD ACC32, D   (IS p.28: D into bits 31:16, zeros below) for a fixed time, or
  *          MULTRI t, Dmax/32768 (IS p.21) for a controlled time t in 0..1, which puts t * Dmax into bits 30:16
- *          and the fraction into 15:0;
+ *          and the fraction into 15:0 (emitReadControlled: written half an S.15 step up so it encodes exactly);
  *          INTERP ACC32, line (IS p.38): linear interpolation at line + ACC32[30:16] with fraction ACC32[15:0].
  *          Offsets from the head address read older samples (IS p.50: write low, read high).
  *   out:   CPY_CC out, ACC32 (IS p.23)
@@ -36,8 +40,7 @@ export function codegen(ctx: CodegenContext): void {
   } else {
     const line = ctx.alloc('line', { cls: 'delay', size: dMax + 2, lifetime: 'persistent' });
     ctx.comment(`Delay: controlled time, up to ${dMax} samples`);
-    ctx.emit('multri', time, { imm: s15(dMax / 32768) });
-    ctx.emit('interp', ACC, line);
+    emitReadControlled(emitter(ctx), line, time, dMax);
     writeBack(ctx, line, input, out, fb);
   }
 }

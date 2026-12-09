@@ -13014,7 +13014,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.0732421875,
+          "imm": 0.0732574462890625,
         },
       ],
       "op": "multri",
@@ -13222,7 +13222,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.03662109375,
+          "imm": 0.0366363525390625,
         },
       ],
       "op": "multri",
@@ -13392,7 +13392,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.87890625,
+          "imm": 0.8789215087890625,
         },
       ],
       "op": "multri",
@@ -13847,7 +13847,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.439453125,
+          "imm": 0.4394683837890625,
         },
       ],
       "op": "multri",
@@ -13902,7 +13902,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.2197265625,
+          "imm": 0.2197418212890625,
         },
       ],
       "op": "multri",
@@ -13968,7 +13968,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.146484375,
+          "imm": 0.1464996337890625,
         },
       ],
       "op": "multri",
@@ -14012,7 +14012,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.29296875,
+          "imm": 0.2929840087890625,
         },
       ],
       "op": "multri",
@@ -14089,7 +14089,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.10986328125,
+          "imm": 0.1098785400390625,
         },
       ],
       "op": "multri",
@@ -14133,7 +14133,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.2197265625,
+          "imm": 0.2197418212890625,
         },
       ],
       "op": "multri",
@@ -14188,7 +14188,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.32958984375,
+          "imm": 0.3296051025390625,
         },
       ],
       "op": "multri",
@@ -14667,7 +14667,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::param.time",
         },
         {
-          "imm": 0.29296875,
+          "imm": 0.2929840087890625,
         },
       ],
       "op": "multri",

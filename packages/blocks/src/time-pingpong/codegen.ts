@@ -1,8 +1,11 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitReadFixed } from '../shared/delayline.ts';
+import { emitDelayOffset, emitReadFixed } from '../shared/delayline.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
+import { boundAsLength } from '../shared/bound.ts';
+
+boundAsLength('time.pingpong', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
 export const PINGPONG_TIME_MIN = 20;
 export const PINGPONG_TIME_MAX = 200;
@@ -15,7 +18,7 @@ export const PINGPONG_TIME_MAX = 200;
  *   a = left line read, b = right line read:
  *     fixed time:       WRDLD ACC32, D; INTERP ACC32, lineL; CPY_CC a  (and the same for lineR, b)
  *                       (IS p.28, p.38, p.23)
- *     controlled time:  MULTRI t, Dmax / 32768; CPY_CC off; INTERP off, lineL; CPY_CC a; INTERP off, lineR;
+ *     controlled time:  MULTRI t, Dmax / 32768 (emitDelayOffset); CPY_CC off; INTERP off, lineL; CPY_CC a; INTERP off, lineR;
  *                       CPY_CC b  (IS p.21, p.23, p.38)
  *   left write:  MULTRI b, fb (or MULTRR b, fbReg); ADDS ACC32, in; WRDEL lineL, ACC32  (IS p.21/20, p.14, p.27)
  *                (WRDEL lineL, in with no feedback)
@@ -49,7 +52,7 @@ export function codegen(ctx: CodegenContext): void {
   } else {
     ctx.comment(`Ping-pong echo: controlled time, up to ${dMax} samples per side`);
     const off = ctx.alloc('off', { cls: 'coreReg', lifetime: 'sample' });
-    emit('multri', time, { imm: s15(dMax / 32768) });
+    emitDelayOffset(emit, time, dMax);
     emit('cpy_cc', off, ACC);
     emit('interp', off, lineL);
     emit('cpy_cc', a, ACC);

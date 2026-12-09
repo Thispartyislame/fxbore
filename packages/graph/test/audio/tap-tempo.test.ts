@@ -304,9 +304,10 @@ describe('(d) a Delay Time on tap: faster taps give shorter repeats', () => {
           rows.push(
             `${name} ${ms} ms -> echo after ${got.toFixed(2)} samples (${((got * 1000) / fs).toFixed(2)} ms, repeats at ${(fs / got).toFixed(3)} Hz)`,
           );
-          // Within 1.5 samples: the tapped time is a fraction of a sample short (see the probe test below) and the
-          // delay's own 600 ms scale encodes one step low (MULTRI Dmax/32768 truncates, ADR-012).
-          expect(Math.abs(got - want), `${name} ${ms}`).toBeLessThanOrEqual(1.5);
+          // Within 0.01% (0.5 sample at 500 ms, 48 kHz): the tapped time is a fraction of a sample short (see the
+          // probe test below); the delay's own 600 ms scale is exact since it is written half an S.15 step up
+          // (emitDelayOffset; it encoded one step low before, up to 1.3 samples early).
+          expect(Math.abs(got - want), `${name} ${ms}`).toBeLessThanOrEqual(Math.max(0.1, want * 1e-4));
         }
       }
       log(`TAP DELAY @ ${fs / 1000} kHz: ${rows.join('; ')}`);

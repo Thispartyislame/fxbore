@@ -1,8 +1,10 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitChoose, emitZones } from '../shared/bound.ts';
+import { boundAsLength, emitChoose, emitZones } from '../shared/bound.ts';
 import { emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
+
+boundAsLength('time.multitap', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
 export const MULTITAP_TIME_MIN = 20;
 export const MULTITAP_TIME_MAX = 300;

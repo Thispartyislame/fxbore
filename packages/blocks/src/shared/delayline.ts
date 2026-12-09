@@ -21,13 +21,36 @@ export function emitReadFixed(emit: Emit, line: Operand, d: number, frac = 0): v
 }
 
 /**
+ * ACC32 = ctl * samples * 2^-15, i.e. ctl * samples in bits 30:16 and the fraction of a sample in bits 15:0, the
+ * read offset INTERP takes (IS p.38). `ctl` in 0..1; `samples` (need not be whole) below 32768.
+ *   MULTRI ctl, samples * 2^j / 32768   (IS p.21)
+ *   [SRA ACC32, j]                      (IS p.17) only when samples is not a whole number of S.15 steps
+ * The assembler makes an S.15 immediate of trunc(v * (2^31 - 1)) >> 16 (ADR-012), so k / 32768 itself would come
+ * out as k - 1: a whole-number scale (every line length, and every multi-tap share at 48 and 32 kHz) is written
+ * half a step up and lands on k exactly, with no extra instruction. Otherwise j (as large as S.15 allows) keeps
+ * the scale to 15 bits, rounded to the nearest step: at most 2^-16 of the scale off, which is 0.0002 sample at
+ * a 300 ms tap. Before, the scale came out one step low: echoes were up to one sample early at the top of the
+ * line (BINDABILITY.md, "Delay time on a control: accuracy").
+ */
+export function emitDelayOffset(emit: Emit, ctl: Operand, samples: number): void {
+  let j = 0;
+  if (!Number.isInteger(samples)) {
+    while (j < 15 && !Number.isInteger(samples * 2 ** j) && samples * 2 ** (j + 1) < 32767) j++;
+  }
+  const k = Math.min(32766, Math.round(samples * 2 ** j));
+  emit('multri', ctl, { imm: (k + 0.5) / 32768 });
+  if (j > 0) emit('sra', ACC, { imm: j });
+}
+
+/**
  * Reads at a controlled position: `ctl` in 0..1 picks a delay of ctl * dMax samples, with interpolation.
- *   MULTRI ctl, dMax / 32768   (IS p.21) puts ctl * dMax into bits 30:16 and the fraction into bits 15:0
+ *   emitDelayOffset ctl, dMax   MULTRI (and SRA when dMax is not whole), ctl * dMax in bits 30:16 and the
+ *                               fraction in bits 15:0 (IS p.21, p.17)
  *   INTERP ACC32, line          (IS p.38)
  * dMax must be below 32768. The line must hold dMax + 2 words.
  */
 export function emitReadControlled(emit: Emit, line: Operand, ctl: Operand, dMax: number): void {
-  emit('multri', ctl, { imm: s15(dMax / 32768) });
+  emitDelayOffset(emit, ctl, dMax);
   emit('interp', ACC, line);
 }
 

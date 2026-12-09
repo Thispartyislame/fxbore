@@ -396,6 +396,24 @@ export function isRateParam(type: string, p: ParamDef): boolean {
   return RATE.has(`${type}.${p.id}`);
 }
 
+/**
+ * Params whose bound value is a delay-line length in ms (a Time that moves the read point), keyed like RATE.
+ * Lowering shapes them with emitRateShape too, with the scale rounded to the nearest S.15 step, so the shortest
+ * time of a binding lands to one S.31 LSB and the rest to 2^-16 of the span (see "Delay time on a control:
+ * accuracy" in BINDABILITY.md). emitShape added the shortest time with ADDSI alone, truncated (ADR-012): 1 ms of a
+ * 600 ms delay is 54.6 S.15 steps, written as 54, so a pot near its bottom read 0.5 sample short at 48 kHz.
+ */
+const LENGTH = new Set<string>();
+
+/** Mark `${type}.${param}` as a delay-line length (see LENGTH). Called by block modules at load time. */
+export function boundAsLength(type: string, param: string): void {
+  LENGTH.add(`${type}.${param}`);
+}
+
+export function isLengthParam(type: string, p: ParamDef): boolean {
+  return LENGTH.has(`${type}.${p.id}`);
+}
+
 /** The value of the S.15 immediate the official assembler makes of `v`: truncate(v * (2^31 - 1)) >> 16 (ADR-012). */
 export function s15Encoded(v: number): number {
   return Math.floor(Math.trunc(s15(v) * (2 ** 31 - 1)) / 65536) / 32768;
@@ -418,10 +436,24 @@ export function s15Encoded(v: number): number {
  *   CPY_CC dst, ACC32           (IS p.23)
  * so m lands to 1 LSB of S.31 with no register. Against emitShape: +1 instruction (the ADDI) for a plain or log
  * curve from the slow end, +1 more when inverted or antilog (the 1 - s step) and when the span is under 0.49 of
- * full scale (the SRA). Returns false, emitting nothing, for the identity. Falls back to emitShape for a negative
+ * full scale (the SRA). `scaleRounding` 'nearest' rounds the scale immediate to the nearest S.15 step instead of
+ * truncating it (used for delay lengths; LFO rates keep 'truncate', so their programs are unchanged).
+ * Returns false, emitting nothing, for the identity. Falls back to emitShape for a negative
  * value or a span of 1 or more (no rate binding has one).
  */
-export function emitRateShape(emit: Emit, src: Operand, dst: Operand, shape: Shape): boolean {
+/** The S.15 immediate the assembler turns into round(v * 32768) steps (it truncates, ADR-012), as tap.ts s15Nearest. */
+function nearestStep(v: number): number {
+  const k = Math.max(-32768, Math.min(32766, Math.round(v * 32768)));
+  return (k + 0.5) / 32768;
+}
+
+export function emitRateShape(
+  emit: Emit,
+  src: Operand,
+  dst: Operand,
+  shape: Shape,
+  scaleRounding: 'truncate' | 'nearest' = 'truncate',
+): boolean {
   let a = shape.lo;
   let b = shape.hi;
   if (shape.invert) [a, b] = [b, a];
@@ -456,7 +488,9 @@ export function emitRateShape(emit: Emit, src: Operand, dst: Operand, shape: Sha
   const f = neg ? -span : span;
   let j = 0;
   while (j < 30 && Math.abs(f) * 2 ** (j + 1) < 0.98) j++;
-  emit('multri', base, { imm: s15(f * 2 ** j) });
+  // 'nearest' (delay lengths) writes the scale half a step up so the assembler's truncation lands on the nearest
+  // step; 'truncate' keeps the bytes LFO-rate bindings have had since ADR-022.
+  emit('multri', base, { imm: scaleRounding === 'nearest' ? nearestStep(f * 2 ** j) : s15(f * 2 ** j) });
   if (j > 0) emit('sra', ACC, { imm: j });
   if (m !== 0) {
     const k = Math.round(m * 32768);
