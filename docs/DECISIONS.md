@@ -335,3 +335,23 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 - Text from the payload is put into the page as text only, never as HTML.
 
 **UNVERIFIED.** Safari and Firefox, and real Chrome/Edge on Windows and macOS on `file://` (tested in Linux Chromium). The supported browsers are Chrome and Edge; the player says so.
+
+## ADR-028: The footswitch bypasses in the program; square tremolo edges ease over 2 ms
+
+**Bypass.** The datasheet makes the ENABLE pin an input that the program reads (PIN bit 5, SWITCH bit 15 ENABLEDB, DS_V1 p.18). The chip does not bypass anything by itself. No block read it, so "Whole pedal: Off" changed nothing in the simulator, in the client player or on a pedal without a relay.
+
+From now on, the graph lowering ends every program with a bypass on each Output:
+
+- `out = dry + g · (wet − dry)`, where dry is the chip input of the same channel (IN0 for Left, IN1 for Right), read directly. It does not depend on any Input block in the graph.
+- `g` follows ENABLEDB through a one-pole whose 10–90 % rise is 5 ms, so switching does not click.
+- `g` is preset to 1 in the header, so the program starts "on".
+
+This adds a few instructions per Output and one persistent register per program; that resource change is accepted here (§5 gate 6). There are no trails yet: delays and reverbs stop when the pedal is bypassed.
+
+**Square tremolo.** Square used to switch the volume within one sample. On a sustained note that is a click at every edge, which Steve heard. The square's gain now moves through a one-pole with a 2 ms 10–90 % rise:
+
+- At 220 Hz, the edge's largest second difference fell from 35× to 1.6× that of the clean signal.
+- The off half at 100 % depth settles below −150 dB.
+- This costs +4 instructions and +2 registers on the fixed-depth path. The rule that full depth is exactly silent becomes "below −150 dB once settled".
+
+**UNVERIFIED.** Whether a given pedal also has a relay or hardware true bypass on its footswitch. If it does, the program's bypass is never heard there, but it does no harm. This is on the questions list for Steve.

@@ -82,6 +82,8 @@
 
 ## Questions for Steve (batched)
 
+- **Bypass hardware (ADR-028):** on your pedal, does the footswitch drive only the FXCore ENABLE pin (buffered bypass), or does it also switch a relay or true-bypass circuit? The program now bypasses itself on ENABLE in either case.
+
 **Answered by documents (thank you):** datasheet DS_V1, Instruction Set v1.2, Communicating with the FXCore,
 official tools 2026.1 (assembler, preprocessor docs, dev-board doc). Golden `.hex`/`.lst` for all 20
 `Complete_FXC` programs were generated locally with the official assembler (ADR-012). Default I2C address
