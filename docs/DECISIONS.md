@@ -255,3 +255,25 @@ migration (pre-release).
 ## ADR-024: MAXTEMPO is a header preset, not code
 
 **Status:** accepted (2026-12-09). Contracts 0.9.0. When a patch's tap tempo has to wait longer than the header default of 32767 samples (ADR-023), lowering used to write MAXTEMPO every sample (WRDLD/ORI/CPY_SC, 3 instructions). MAXTEMPO is SFR 44, 32 bits, settable by `.SREG` (IS v1.2 p.41, p.46), and it is held in the program header's SFR word 7. The official FXCoreCmdAsm 2026.1 accepts `.sreg maxtempo n` and writes n in full in word 7 (A1 checked 19 values against it). So lowering now adds an `IRPreset` with `sym: MAXTEMPO_PRESET_SYM` and format `'int'`, and compile() emits `.sreg MAXTEMPO n`. The preset costs 0 instructions and gives the same tap measurements in the emulator. `IRPreset.sym` may name this one fixed register (no `::`). Any other fixed name, or a value outside 1..2^31-1, is a `PRESET_RANGE` bug. The official tool stops with an Int32 overflow on a decimal preset above 2^31-1, so our encoder refuses one too and compile() writes such values in hex. UNVERIFIED (questions for Steve): the width of the chip's tap counter, whether MAXTEMPO is compared signed or unsigned, and whether a header MAXTEMPO applies from the first sample after a program loads. The `.sreg` line has no origin block in the code pane, because `IRPreset` has no owner.
+
+## ADR-025: Controlled delay times land on the right sample
+
+**Status:** accepted (2026-12-09). Two causes made a delay time on a pot or tap read up to 1.9 samples early (A2 measured this in the emulator).
+
+1. The controlled read `MULTRI ctl, Dmax/32768` (IS p.21) came out one step low. The official assembler encodes an S.15 immediate as trunc(v·(2^31−1))>>16 (ADR-012), so k/32768 became k−1.
+2. The shortest time of a binding was added with ADDSI alone (IS p.15), which truncates it.
+
+The fix:
+
+- `emitDelayOffset` (blocks/shared/delayline.ts) writes the scale as (k+½)/32768, which encodes to exactly k. A share that isn't a whole number of samples is scaled by 2^j and then shifted back with `SRA j` (IS p.17). The blocks are delay, pingpong, comb, allpass and multitap.
+- Time params are marked with `boundAsLength`, and lowering shapes them with `emitRateShape(…, 'nearest')`, as in ADR-022: ADDI plus ADDSI, with the scale rounded to the nearest step.
+
+Every controlled delay time is now within 0.1 sample, or 0.01% above 1000 samples. That holds at 48 and 32 kHz, on a pot and on tap. The worst case uses 0.29 of that margin.
+
+Cost (gate 6):
+
+- Unbound programs are byte-identical, and the blocks' own instruction counts are unchanged.
+- Most Time bindings gain one instruction (the ADDI). A span under 0.49 of the top gains a second one (the SRA).
+- A 4-tap multitap at 44.1 kHz gains two SRAs.
+
+LFO rates keep the truncated scale, so their programs don't change. Seven emulator hashes changed, exactly the predicted keys. UNVERIFIED: whether INTERP and MULTRI round the last bit on the chip the way our emulator does (IS p.38, p.21).
