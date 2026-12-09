@@ -321,7 +321,7 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 
 **How it works.**
 
-- It runs the same emulator in an AudioWorklet. The worklet is loaded from a Blob URL made from inlined code, so the file needs no server.
+- It runs the same emulator in an AudioWorklet. The worklet code is inlined and loaded from a `data:` URL, so the file needs no server. Chromium refuses a Blob URL worklet on `file://` ("blob:null … failed to load"), which A4 tested side by side; the page's policy allows `data:` for scripts and nothing remote (`default-src 'none'`, page script by SHA-256, `connect-src 'none'`).
 - It contains only the program as Intel HEX (`PlayerPayload.programHex`), with no graph and no assembly, so a client can't open or edit the design. The same bytes are what a `.hex` export or Audition writes.
 
 **Code layout.**
@@ -334,4 +334,4 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 - No `eval` and no remote requests: everything is inline, with no CDN and no analytics.
 - Text from the payload is put into the page as text only, never as HTML.
 
-**UNVERIFIED.** Whether Safari accepts an AudioWorklet from a Blob URL on `file://`. The supported browsers are Chrome and Edge; the player says so.
+**UNVERIFIED.** Safari and Firefox, and real Chrome/Edge on Windows and macOS on `file://` (tested in Linux Chromium). The supported browsers are Chrome and Edge; the player says so.
