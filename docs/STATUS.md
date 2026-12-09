@@ -13,7 +13,12 @@
 
 ## Done
 
-- **Client test player (ADR-027; A4 player + A3 dialog):** the Simulator tab has **Send to a client…**, which saves one `.html` file (about 89 KB) that opens in Chrome or Edge from disk. The file has the pedal, labels, notes, built-in, own-file and live guitar sources, Headphones L/R and an output meter. It holds only the program hex. A Gain −6 dB patch measures −18.0 dBFS in both the app and the player. UNVERIFIED: Safari, Firefox, and real Windows/macOS browsers on `file://`.
+- **Client test player (ADR-027; A4 player + A3 dialog):** the Simulator tab has **Send to a client…**, which saves one `.html` file (about 89 KB) that opens in Chrome or Edge from disk. The file has the pedal, labels, notes, built-in, own-file and live guitar sources, Headphones L/R and an output meter. It holds only the program hex. A Gain −6 dB patch measures −18.0 dBFS in both the app and the player.
+- **Client player on real Windows and macOS (CI workflow `Player browsers`, 2026-12-09):** the tests passed on Windows in Chrome, Edge and Firefox, and on macOS in Chrome, Firefox and WebKit, all opening the file from disk. The **real Safari 27.2 app** (WebDriver) gave −12.0 dBFS out, Pot 1 → −18.0, footswitch → silence, both headphone modes, and live input available. Safari's WebDriver would not open the file from `file://` (from the runner's temp folder), so those Safari checks ran from a 127.0.0.1 server. WebKit itself plays from `file://`. A retry from `~/Downloads` is still queued, because GitHub had no Mac runner free. Fixes found along the way:
+  - The blocked-input message overflowed 720 px; it now fits.
+  - The help names the client's own OS and browser.
+  - If the browser can't start sound output (Firefox with no output device), the player now explains this after 8 s instead of hanging. The Windows runner has no sound device, so the Firefox playback tests skip there and pass on macOS.
+  - UNVERIFIED: Safari double-click from disk on a real Mac. Ask the client.
 - **A2 merged (ADR-026, feedback level):** feedback no longer makes the phaser or flanger louder. Before, the phaser was up to +8 dB and the flanger up to +20 dB, which clipped live guitar.
 - **Headphones choice (Orchestrator):** the Simulator tab can play stereo, or put the Left or Right output in both ears. It is a listening stage after the meters. Test: `e2e/listen.spec.ts`.
 - **Live guitar panel fits (Orchestrator):** the setup steps open in a side column. Test: `e2e/live-fit.spec.ts`.
