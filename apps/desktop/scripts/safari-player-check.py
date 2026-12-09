@@ -132,7 +132,7 @@ try:
     time.sleep(1)
     d.save_screenshot(str(out / "safari-live-tab.png"))
     live_ok = d.execute_script("return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)")
-    step("Live guitar: Safari offers audio input from a file:// page", live_ok)
+    step("Live guitar: Safari offers audio input on this page (" + result["opened_from"] + ")", live_ok)
 
     result["ok"] = all(s["ok"] for s in result["steps"])
 except Exception as e:  # noqa: BLE001 - report every failure plainly

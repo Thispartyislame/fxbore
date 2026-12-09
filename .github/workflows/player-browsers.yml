@@ -79,7 +79,9 @@ jobs:
           sudo safaridriver --enable
           python3 -m venv "${{ runner.temp }}/venv"
           "${{ runner.temp }}/venv/bin/pip" install --quiet selenium
-          "${{ runner.temp }}/venv/bin/python" apps/desktop/scripts/safari-player-check.py "${{ runner.temp }}/client-player.html" safari-out
+          # Where a client's copy would be: Safari's sandbox may not read runner folders such as _temp.
+          cp "${{ runner.temp }}/client-player.html" "$HOME/Downloads/client-player.html"
+          "${{ runner.temp }}/venv/bin/python" apps/desktop/scripts/safari-player-check.py "$HOME/Downloads/client-player.html" safari-out
       - if: always()
         uses: actions/upload-artifact@v7
         with:
