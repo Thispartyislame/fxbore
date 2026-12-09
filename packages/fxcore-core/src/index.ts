@@ -1,6 +1,6 @@
 // Contract surface (docs/CONTRACTS.md)
 export { toolchain } from './toolchain.ts';
-export { compile, availableResources } from './compile.ts';
+export { compile, availableResources, MAXTEMPO_PRESET_SYM } from './compile.ts';
 export type { CompileOptions, CompileResult } from './compile.ts';
 export { createEmulator, EmulatorUnavailableError, EmulatorUnsupportedError, mulFrac } from './emulator.ts';
 export { runProgram, DEFAULT_CONTROLS } from './runProgram.ts';

@@ -106,6 +106,17 @@ interface PresetInfo {
   inst: number;
 }
 
+/**
+ * `IRPreset.sym` for a header preset of MAXTEMPO (SFR 44, settable, 32 bits: IS v1.2 p.41; header SFR word 7:
+ * "Communicating with the FXCore" p.4). It is a fixed hardware register, not an allocated symbol, so it is
+ * named like a `{ phys }` operand. Format `'int'`, a whole number of samples from 1 to 2^31-1: the official
+ * FXCoreCmdAsm 2026.1 aborts on a decimal `.sreg` value above 2^31-1 (test/maxtempo-official.test.ts), and
+ * whether the chip compares the count signed or unsigned is UNVERIFIED (no document says).
+ */
+export const MAXTEMPO_PRESET_SYM = 'MAXTEMPO';
+/** Fixed SFRs that an IR preset may target by name (upper case). */
+const FIXED_SFR_PRESETS: ReadonlySet<string> = new Set([MAXTEMPO_PRESET_SYM]);
+
 export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
   const diagnostics: Diagnostic[] = [];
   const available = availableResources(ir.sampleRate);
@@ -204,7 +215,23 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
 
   // 3. Presets by symbol (first one wins; repeats are reported).
   const presetOf = new Map<string, PresetInfo>();
+  const fixedSfrPresets = new Map<string, PresetInfo>();
   for (const p of ir.presets) {
+    const fixed = p.sym.toUpperCase();
+    if (!p.sym.includes('::') && FIXED_SFR_PRESETS.has(fixed)) {
+      const prev = fixedSfrPresets.get(fixed);
+      if (prev) {
+        if (prev.value !== p.value || prev.format !== p.format)
+          bug(
+            -1,
+            'PRESET_DUPLICATE',
+            `${fixed}: two different starting values (${prev.value} and ${p.value}).`,
+          );
+        continue;
+      }
+      fixedSfrPresets.set(fixed, { value: p.value, format: p.format, inst: -1 });
+      continue;
+    }
     const r = resolveSym(decls, p.sym);
     const inst = r ? (decls.get(r.sym)?.inst ?? -1) : -1;
     if (!r) {
@@ -685,6 +712,17 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
       presetLines.push({ text: `.${target.dir} ${target.name} ${value}`, inst: p.inst });
     }
   }
+  for (const [name, p] of fixedSfrPresets) {
+    if (p.format !== 'int' || !Number.isInteger(p.value) || p.value < 1 || p.value > 2 ** 31 - 1) {
+      bug(
+        -1,
+        'PRESET_RANGE',
+        `${name}: preset ${p.value} (${p.format}) is not a whole number of samples from 1 to 2147483647.`,
+      );
+      continue;
+    }
+    presetLines.push({ text: `.sreg ${name} ${integerText(p.value)}`, inst: p.inst });
+  }
   function presetTarget(sym: string, r: Resolved, inst: number): { dir: string; name: string } | undefined {
     switch (r.cls) {
       case 'coreReg': {
@@ -737,7 +775,8 @@ export function compile(ir: IR, opts: CompileOptions = {}): CompileResult {
         bug(p.inst, 'PRESET_RANGE', `${sym}: integer preset ${p.value} is not a 32-bit whole number.`);
         return undefined;
       }
-      return integerText(p.value);
+      // The official assembler stops on a decimal preset above 2^31-1 but takes the same bits in hex.
+      return p.value > 2 ** 31 - 1 ? `0x${p.value.toString(16).toUpperCase()}` : integerText(p.value);
     }
     bug(
       p.inst,
