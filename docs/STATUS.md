@@ -13,6 +13,7 @@
 
 ## Done
 
+- **Client test player (ADR-027; A4 player + A3 dialog):** the Simulator tab has **Send to a client…**, which saves one `.html` file (about 89 KB) that opens in Chrome or Edge from disk. The file has the pedal, labels, notes, built-in, own-file and live guitar sources, Headphones L/R and an output meter. It holds only the program hex. A Gain −6 dB patch measures −18.0 dBFS in both the app and the player. UNVERIFIED: Safari, Firefox, and real Windows/macOS browsers on `file://`.
 - **A2 merged (ADR-026, feedback level):** feedback no longer makes the phaser or flanger louder. Before, the phaser was up to +8 dB and the flanger up to +20 dB, which clipped live guitar.
 - **Headphones choice (Orchestrator):** the Simulator tab can play stereo, or put the Left or Right output in both ears. It is a listening stage after the meters. Test: `e2e/listen.spec.ts`.
 - **Live guitar panel fits (Orchestrator):** the setup steps open in a side column. Test: `e2e/live-fit.spec.ts`.

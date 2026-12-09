@@ -327,7 +327,7 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 **Code layout.**
 
 - New package `packages/player` (A4): the page, built by Vite into one HTML template. `renderPlayerHtml(payload)` puts the payload into it as JSON, escaped so that `</script>` can't appear.
-- Export UI (A3): File menu → "Send to a client…".
+- Export UI (A3): a "Send to a client…" button in the Simulator tab, which opens a dialog with name, notes and per-control labels and saves `<name> - test player.html`. The player gets the canvas patch (the same bytes as Export .hex), not the A/B side being played.
 
 **Rules.**
 
