@@ -162,6 +162,10 @@ pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge
   must not emit it for boosts (A2 follow-up: cap at 0 dB or warn).
 - Unconnected inputs use format `'S.31'` (DS_V1 p.10), replacing `'auto'` (A2 follow-up).
 
+## Known intermittent tests
+
+- `e2e/live-guitar.spec.ts:105` input meter after Gain −12 dB: once read −5.27 dBFS instead of −6 ± 0.5. That was the full suite at 6 workers next to a parity run, 2026-12-09. It passed 3 of 3 alone, reading −6. The meter is measured before the emulator, so a program change can't move it. Cause not yet known: A4 should look at peaks rising on the fake capture device under load.
+
 ## Next steps
 
 1. Verify and merge A2 (codegen audit vs IS v1.2; every block's generated code also run through the official assembler).
