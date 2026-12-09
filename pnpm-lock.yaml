@@ -158,9 +158,22 @@ importers:
 
   packages/player:
     dependencies:
+      '@fxstudio/audio':
+        specifier: workspace:*
+        version: link:../audio
       '@fxstudio/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fxstudio/fxcore-core':
+        specifier: workspace:*
+        version: link:../fxcore-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      vite:
+        specifier: ^6.0.0
+        version: 6.4.6(@types/node@22.20.7)
 
   packages/programmers:
     dependencies:
