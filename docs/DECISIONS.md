@@ -277,3 +277,31 @@ Cost (gate 6):
 - A 4-tap multitap at 44.1 kHz gains two SRAs.
 
 LFO rates keep the truncated scale, so their programs don't change. Seven emulator hashes changed, exactly the predicted keys. UNVERIFIED: whether INTERP and MULTRI round the last bit on the chip the way our emulator does (IS p.38, p.21).
+
+## ADR-026: Feedback no longer raises phaser or flanger level
+
+**Status:** accepted (2026-12-09).
+
+**Problem.** Steve heard distortion when playing Awkward Teen Phase live. The stages of these blocks pass every pitch at the same level, so feedback boosts whichever pitch comes round in phase by 1/(1−fb). On held notes, the phaser at 80% feedback was +8 dB louder than its input, and the flanger at 95% was up to +20 dB (+25.8 dB at Mix 100%). A guitar at normal levels clipped the chip output. The short, normalized guitar-riff clip didn't show this.
+
+**Fix.** The feedback loop is now fed (1−|fb|)·in + fb·last instead of in + fb·last:
+
+- Phaser: `SUBS`/`MULTRI` or `MULTRR`/`ADDS` (IS p.15, 21, 20, 14).
+- Flanger with constant feedback: the same pattern, using `SUBS` or `ADDS` depending on the sign.
+- Flanger with feedback on a control: `ABS`/`MULTRR`/`SUBS`/`CPY_CC`/`MULTRR`/`ADDS` (IS p.14, 20, 15, 23).
+
+**Results.**
+
+- The peak at any Feedback setting is now within 1 dB of the Feedback-0 level, never above it, at 48 and 32 kHz, for 4 and 8 stages and both Speed ranges, with constant or bound feedback.
+- Feedback 0 is byte-identical to before.
+- Orchestrator check on Awkward Teen Phase with Feedback at maximum: 82 Hz to 2 kHz now measures −2.8 to 0 dB, against up to +8 dB before.
+
+**Side effect.** Negative flanger feedback is now 1.3–3.2 dB quieter at Mix 50%, and has much less bass at Mix 100% (the low-pitch gain is (1−|fb|)/(1+|fb|)).
+
+**Cost (gate 6).**
+
+- Phaser: +1 instruction with feedback.
+- Flanger, constant feedback: +1 instruction.
+- Flanger, feedback on a control: +4 instructions and +1 core register.
+
+**Verification.** 8 emulator hashes changed, exactly as predicted. Parity is 1798/1798.
