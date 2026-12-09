@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import type { GraphNode, PatchGraph } from '@fxstudio/contracts';
 import { asmText, blocks, type CompileResult } from '../services.ts';
 import { usePlayer } from '../store/player.ts';
 import { useControls } from '../store/controls.ts';
-import { compileCached, usePatch } from '../store/index.ts';
+import { compileCached, useCompiled, usePatch } from '../store/index.ts';
 import { graphForChoice, useAb } from '../store/ab.ts';
 import { Knob } from './Knob.tsx';
 import { controlUses, drivesUserOutputs } from '../lib/binding.ts';
@@ -10,6 +11,9 @@ import { recipeById, useOpenedRecipe } from '../lib/recipes.ts';
 import { RecipeControls } from './RecipeControls.tsx';
 import { LISTEN_LABELS, useListen } from '../store/listen.ts';
 import type { ListenMode } from '../services.ts';
+import { whyCantSend } from '../lib/playerPayload.ts';
+import { SendToClientDialog } from './SendToClientDialog.tsx';
+import type { Recipe } from '../lib/recipes.ts';
 
 export { initialControls } from '../store/controls.ts';
 
@@ -75,7 +79,10 @@ export function TransportPane() {
       >
         {statusText(running, compiled, error)}
       </p>
-      <ListenPicker />
+      <div className="transport-tools">
+        <ListenPicker />
+        <SendToClient recipe={recipe} />
+      </div>
       <div className="transport-row">
         <div className="pedal" aria-label="Virtual pedal" data-testid="pedal" data-tour="transport">
           <div className="pedal-knobs">
@@ -176,6 +183,33 @@ export function TransportPane() {
           <RecipeControls recipe={recipe} className="transport-recipe" testId="sim-recipe-controls" />
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Send to a client…" (ADR-027): save a test player, one web page that plays this patch's program on the
+ * simulator. It sends what Export .hex writes: the canvas patch (not an A/B side), as compiled now.
+ */
+function SendToClient({ recipe }: { recipe: Recipe | undefined }) {
+  const [open, setOpen] = useState(false);
+  const why = whyCantSend(useCompiled());
+  return (
+    <div className="send-client-row">
+      <button
+        type="button"
+        className="btn"
+        disabled={why !== null}
+        onClick={() => setOpen(true)}
+        aria-describedby="send-client-why"
+        data-testid="send-client"
+      >
+        Send to a client…
+      </button>
+      <span id="send-client-why" className="send-client-why" data-testid="send-client-why">
+        {why ?? 'A test player file: they open it in their browser, no install.'}
+      </span>
+      <SendToClientDialog open={open} onClose={() => setOpen(false)} recipe={recipe} />
     </div>
   );
 }

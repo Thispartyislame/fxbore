@@ -5,11 +5,13 @@ import './styles/app.css';
 import './styles/lessons.css';
 import './styles/home.css';
 import './styles/live.css';
+import './styles/send-client.css';
 import { App } from './App.tsx';
 import { patchStore } from './store/index.ts';
 import { usePlayer } from './store/player.ts';
 import { useControls } from './store/controls.ts';
 import { assembleText, currentSimHandle } from './services.ts';
+import { lastPlayerPayload, renderPlayer, setPlayerRenderer } from './lib/sendToClient.ts';
 
 // Test/dev hook for Playwright and debugging. Not used by the app itself, and absent from release builds.
 if (import.meta.env.DEV) {
@@ -27,6 +29,10 @@ if (import.meta.env.DEV) {
       if (fxc !== null && !image) throw new Error('that program did not assemble');
       usePlayer.setState({ override: image });
     },
+    /** "Send to a client…": the last payload saved, the renderer in use, and a way to swap it (null = real). */
+    lastPlayerPayload,
+    renderPlayer,
+    setPlayerRenderer,
   };
 }
 

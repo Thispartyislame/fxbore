@@ -1,0 +1,167 @@
+/* ---------- Send to a client (ADR-027) ---------- */
+.transport-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+}
+.transport-tools .listen-field {
+  margin: 0;
+}
+.send-client-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.send-client-why {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.send-client-row .btn {
+  min-height: 28px;
+}
+.send-client {
+  width: min(940px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 0;
+  box-shadow: var(--shadow);
+}
+.send-client::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.send-client-form {
+  display: grid;
+  gap: 10px;
+  padding: 18px 22px 16px;
+}
+.send-client h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.send-client h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.send-client-intro,
+.send-client-learn,
+.send-client-help {
+  margin: 0;
+  color: var(--text-dim);
+}
+.send-client-learn {
+  background: var(--hl);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.send-client-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 12px 20px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .send-client-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.send-client-col {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.send-client-field {
+  display: grid;
+  gap: 4px;
+}
+.send-client-field > span {
+  font-weight: 600;
+}
+.send-client-optional {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.send-client input[type='text'],
+.send-client textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 28px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.send-client textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+.send-client textarea.send-client-label-input {
+  resize: none;
+  min-height: 28px;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.send-client textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+.send-client-count {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.send-client-gets ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+.send-client-private {
+  margin: 0;
+  font-weight: 600;
+}
+.send-client-labels {
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px 10px;
+  margin: 0;
+}
+.send-client-labels legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.send-client-label-row {
+  display: grid;
+  grid-template-columns: 6.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.send-client-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.send-client-actions .spacer {
+  flex: 1;
+}
+.send-client-actions .btn {
+  padding: 6px 14px;
+}
+.send-client-error {
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--text);
+}
+.send-client-error p {
+  margin: 0;
+}
