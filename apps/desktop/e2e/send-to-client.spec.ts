@@ -3,10 +3,14 @@
  * control, what the client gets), and "Save player file…" saves `renderPlayerHtml(payload)` as
  * "<name> - test player.html".
  *
- * The page itself is A4's. While `renderPlayerHtml` is still a stub that throws, this test swaps in a stand-in
- * renderer through the dev hook; once the real one works, the real one is used. Either way it checks the
- * payload the app built (dev hook `lastPlayerPayload`) and that the saved file carries it.
+ * The page is A4's real `renderPlayerHtml`. The test checks the payload the app built (dev hook
+ * `lastPlayerPayload`), that the saved file carries exactly it in <script type="application/json">, and that the
+ * file opens from disk (file://) as a working player. A renderer that refuses the payload is shown in the dialog.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import type { PlayerPayload } from '@fxstudio/contracts';
 import { downloadText, dropBlock, openApp } from './helpers.ts';
@@ -17,45 +21,12 @@ type Hook = {
   setPlayerRenderer(r: ((p: PlayerPayload) => string) | null): void;
 };
 
-/** Use A4's renderer if it works; otherwise a stand-in that writes the payload as JSON. True if stubbed. */
-async function rendererReady(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const h = (window as unknown as { __fxstudio: Hook }).__fxstudio;
-    const probe: PlayerPayload = {
-      playerVersion: 1,
-      title: 'probe',
-      notes: '',
-      exportedAt: new Date(0).toISOString(),
-      sampleRate: 48000,
-      programHex: ':00000001FF\n',
-      digest: '0'.repeat(64),
-      initialControls: {
-        pots: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
-        switches: [false, false, false, false, false],
-        tap: false,
-        enabled: true,
-      },
-      controls: [],
-      usesLeds: false,
-    };
-    try {
-      h.renderPlayer(probe);
-      return false;
-    } catch {
-      h.setPlayerRenderer(
-        (p) =>
-          `<!doctype html><title>stand-in</title><script type="application/json">${JSON.stringify(p).replace(/</g, '\\u003c')}</script>`,
-      );
-      return true;
-    }
-  });
-}
-
 const lastPayload = (page: Page) =>
   page.evaluate(() => (window as unknown as { __fxstudio: Hook }).__fxstudio.lastPlayerPayload());
 
 test('Awkward Teen Phase: send to a client builds the right payload and saves the player file', async ({
   page,
+  context,
 }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
@@ -121,7 +92,21 @@ test('Awkward Teen Phase: send to a client builds the right payload and saves th
   await page.getByTestId('send-client-label-pot-4').fill('');
   await expect(page.getByTestId('send-client-unused')).toContainText('Pot 5');
 
-  const stubbed = await rendererReady(page);
+  // A refused payload (A4's PlayerPayloadError) is explained in the dialog, which stays open.
+  await page.evaluate(() =>
+    (window as unknown as { __fxstudio: Hook }).__fxstudio.setPlayerRenderer(() => {
+      const e = new Error('The program in this file is damaged.');
+      e.name = 'PlayerPayloadError';
+      throw e;
+    }),
+  );
+  await page.getByTestId('send-client-save').click();
+  await expect(page.getByTestId('send-client-error')).toHaveText(
+    "The test player file couldn't be made: The program in this file is damaged.",
+  );
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __fxstudio: Hook }).__fxstudio.setPlayerRenderer(null));
+
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('send-client-save').click(),
@@ -159,19 +144,34 @@ test('Awkward Teen Phase: send to a client builds the right payload and saves th
   expect(p.controls[1]!.control).toEqual({ kind: 'pot', index: 1 });
   expect(p.controls.some((c) => c.control.kind === 'pot' && c.control.index === 4)).toBe(false);
 
-  // The saved file carries the payload (A4's page or the stand-in).
+  // The saved file carries exactly this payload, as JSON in <script type="application/json">.
   const html = await downloadText(dl);
-  expect(html).toContain(p.digest);
-  for (const record of p.programHex.split(/\r?\n/).filter(Boolean).slice(0, 3))
-    expect(html).toContain(record);
-  if (stubbed) expect(html).toContain('stand-in');
+  const json = /<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  expect(json).not.toBeNull();
+  expect(JSON.parse(json![1]!)).toEqual(p);
+
+  // And it opens from disk as a working player, with the labels and notes.
+  const file = join(mkdtempSync(join(tmpdir(), 'fxstudio-send-')), dl.suggestedFilename());
+  writeFileSync(file, html);
+  const player = await context.newPage();
+  const problems: string[] = [];
+  player.on('pageerror', (e) => problems.push(e.message));
+  await player.goto(pathToFileURL(file).href);
+  await expect(player.getByTestId('play')).toBeEnabled();
+  await expect(player.getByTestId('title')).toHaveText('Awkward Teen Phase');
+  await expect(player.getByTestId('notes')).toHaveText(notes);
+  await expect(player.getByTestId('pot-0')).toHaveAttribute('aria-label', 'Pot 1: Phaser speed');
+  await expect(player.getByTestId('build')).toContainText(p.digest.slice(0, 12));
+  await player.getByTestId('builtin').selectOption('test:sine');
+  await player.getByTestId('play').click();
+  await expect(player.getByTestId('play')).toHaveText('■ Stop');
+  expect(problems).toEqual([]);
+  await player.close();
 
   // The program is exactly what Export .hex writes.
   await page.getByTestId('tab-code').click();
   const [hexDl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-hex').click()]);
   expect(await downloadText(hexDl)).toBe(p.programHex);
-
-  await page.evaluate(() => (window as unknown as { __fxstudio: Hook }).__fxstudio.setPlayerRenderer(null));
 });
 
 test("a patch that can't be built: the button is off and says why; Learn mode adds one line", async ({

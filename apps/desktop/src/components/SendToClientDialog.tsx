@@ -86,6 +86,8 @@ export function SendToClientDialog({
   const [notes, setNotes] = useState('');
   const [labels, setLabels] = useState<PlayerControlLabel[]>([]);
   const [busy, setBusy] = useState(false);
+  /** Why the last "Save player file…" failed, shown in the dialog (null: nothing to say). */
+  const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
   const id = useId();
 
   // Each time it opens: the patch's name and fresh labels (the note is kept, in case they reopen to fix it).
@@ -97,6 +99,7 @@ export function SendToClientDialog({
       setTitle(g.globals.programName.slice(0, TITLE_MAX));
       setLabels(defaultControlLabels(g, compiled, recipe));
       setBusy(false);
+      setError(null);
       if (!d.open) d.showModal?.();
     } else if (d.open) d.close();
     // Only when it opens or closes: the patch can't change while this modal dialog is up.
@@ -121,11 +124,18 @@ export function SendToClientDialog({
     });
     if (!payload) return;
     setBusy(true);
+    setError(null);
     const r = await savePlayerFile(payload);
     setBusy(false);
     const said = sendNotice(r);
-    if (said) notice(said);
-    if (r.ok && r.outcome.how !== 'cancelled' && r.outcome.how !== 'failed') onClose();
+    if (!said) return;
+    if (said.severity === 'error') {
+      // Stay open and say why here, next to the button they pressed.
+      setError(said.detail ? { message: said.message, detail: said.detail } : { message: said.message });
+      return;
+    }
+    notice(said);
+    onClose();
   };
 
   return (
@@ -230,6 +240,17 @@ export function SendToClientDialog({
               )}
             </fieldset>
           </div>
+          {error && (
+            <div className="send-client-error" role="alert" data-testid="send-client-error">
+              <p>{error.message}</p>
+              {error.detail && (
+                <details>
+                  <summary>Technical detail</summary>
+                  <p className="mono">{error.detail}</p>
+                </details>
+              )}
+            </div>
+          )}
           <div className="send-client-actions">
             <span className="spacer" />
             <button type="button" className="btn" onClick={onClose} data-testid="send-client-cancel">

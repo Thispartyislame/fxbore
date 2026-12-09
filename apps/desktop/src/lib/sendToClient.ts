@@ -40,6 +40,12 @@ export async function savePlayerFile(p: PlayerPayload): Promise<SendResult> {
   try {
     html = renderer(p);
   } catch (e) {
+    // A4's PlayerPayloadError carries a plain-words reason; anything else is the app's own bug.
+    if (e instanceof Error && e.name === 'PlayerPayloadError')
+      return {
+        ok: false,
+        notice: { severity: 'error', message: `The test player file couldn't be made: ${e.message}` },
+      };
     return {
       ok: false,
       notice: {

@@ -156,3 +156,12 @@
 .send-client-actions .btn {
   padding: 6px 14px;
 }
+.send-client-error {
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--text);
+}
+.send-client-error p {
+  margin: 0;
+}
