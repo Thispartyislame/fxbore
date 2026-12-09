@@ -180,7 +180,7 @@ test.afterEach(async ({ page }, info) => {
   const said = await page
     .evaluate(() => {
       const text = (id: string) => document.getElementById(id)?.textContent?.trim() ?? '';
-      const tall = [...document.querySelectorAll<HTMLElement>('body *')]
+      const tall = Array.from(document.querySelectorAll<HTMLElement>('body *'))
         .filter((el) => el.offsetParent !== null && el.children.length === 0)
         .map((el) => ({ el, r: el.getBoundingClientRect() }))
         .sort((a, b) => b.r.bottom - a.r.bottom)
