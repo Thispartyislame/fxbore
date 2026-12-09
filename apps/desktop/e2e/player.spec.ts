@@ -204,6 +204,10 @@ test.afterEach(async ({ page }, info) => {
 /** Play has taken hold. The first start compiles the chip's sound engine: Firefox on a CI Windows machine took
  * over 5 s, so allow 20 and log how long it took. */
 async function playing(page: Page) {
+  test.skip(
+    !!process.env.PLAYER_NO_SOUND_DEVICE && test.info().project.name === 'firefox',
+    'this CI machine has no sound device, and Firefox needs one to play (the no-output message is tested instead)',
+  );
   const t0 = Date.now();
   await expect(page.getByTestId('play')).toHaveText('■ Stop', { timeout: 20_000 });
   if (process.env.PLAYER_BROWSERS) console.log(`started in ${Date.now() - t0} ms`);
@@ -489,6 +493,19 @@ test('a blocked audio interface explains itself and the page still fits 1280 x 7
   await expect(page.getByTestId('in-meter')).toBeHidden();
   const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(scroll).toBeLessThanOrEqual(720);
+});
+
+test('with no sound output, Play explains what to check instead of hanging', async ({ page }) => {
+  // As Firefox behaves on a computer with no sound output: starting the output never finishes.
+  await page.addInitScript(() => {
+    AudioContext.prototype.resume = () => new Promise<void>(() => undefined);
+  });
+  await openPlayer(page, potPlayer());
+  await page.getByTestId('builtin').selectOption('test:sine');
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('status')).toContainText('headphones or speakers', { timeout: 15_000 });
+  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(page.getByTestId('play')).toBeEnabled();
 });
 
 test('live guitar opens an input in every browser that has a fake one (Firefox too)', async ({

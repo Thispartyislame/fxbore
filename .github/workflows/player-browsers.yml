@@ -35,6 +35,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chrome and Edge are the runners' installed browsers (channel); Firefox and WebKit are Playwright's.
       - run: pnpm --filter @fxstudio/desktop exec playwright install firefox webkit
+      # Firefox can't start sound with no output device; Windows CI machines may have none. Show what's there.
+      - name: Sound devices
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $d = @(Get-CimInstance Win32_SoundDevice)
+          $d | Format-Table Name, Status -AutoSize | Out-String | Write-Host
+          if ($d.Count -eq 0) { Write-Host 'No sound device.'; "PLAYER_NO_SOUND_DEVICE=1" >> $env:GITHUB_ENV }
       - name: Player tests
         working-directory: apps/desktop
         env:

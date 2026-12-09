@@ -275,19 +275,44 @@ async function play(): Promise<void> {
     e.engine.setControls(controls);
     running = true;
     await applySource();
-    await e.engine.start();
+    await withinMs(e.engine.start(), START_LIMIT_MS);
     if (tab !== 'live' || liveOpen) setStatus(playingText());
   } catch (err) {
     running = false;
     setStatus(startProblem(err), true);
+    if (err instanceof NoSoundOutput && engineNow) {
+      // Let go of the guitar input too, as Stop does.
+      const e = engineNow;
+      if (liveOpen) await e.engine.setSource(SILENCE).catch(() => undefined);
+      liveOpen = false;
+      await e.engine.stop().catch(() => undefined);
+    }
   } finally {
     busy = false;
     renderPlay();
   }
 }
 
+/** How long the browser may take to start its sound output. With no output device, some browsers
+ * (Firefox on Windows) never finish: say so rather than show "Starting…" for ever. */
+const START_LIMIT_MS = 8000;
+class NoSoundOutput extends Error {
+  override name = 'NoSoundOutput';
+}
+function withinMs<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new NoSoundOutput('no sound output')), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e: unknown) => (clearTimeout(t), reject(e)),
+    );
+  });
+}
+
 function startProblem(err: unknown): string {
   const name = (err as { name?: string } | null)?.name ?? '';
+  if (name === 'NoSoundOutput')
+    return 'The browser couldn’t start the sound. Check that headphones or speakers are plugged in and chosen as the computer’s sound output, then press Play again.';
   if (name === 'NotSupportedError' && !engineNow)
     return `This browser can’t play sound at ${payload.sampleRate} samples per second, the rate this patch was made for. Open this file in Google Chrome or Microsoft Edge.`;
   return `The pedal’s sound engine couldn’t start in this browser. Open this file in Google Chrome or Microsoft Edge. (${errText(err)})`;
