@@ -55,7 +55,7 @@ test('Input -> Gain -> Output shows real code, real meters and "unknown" time', 
   await page.getByTestId('tab-code').click();
   const code = page.getByTestId('code');
   await expect(code).toContainText(/cpy_cs\s+r\d+,\s*in0/);
-  await expect(code).toContainText(/cpy_sc\s+out0,\s*r\d+/);
+  await expect(code).toContainText(/cpy_sc\s+out0,\s*acc32/);
   await expect(code).not.toContainText(/placeholder/i);
   await expect(page.getByTestId('diagnostics')).toHaveCount(0);
 

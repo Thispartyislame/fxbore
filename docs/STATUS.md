@@ -13,6 +13,17 @@
 
 ## Done
 
+- **Footswitch bypass and eased square tremolo (ADR-028; A2):** Steve found that "Whole pedal: Off" did nothing, because no program read ENABLE, and that Square tremolo clicked.
+  - **Bypass:** every program now ends with a bypass on its Outputs. Off plays IN0/IN1 dry, with a 5 ms two-stage fade.
+  - **Square tremolo:** edges ease over 2 ms.
+  - **Verified by the Orchestrator:**
+    - Gain −6 dB plays −6.00 dB on, the dry signal at 0.00 dB off (−153 dB from dry), and −6.00 dB back on.
+    - The right output plays IN1, and switching doesn't click (1.00×).
+    - Square edge clicks at 220 Hz went from 35–1206× to 1.3–2.4×; at 82 Hz from about 8550× to 11×.
+    - In the app, `e2e/bypass.spec.ts`: a patch wired to Left only is silent on the right while on and plays the dry right input while off.
+    - Official parity is 1798/1798 (A2's run). The emulator regression hashes were re-recorded, because that test turns the effect off on some blocks.
+  - **UNVERIFIED:** the ENABLEDB polarity on hardware.
+
 - **Client test player (ADR-027; A4 player + A3 dialog):** the Simulator tab has **Send to a client…**, which saves one `.html` file (about 89 KB) that opens in Chrome or Edge from disk. The file has the pedal, labels, notes, built-in, own-file and live guitar sources, Headphones L/R and an output meter. It holds only the program hex. A Gain −6 dB patch measures −18.0 dBFS in both the app and the player.
 - **Client player on real Windows and macOS (CI workflow `Player browsers`, 2026-12-09):** the tests passed on Windows in Chrome, Edge and Firefox, and on macOS in Chrome, Firefox and WebKit, all opening the file from disk. The **real Safari 27.2 app** (WebDriver) gave −12.0 dBFS out, Pot 1 → −18.0, footswitch → silence, both headphone modes, and live input available. Safari's WebDriver would not open the file from `file://` (from the runner's temp folder), so those Safari checks ran from a 127.0.0.1 server. WebKit itself plays from `file://`. A retry from `~/Downloads` is still queued, because GitHub had no Mac runner free. Fixes found along the way:
   - The blocked-input message overflowed 720 px; it now fits.

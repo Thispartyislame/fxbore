@@ -69,7 +69,7 @@ test('build Input -> Gain -> Output and see the code update', async ({ page }) =
   await page.getByTestId('tab-code').click();
   const code = page.getByTestId('code');
   await expect(
-    code.locator('.code-line[data-node="output-1"]').filter({ hasText: /cpy_sc\s+out0, r\d+/ }),
+    code.locator('.code-line[data-node="output-1"]').filter({ hasText: /cpy_sc\s+out0, acc32/ }),
   ).toHaveCount(1);
   await page.getByTestId('node-gain-1').click();
   await expect(code.locator('.code-line.is-hl').filter({ hasText: '---- Gain (gain-1) ----' })).toHaveCount(
