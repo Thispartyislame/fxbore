@@ -28,9 +28,21 @@ export function formatValue(value: number, unit: Unit): string {
       return `${round(value, 1)} %`;
     case 'none':
       return String(round(value, 3));
+    case 'ratio':
+      return `${round(value, 2)}:1`;
     default:
       return `${round(value, 2)} ${unitLabel(unit)}`;
   }
+}
+
+/**
+ * A number for a text box: whole numbers as they are, others to a sensible precision (a log slider gives
+ * values like 523.448123; the box shows 523.4), never float noise like 0.30000000000000004.
+ */
+export function numberText(v: number): string {
+  if (!Number.isFinite(v) || Number.isInteger(v)) return String(v);
+  const a = Math.abs(v);
+  return String(round(v, a >= 100 ? 1 : a >= 1 ? 2 : 3));
 }
 
 function round(v: number, digits: number): number {

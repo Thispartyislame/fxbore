@@ -142,14 +142,22 @@ export function shapeOf(b: ParamBinding | undefined): BindingShape | undefined {
   return { min: b.min, max: b.max, curve: b.curve, smoothingMs: b.smoothingMs, invert: b.invert };
 }
 
-/** Lowest knob (or switch) number no other sugar binding in the graph uses yet, else the first one. */
+/**
+ * Lowest pot (or switch) number nothing in the graph uses yet, else the first one. Counts sugar bindings and
+ * Pot/Switch blocks (whose `index` param is 1-based), as `controlUses` does.
+ */
 export function firstFreeIndex(
   g: PatchGraph,
   kind: 'pot' | 'switch',
   except?: { node: string; param: string },
 ) {
   const used = new Set<number>();
+  const blockType = kind === 'pot' ? 'control.pot' : 'control.switch';
   for (const n of g.nodes) {
+    if (n.type === blockType) {
+      const b = n.params.index;
+      used.add((b?.kind === 'const' ? Number(b.value) : 1) - 1);
+    }
     for (const [pid, b] of Object.entries(n.params)) {
       if (except && n.id === except.node && pid === except.param) continue;
       if (b.kind === kind) used.add(b.index);

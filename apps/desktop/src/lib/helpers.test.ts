@@ -4,7 +4,7 @@ import { BLOCKS, utilGain } from '@fxstudio/blocks';
 import { validateEdge } from '@fxstudio/graph';
 import { compilePatch } from '../services.ts';
 import { createPatchStore } from '../store/patchStore.ts';
-import { formatValue, fromSlider, toSlider, unitLabel } from './format.ts';
+import { formatValue, fromSlider, numberText, toSlider, unitLabel } from './format.ts';
 import { filterPalette } from './palette.ts';
 import {
   meterFill,
@@ -49,7 +49,15 @@ describe('format', () => {
     expect(formatValue(-6, 'dB')).toBe('-6.0 dB');
     expect(formatValue(3, 'dB')).toBe('+3.0 dB');
     expect(formatValue(1500, 'ms')).toBe('1.50 s');
+    expect(formatValue(4, 'ratio')).toBe('4:1');
     expect(unitLabel('none')).toBe('');
+  });
+  it('number boxes show a sensible precision, never float noise', () => {
+    expect(numberText(523.448123)).toBe('523.4');
+    expect(numberText(12.345678)).toBe('12.35');
+    expect(numberText(0.1 + 0.2)).toBe('0.3');
+    expect(numberText(-6)).toBe('-6');
+    expect(numberText(6000)).toBe('6000');
   });
   it('log taper round-trips through the slider', () => {
     const p: ParamDef = {

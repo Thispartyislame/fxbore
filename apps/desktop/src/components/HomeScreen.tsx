@@ -183,7 +183,7 @@ export function HomeScreen({ onWelcomeAgain }: { onWelcomeAgain: () => void }) {
             className="btn home-back"
             onClick={closeHome}
             data-testid="home-back"
-            title="Back to the editor (Esc)"
+            title={`Back to the editor${nodeCount > 0 ? `: ${programName}` : ''} (Esc)`}
           >
             Back to the editor
             {nodeCount > 0 && <span className="home-back-sub">{programName}</span>}

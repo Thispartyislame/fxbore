@@ -83,6 +83,18 @@ describe('making bindings', () => {
     });
   });
 
+  it('a Pot or Switch block counts as using its number, so a new binding skips it', () => {
+    const s = store();
+    const st = s.getState;
+    st().addNode('control.pot', { x: 0, y: 0 }); // Pot 1 by default
+    const sw = st().addNode('control.switch', { x: 0, y: 100 });
+    st().setParam(sw, 'index', 2); // Switch 2
+    expect(firstFreeIndex(st().graph, 'pot')).toBe(1);
+    expect(firstFreeIndex(st().graph, 'switch')).toBe(0);
+    st().addNode('control.switch', { x: 0, y: 200 }); // Switch 1
+    expect(firstFreeIndex(st().graph, 'switch')).toBe(2);
+  });
+
   it('a new knob binding takes the first knob nothing else uses', () => {
     const { s, g } = chain();
     expect(firstFreeIndex(s.getState().graph, 'pot')).toBe(0);

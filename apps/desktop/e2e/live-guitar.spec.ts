@@ -250,6 +250,40 @@ test('live guitar: the choice is remembered, and nothing opens until Play', asyn
   expect(await openStreams(page)).toBe(0);
 });
 
+test('live guitar: typing a negative trim key by key gives that trim, never its positive', async ({
+  page,
+}) => {
+  await openApp(page);
+  await pickLiveDevice(page);
+  const num = page.getByTestId('live-trim-num');
+  const savedDb = async () =>
+    JSON.parse((await page.evaluate(() => localStorage.getItem('fxstudio.liveInput')))!).gainDb;
+  const typeTrim = async (keys: string) => {
+    await num.click();
+    await num.press('ControlOrMeta+a');
+    await num.pressSequentially(keys);
+    await num.press('Enter');
+  };
+  // Over 0 dB, "-6" used to become +6 dB (the "-" alone emptied the box and the old 0 came back).
+  await typeTrim('-6');
+  await expect(num).toHaveValue('-6');
+  expect(await savedDb()).toBe(-6);
+  await expect(page.getByTestId('live-trim')).toHaveValue('-6');
+  // Over 3 dB it used to become +24 dB (36 clamped).
+  await typeTrim('3');
+  expect(await savedDb()).toBe(3);
+  await typeTrim('-6');
+  await expect(num).toHaveValue('-6');
+  expect(await savedDb()).toBe(-6);
+  // Out of range is clamped; nonsense puts the last value back.
+  await typeTrim('99');
+  await expect(num).toHaveValue('24');
+  await typeTrim('-');
+  await num.blur();
+  await expect(num).toHaveValue('24');
+  expect(await savedDb()).toBe(24);
+});
+
 test('live guitar: Play with no interface picked shows the picker and a next step', async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => localStorage.removeItem('fxstudio.liveInput'));

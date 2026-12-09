@@ -22,6 +22,37 @@ import {
 export const HEADPHONES_NOTICE = 'Use headphones: speakers can feed back into the guitar input.';
 
 /**
+ * The trim's number box. It keeps its own text while you type and applies it on Enter or when you leave the
+ * box, so a half-typed "-" never jumps the level (typing -6 over 0 used to give +6 dB).
+ */
+export function TrimNumber({ value, onCommit }: { value: number; onCommit: (db: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Number(text.replace('\u2212', '-'));
+    if (text.trim() !== '' && Number.isFinite(n)) {
+      const db = Math.min(LIVE_GAIN_MAX_DB, Math.max(LIVE_GAIN_MIN_DB, n));
+      onCommit(db);
+      setText(String(db));
+    } else setText(String(value));
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      className="live-trim-num"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+      aria-label="Level trim value in dB"
+      title={`From ${LIVE_GAIN_MIN_DB} to +${LIVE_GAIN_MAX_DB} dB. Press Enter to apply.`}
+      data-testid="live-trim-num"
+    />
+  );
+}
+
+/**
  * "Look again": list the audio inputs. Only ever called from a click (choosing Live guitar, or the button),
  * because listing can show the operating system's permission question.
  */
@@ -342,20 +373,7 @@ export function LivePanel() {
             data-testid="live-trim"
             title="Small corrections only: set the level with the gain knob on your interface. Double-click for 0 dB."
           />
-          <input
-            type="number"
-            className="live-trim-num"
-            min={LIVE_GAIN_MIN_DB}
-            max={LIVE_GAIN_MAX_DB}
-            step={0.5}
-            value={settings.gainDb}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (e.target.value !== '' && Number.isFinite(n)) live.setGainDb(n);
-            }}
-            aria-label="Level trim value in dB"
-            data-testid="live-trim-num"
-          />
+          <TrimNumber value={settings.gainDb} onCommit={(db) => live.setGainDb(db)} />
           <span className="live-unit">dB</span>
         </div>
         <p className="live-note">

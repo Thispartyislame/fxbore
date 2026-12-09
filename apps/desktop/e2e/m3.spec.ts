@@ -118,6 +118,25 @@ test('LFO, switch and tap bindings: each picks its own editor, and the switch au
   expect(on - off).toBeLessThan(31);
 });
 
+test('tap tempo says what it does (ADR-023): a time follows the tap gap, a speed makes one cycle per tap', async ({
+  page,
+}) => {
+  await openApp(page);
+  await dropBlock(page, 'time.delay', 150, 120);
+  await page.getByTestId('source-time').selectOption('tap');
+  await expect(page.getByTestId('bind-time-tap-note')).toHaveText(
+    'Follows the time between your taps, up to the longest time.',
+  );
+  await dropBlock(page, 'mod.tremolo', 450, 120);
+  await page.getByTestId('source-rate').selectOption('tap');
+  await expect(page.getByTestId('bind-rate-tap-note')).toHaveText(
+    'One cycle per tap: tap faster and it speeds up. It stays between Lowest and Highest.',
+  );
+  // A level on tap tempo gets no note.
+  await page.getByTestId('source-depth').selectOption('tap');
+  await expect(page.getByTestId('bind-depth-tap-note')).toHaveCount(0);
+});
+
 test('sliders: double-click resets to the default, and a drag near it sticks there', async ({ page }) => {
   await buildInputGainOutput(page);
   await page.getByTestId('node-gain-1').click();
@@ -255,6 +274,30 @@ test('snapshots are saved in the project file and come back on open', async ({ p
     .setInputFiles({ name: 'p.fxstudio', mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.getByTestId('tab-snapshots').click();
   await expect(page.getByLabel('Name of Snapshot 1')).toHaveValue('Snapshot 1');
+});
+
+test('"Fixed value" gives back the value from this patch only, never one from a patch opened before', async ({
+  page,
+}) => {
+  await buildInputGainOutput(page);
+  await page.getByTestId('node-gain-1').click();
+  await setNumber(page, 'Amount value in dB', -30);
+  await page.getByTestId('source-amount').selectOption('pot');
+  // In the same patch, Fixed value brings -30 back.
+  await page.getByTestId('source-amount').selectOption('const');
+  await expect(page.getByLabel('Amount value in dB')).toHaveValue('-30');
+  await page.getByTestId('source-amount').selectOption('pot');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('save').click();
+  const text = (await import('node:fs')).readFileSync((await (await download).path())!, 'utf8');
+  // Open a patch (here the same file) whose gain-1 is already on a pot: it has no earlier fixed value.
+  await page
+    .getByTestId('open-file')
+    .setInputFiles({ name: 'p.fxstudio', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByTestId('node-gain-1').click();
+  await expect(page.getByTestId('binding-amount')).toBeVisible();
+  await page.getByTestId('source-amount').selectOption('const');
+  await expect(page.getByLabel('Amount value in dB')).toHaveValue('0');
 });
 
 test('glossary: words in errors and block docs open a plain-language popover', async ({ page }) => {
