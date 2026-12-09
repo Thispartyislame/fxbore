@@ -305,3 +305,33 @@ LFO rates keep the truncated scale, so their programs don't change. Seven emulat
 - Flanger, feedback on a control: +4 instructions and +1 core register.
 
 **Verification.** 8 emulator hashes changed, exactly as predicted. Parity is 1798/1798.
+
+## ADR-027: Client test player, a single HTML file
+
+**Status:** accepted (2026-12-09).
+
+**What and why.** Steve needs to send a patch to clients so they can try it. Their choice: one `.html` file that a client double-clicks and that opens in Chrome or Edge, with no install and no account, and working offline.
+
+**The file contains:**
+
+- the virtual pedal: 6 pots, 5 switches, tap, the footswitch, and the 2 LEDs when the program drives them;
+- a label beside each control and Steve's notes;
+- the Headphones stereo / L / R choice and an output meter with a clip light;
+- three sound sources: built-in sounds, the client's own audio file, and live guitar (with the input meter and headphone warning).
+
+**How it works.**
+
+- It runs the same emulator in an AudioWorklet. The worklet is loaded from a Blob URL made from inlined code, so the file needs no server.
+- It contains only the program as Intel HEX (`PlayerPayload.programHex`), with no graph and no assembly, so a client can't open or edit the design. The same bytes are what a `.hex` export or Audition writes.
+
+**Code layout.**
+
+- New package `packages/player` (A4): the page, built by Vite into one HTML template. `renderPlayerHtml(payload)` puts the payload into it as JSON, escaped so that `</script>` can't appear.
+- Export UI (A3): File menu → "Send to a client…".
+
+**Rules.**
+
+- No `eval` and no remote requests: everything is inline, with no CDN and no analytics.
+- Text from the payload is put into the page as text only, never as HTML.
+
+**UNVERIFIED.** Whether Safari accepts an AudioWorklet from a Blob URL on `file://`. The supported browsers are Chrome and Edge; the player says so.
