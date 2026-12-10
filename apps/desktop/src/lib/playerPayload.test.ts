@@ -289,6 +289,26 @@ describe('Send to a client: the player payload (ADR-027)', () => {
     expect(whyCantSend(compilePatch(g))).toBeNull();
   });
 
+  it('pressSwitches (ADR-029): switches a toggle-mode Switch block reads; they start up', () => {
+    const plain = demo('mod.tremolo');
+    const base = { graph: plain, compiled: compilePatch(plain), title: 't', notes: '', labels: [] };
+    const none = buildPlayerPayload({ ...base, controls: controls() })!;
+    expect(none.pressSwitches).toBeUndefined();
+    expect(none.initialControls.switches).toEqual([true, false, true, false, false]);
+
+    // A toggle on Switch 3 (index 2) and a momentary on Switch 1: only Switch 3 becomes a press button.
+    const g = {
+      ...plain,
+      nodes: [...plain.nodes, switchBlock('t', 3, 'toggle'), switchBlock('m', 1, 'momentary')],
+    };
+    const compiled = compilePatch(g);
+    expect(compiled.image).not.toBeNull();
+    const p = buildPlayerPayload({ ...base, graph: g, compiled, controls: controls() })!;
+    expect(p.pressSwitches).toEqual([2]);
+    // Switch 3 was latched on in the app: the press button starts up, so the toggle starts off.
+    expect(p.initialControls.switches).toEqual([true, false, false, false, false]);
+  });
+
   it('file name: "<name> - test player", safe on Windows and macOS', () => {
     expect(playerFileBase('Awkward Teen Phase')).toBe('Awkward Teen Phase - test player');
     expect(playerFileBase(' My: "best"/pedal?* ')).toBe('My bestpedal - test player');
@@ -323,4 +343,12 @@ function blockNode(type: string, id: string, label?: string): GraphNode {
 function potBlock(id: string, number: number, label?: string): GraphNode {
   const n = blockNode('control.pot', id, label);
   return { ...n, params: { ...n.params, index: { kind: 'const', value: number } } };
+}
+
+function switchBlock(id: string, number: number, mode: 'toggle' | 'momentary'): GraphNode {
+  const n = blockNode('control.switch', id);
+  return {
+    ...n,
+    params: { ...n.params, index: { kind: 'const', value: number }, mode: { kind: 'const', value: mode } },
+  };
 }

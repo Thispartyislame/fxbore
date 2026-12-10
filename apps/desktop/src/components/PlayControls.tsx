@@ -18,7 +18,7 @@ import { compileCached, usePatch } from '../store/index.ts';
 import { useAb } from '../store/ab.ts';
 import { useUi } from '../store/ui.ts';
 import { lessonStore } from '../lessons/index.ts';
-import { useAbTrim, usePlayedGraph } from './TransportPane.tsx';
+import { useAbTrim, usePlayedGraph, usePressSwitches } from './TransportPane.tsx';
 
 /** Wait this long after the last edit before reloading the program, so dragging a slider doesn't flood it. */
 export const RELOAD_DEBOUNCE_MS = 150;
@@ -65,6 +65,13 @@ export function PlayControls() {
   const matchKey = useAb((s) => s.match?.key ?? null);
   const trimDb = useAbTrim(matchKey);
 
+  // A switch that just became a press button (ADR-029) starts up: a latch left on would read as held down, and
+  // the program would see a press when it reloads. Lives here, not in the Simulator tab, as this is always shown.
+  const press = usePressSwitches();
+  useEffect(() => {
+    const ctl = useControls.getState();
+    for (const i of press) if (ctl.controls.switches[i]) ctl.setSwitch(i, false);
+  }, [press]);
   useEffect(() => engine?.onUserOutputs((l) => useControls.getState().setLeds(l)), [engine]);
   useEffect(() => engine?.onMeter(setMeter), [engine]);
   useEffect(() => engine?.setControls(controls), [engine, controls]);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { GraphNode, PatchGraph } from '@fxstudio/contracts';
 import { asmText, blocks, type CompileResult } from '../services.ts';
 import { usePlayer } from '../store/player.ts';
@@ -6,13 +6,20 @@ import { useControls } from '../store/controls.ts';
 import { compileCached, useCompiled, usePatch } from '../store/index.ts';
 import { graphForChoice, useAb } from '../store/ab.ts';
 import { Knob } from './Knob.tsx';
-import { controlUses, drivesUserOutputs } from '../lib/binding.ts';
+import {
+  controlUses,
+  drivesUserOutputs,
+  pressSwitchIndexes,
+  pressSwitchTitle,
+  switchReaders,
+} from '../lib/binding.ts';
 import { recipeById, useOpenedRecipe } from '../lib/recipes.ts';
 import { RecipeControls } from './RecipeControls.tsx';
 import { LISTEN_LABELS, useListen } from '../store/listen.ts';
 import type { ListenMode } from '../services.ts';
-import { whyCantSend } from '../lib/playerPayload.ts';
+import { controlBlockUses, whyCantSend } from '../lib/playerPayload.ts';
 import { SendToClientDialog } from './SendToClientDialog.tsx';
+import { createPressHold } from '../lib/pressHold.ts';
 import type { Recipe } from '../lib/recipes.ts';
 
 export { initialControls } from '../store/controls.ts';
@@ -38,6 +45,16 @@ export function usePlayedGraph(): PatchGraph {
   return graphForChoice(ab.side === 'a' ? ab.a : ab.b, graph, snapshots, ab.other) ?? graph;
 }
 
+/**
+ * Switches (0-based) that a toggle-mode Switch block in the played patch reads (ADR-029): the virtual pedal
+ * shows them as press buttons, down only while held.
+ */
+export function usePressSwitches(): number[] {
+  const played = usePlayedGraph();
+  const key = pressSwitchIndexes(played).join(',');
+  return useMemo(() => (key ? key.split(',').map(Number) : []), [key]);
+}
+
 /** The trim the A/B level match applies to the side being played (0 when off or out of date). */
 export function useAbTrim(matchKey: string | null): number {
   const ab = useAb();
@@ -57,6 +74,7 @@ export function TransportPane() {
   const controls = useControls((s) => s.controls);
   const leds = useControls((s) => s.leds);
   const graph = usePatch((s) => s.graph);
+  const press = usePressSwitches();
   const problem = !!error || !compiled.sim.ok;
   const ctl = useControls.getState();
   const ledsUsed = override !== null || drivesUserOutputs(asmText(compiled.asm));
@@ -109,6 +127,18 @@ export function TransportPane() {
             <div className="pedal-switches" role="group" aria-label="Switches">
               {controls.switches.map((on, i) => {
                 const uses = controlUses(graph, 'switch', i, titleOf, paramLabel);
+                if (press.includes(i))
+                  return (
+                    <PressSwitch
+                      key={i}
+                      index={i}
+                      down={on}
+                      title={pressSwitchTitle(
+                        i,
+                        switchReaders(graph, i, titleOf, paramLabel, (n) => controlBlockUses(graph, n)),
+                      )}
+                    />
+                  );
                 return (
                   <button
                     key={i}
@@ -184,6 +214,59 @@ export function TransportPane() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * A switch that a toggle-mode Switch block reads (ADR-029): a press button, down only while held (pointer,
+ * Space or Enter), like stepping on a momentary footswitch. Each press makes the program flip; letting go
+ * changes nothing. It lets go if the pointer is cancelled or the button loses focus, so it can't stick down.
+ */
+function PressSwitch({ index, down, title }: { index: number; down: boolean; title: string }) {
+  const hold = useMemo(
+    () =>
+      createPressHold((d) => {
+        const ctl = useControls.getState();
+        if (ctl.controls.switches[index] !== d) ctl.setSwitch(index, d);
+      }),
+    [index],
+  );
+  const isKey = (k: string) => k === ' ' || k === 'Enter';
+  return (
+    <button
+      type="button"
+      className={`toggle press-switch is-used${down ? ' is-on' : ''}`}
+      aria-pressed={down}
+      aria-label={`Switch ${index + 1}, press button`}
+      title={title}
+      data-testid={`switch-${index}`}
+      data-press="yes"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        hold.press();
+      }}
+      onPointerUp={() => hold.release()}
+      onPointerCancel={() => hold.release()}
+      onLostPointerCapture={() => hold.release()}
+      onBlur={() => hold.release()}
+      onKeyDown={(e) => {
+        if (!isKey(e.key)) return;
+        e.preventDefault();
+        if (!e.repeat) hold.press();
+      }}
+      onKeyUp={(e) => {
+        if (!isKey(e.key)) return;
+        e.preventDefault();
+        hold.release();
+      }}
+      onClick={() => hold.click()}
+    >
+      S{index + 1}
+      <span className="press-hint" aria-hidden="true">
+        press
+      </span>
+    </button>
   );
 }
 

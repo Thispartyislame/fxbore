@@ -16,7 +16,10 @@ import {
   drivesUserOutputs,
   firstFreeIndex,
   makeBinding,
+  pressSwitchIndexes,
+  pressSwitchTitle,
   sourcesFor,
+  switchReaders,
   sugarSourceText,
   TAP_FASTEST_HZ,
 } from './lib/binding.ts';
@@ -316,5 +319,94 @@ describe('tap tempo is offered where it follows the taps (ADR-023)', () => {
     const p = param('time.delay', 'time');
     const b = makeBinding('tap', p, undefined, 300, { pot: 0, switch: 0 }, 'time.delay');
     expect(b.kind === 'tap' && b.min).toBe(p.min ?? 0);
+  });
+});
+
+describe('press switches (ADR-029): a toggle-mode Switch block flips on each press', () => {
+  /** Input -> Mixer (wet from the input, dry unwired) -> Output L/R, Mix wired from a Switch block. */
+  function toggled(mode: 'toggle' | 'momentary', number = 1) {
+    const s = store();
+    const st = s.getState;
+    const i = st().addNode('io.input', { x: 0, y: 0 });
+    const m = st().addNode('util.mixer', { x: 200, y: 0 });
+    const o = st().addNode('io.output', { x: 400, y: 0 });
+    const sw = st().addNode('control.switch', { x: 0, y: 200 });
+    st().setParam(sw, 'mode', mode);
+    st().setParam(sw, 'index', number);
+    st().connect({ node: i, port: 'l' }, { node: m, port: 'wet' });
+    st().connect({ node: m, port: 'out' }, { node: o, port: 'l' });
+    st().connect({ node: sw, port: 'out' }, { node: m, port: 'mix' });
+    return { s, sw, m };
+  }
+
+  it('lists the switches toggle blocks read, 0-based, once each; momentary blocks and bindings latch', () => {
+    const { s } = toggled('toggle', 3);
+    const st = s.getState;
+    expect(pressSwitchIndexes(st().graph)).toEqual([2]);
+    const again = st().addNode('control.switch', { x: 0, y: 300 });
+    st().setParam(again, 'mode', 'toggle');
+    st().setParam(again, 'index', 3);
+    const five = st().addNode('control.switch', { x: 0, y: 400 });
+    st().setParam(five, 'mode', 'toggle');
+    st().setParam(five, 'index', 5);
+    st().addNode('control.switch', { x: 0, y: 500 }); // momentary, Switch 1
+    expect(pressSwitchIndexes(st().graph)).toEqual([2, 4]);
+    expect(pressSwitchIndexes(toggled('momentary').s.getState().graph)).toEqual([]);
+    // A switch binding reads the level: not a press button.
+    const { s: b, g } = chain();
+    b.getState().setBinding(g, 'amount', { kind: 'switch', index: 0, off: -30, on: 0 });
+    expect(pressSwitchIndexes(b.getState().graph)).toEqual([]);
+  });
+
+  it('says in plain words what a press does, and who only hears it while held', () => {
+    const { s } = toggled('toggle', 1);
+    const st = s.getState;
+    const gain = st().addNode('util.gain', { x: 0, y: 600 });
+    st().setBinding(gain, 'amount', { kind: 'switch', index: 0, off: -30, on: 0 });
+    const r = switchReaders(
+      st().graph,
+      0,
+      (n) => (n.type === 'util.gain' ? 'Gain' : 'Switch'),
+      () => 'Amount',
+    );
+    expect(r).toEqual({ toggle: ['Switch block'], level: ['Gain: Amount'] });
+    expect(pressSwitchTitle(0, { toggle: ['Mixer: Mix'], level: [] })).toBe(
+      'Switch 1 is a press button: each press turns Mixer: Mix on or off, like stepping on a footswitch.',
+    );
+    expect(pressSwitchTitle(0, r)).toMatch(/Gain: Amount also reads Switch 1, but only hears it as on while/);
+  });
+
+  it('on the emulator: press, release, press, release turns the sound on, keeps it, then off', () => {
+    const { s } = toggled('toggle');
+    const r = compilePatch(s.getState().graph);
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const img = simImage(r);
+    const n = RATE / 10;
+    const sine = new Float32Array(8 * n).map((_, k) => 0.25 * Math.sin((2 * Math.PI * 440 * k) / RATE));
+    const at = (k: number, down: boolean) => ({
+      at: k * n,
+      controls: {
+        pots: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+        switches: [down, false, false, false, false],
+        tap: false,
+        enabled: true,
+      } as ControlState,
+    });
+    // Up, press, release, (held up), press, release, ...: each press flips, each release changes nothing.
+    const out = runProgram(
+      img,
+      [sine, sine],
+      [at(0, false), at(1, true), at(2, false), at(4, true), at(5, false)],
+    )[0];
+    const peak = (k: number) => {
+      let p = 0;
+      for (let f = k * n + n / 2; f < (k + 1) * n; f++) p = Math.max(p, Math.abs(out[f]!));
+      return p;
+    };
+    expect(peak(0)).toBeLessThan(1e-4); // off at start
+    expect(peak(1)).toBeGreaterThan(0.2); // pressed: on
+    expect(peak(3)).toBeGreaterThan(0.2); // released: still on
+    expect(peak(4)).toBeLessThan(1e-4); // pressed again: off
+    expect(peak(6)).toBeLessThan(1e-4); // released: still off
   });
 });
