@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { GraphNode, PatchGraph } from '@fxstudio/contracts';
 import { asmText, blocks, type CompileResult } from '../services.ts';
 import { usePlayer } from '../store/player.ts';
@@ -159,19 +159,15 @@ export function TransportPane() {
                 );
               })}
             </div>
-            <button
-              type="button"
+            <HoldButton
+              set={setTapDown}
               className={`toggle tap${controls.tap ? ' is-on' : ''}`}
-              onPointerDown={() => ctl.setTap(true)}
-              onPointerUp={() => ctl.setTap(false)}
-              onPointerLeave={() => ctl.setTap(false)}
-              onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && ctl.setTap(true)}
-              onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && ctl.setTap(false)}
+              aria-pressed={controls.tap}
               title="Tap tempo: tap in time with the music to set the speed of echoes and wobbles."
               data-testid="tap"
             >
               Tap
-            </button>
+            </HoldButton>
             <div
               className={`leds${ledsUsed ? '' : ' is-unused'}`}
               aria-label="Lights"
@@ -223,24 +219,53 @@ export function TransportPane() {
  * changes nothing. It lets go if the pointer is cancelled or the button loses focus, so it can't stick down.
  */
 function PressSwitch({ index, down, title }: { index: number; down: boolean; title: string }) {
-  const hold = useMemo(
-    () =>
-      createPressHold((d) => {
-        const ctl = useControls.getState();
-        if (ctl.controls.switches[index] !== d) ctl.setSwitch(index, d);
-      }),
+  const set = useCallback(
+    (d: boolean) => {
+      const ctl = useControls.getState();
+      if (ctl.controls.switches[index] !== d) ctl.setSwitch(index, d);
+    },
     [index],
   );
-  const isKey = (k: string) => k === ' ' || k === 'Enter';
   return (
-    <button
-      type="button"
+    <HoldButton
+      set={set}
       className={`toggle press-switch is-used${down ? ' is-on' : ''}`}
       aria-pressed={down}
       aria-label={`Switch ${index + 1}, press button`}
       title={title}
       data-testid={`switch-${index}`}
       data-press="yes"
+    >
+      S{index + 1}
+      <span className="press-hint" aria-hidden="true">
+        press
+      </span>
+    </HoldButton>
+  );
+}
+
+const setTapDown = (d: boolean) => useControls.getState().setTap(d);
+
+/**
+ * A button that is down only while held: pointer (captured, so letting go anywhere counts), Space or Enter.
+ * It lets go if the pointer is cancelled or the button loses focus, so it can't stick down, and each press
+ * lasts at least MIN_PRESS_MS so the audio engine never misses a fast click (`createPressHold`). Tap and the
+ * press switches (ADR-029) use it.
+ */
+function HoldButton({
+  set,
+  children,
+  ...rest
+}: { set: (down: boolean) => void; children: ReactNode } & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'type' | 'onClick'
+> & { 'data-testid': string; 'data-press'?: string }) {
+  const hold = useMemo(() => createPressHold(set), [set]);
+  const isKey = (k: string) => k === ' ' || k === 'Enter';
+  return (
+    <button
+      type="button"
+      {...rest}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -262,10 +287,7 @@ function PressSwitch({ index, down, title }: { index: number; down: boolean; tit
       }}
       onClick={() => hold.click()}
     >
-      S{index + 1}
-      <span className="press-hint" aria-hidden="true">
-        press
-      </span>
+      {children}
     </button>
   );
 }

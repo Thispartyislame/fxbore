@@ -116,3 +116,40 @@ test('a level-reading switch still latches: Awkward Teen Phase Switch 1', async 
   await s1.click();
   await expect(s1).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('Tap: a fast click still reaches the pedal, and the button lets go when it loses focus', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByTestId('tab-sim').click();
+  // Record every change of the tap input, as the engine is sent it.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __fxstudio: { controls: { subscribe(f: (s: { controls: { tap: boolean } }) => void): void } };
+      tapLog: boolean[];
+      tapAt: number[];
+    };
+    w.tapLog = [];
+    w.tapAt = [];
+    w.__fxstudio.controls.subscribe((s) => {
+      if (w.tapLog.at(-1) === s.controls.tap) return;
+      w.tapLog.push(s.controls.tap);
+      w.tapAt.push(performance.now());
+    });
+  });
+  const log = () => page.evaluate(() => (window as unknown as { tapLog: boolean[] }).tapLog);
+  const tap = page.getByTestId('tap');
+  await tap.click(); // down and up within a millisecond or two
+  await expect.poll(log).toEqual([true, false]);
+  // Held long enough for the audio engine, which reads the controls once per block, to see it.
+  const at = await page.evaluate(() => (window as unknown as { tapAt: number[] }).tapAt);
+  expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(35);
+  // Space held, then focus moves away (Tab): the tap lets go instead of sticking down.
+  await tap.focus();
+  await page.keyboard.down('Space');
+  await expect(tap).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(tap).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.up('Space');
+  expect(await log()).toEqual([true, false, true, false]);
+});
