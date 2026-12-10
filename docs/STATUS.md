@@ -13,6 +13,7 @@
 
 ## Done
 
+- **Bug hunt fixes (ADR-030; A2):** settings on a switch ease over 5 ms and choices on a switch fade through a ~7 ms dip (click metric from 10-1149x down to 0.3-3x, vibrato depth excepted); a program loaded while the pedal is Off starts bypassed (no burst: -162.6 dB from the clean input); feedback writes round toward zero so reverb, comb, flanger, ping-pong and multitap tails reach exactly 0; Metal lost its DC offset; one-pole high-pass is -3 dB at its Cutoff; Drive/Asym quiet-note level is exactly Drive + Level; Tilt is flat at its pivot; Multitap echoes start at half level; delay docs match measured feedback.
 - **Press buttons for toggle switches (ADR-029; app + client player):** a Switch block in toggle mode flips on each press, but the virtual pedal and the player showed a latch, so the switch display and the sound could end up opposite (emulator: Off, On, Off, On gave silent, sound, sound, silent). Those switches are now press buttons in both, each press held at least 40 ms so a fast click reaches the audio engine (our choice, not a chip fact). The player matches offline `runProgram` within 0.1 dB over the whole Awkward Teen Phase sequence. Steve's "knobs don't go down" report: two tabs had the patch open and both played at once; in one tab every pot moves both ways (Pot 2 down/up/down/up repeats exactly).
 - **Footswitch bypass and eased square tremolo (ADR-028; A2):** Steve found that "Whole pedal: Off" did nothing, because no program read ENABLE, and that Square tremolo clicked.
   - **Bypass:** every program now ends with a bypass on its Outputs. Off plays IN0/IN1 dry, with a 5 ms two-stage fade.
@@ -94,6 +95,8 @@
 
 ## Questions for Steve (batched)
 
+- **Delay write rounding (ADR-030):** when the chip writes ACC32 to delay memory, does it truncate (floor) or round to the nearest 16-bit value? The emulator assumes floor, and our feedback writes now round toward zero first so tails die.
+- **First sample after load (ADR-030):** do header preset registers, SWITCH and ENABLEDB already hold their values on the very first sample after a program is loaded (or run from RAM)?
 - **Bypass hardware (ADR-028):** on your pedal, does the footswitch drive only the FXCore ENABLE pin (buffered bypass), or does it also switch a relay or true-bypass circuit? The program now bypasses itself on ENABLE in either case.
 
 **Answered by documents (thank you):** datasheet DS_V1, Instruction Set v1.2, Communicating with the FXCore,
