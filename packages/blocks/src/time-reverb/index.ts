@@ -64,8 +64,9 @@ export const timeReverb: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 60 instructions, 6 core registers. Tone on a control: +2 and +1 (62 and 7).
-  cost: { instructions: 62, coreRegs: 7, delayWords: 5614 },
+  // Unbound: up to 76 instructions, 6 core registers. Tone on a control: +2 and +1 (78 and 7). ADR-030: +4 per comb
+  // to round its feedback write toward zero.
+  cost: { instructions: 78, coreRegs: 7, delayWords: 5614 },
   codegen,
   breaksCycles: true,
   docs: {

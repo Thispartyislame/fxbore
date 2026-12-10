@@ -1,7 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
-import type { CodegenContext } from '@fxstudio/contracts';
+import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, emitScale, isImm, s15, emitter } from '../shared/fx.ts';
-import { choiceIndex, emitPick, emitZones } from '../shared/bound.ts';
+import { choiceIndex, emitPick, emitZones, q15 } from '../shared/bound.ts';
 
 export const FREQ_MIN = 20;
 export const FREQ_MAX = 20000;
@@ -21,12 +21,38 @@ export function onePoleK(hz: number, fs: number): number {
 }
 
 /**
+ * Step G of the bilinear (pre-warped) one-pole whose -3 dB point is exactly `hz`: g = tan(pi f / fs),
+ * G = g / (1 + g). Used by filter.tilt (ADR-030).
+ */
+export function onePoleG(hz: number, fs: number): number {
+  const f = Math.min(Math.max(hz, FREQ_MIN), fLimit(fs));
+  const g = Math.tan((Math.PI * f) / fs);
+  return g / (1 + g);
+}
+
+/**
+ * Coefficient k for the high-pass x - y (ADR-030), chosen so the high-pass is -3 dB exactly at `hz`. With a = 1 - k
+ * the high-pass is a (1 - z^-1) / (1 - a z^-1); |H|^2 = 1/2 at w = 2 pi f / fs gives
+ * a^2 (3 - 4 cos w) + 2 a cos w - 1 = 0, whose root in 0..1 is a = 1 / (cos w + sqrt((1 - cos w)(3 - cos w))).
+ * onePoleK made the high-pass -6 dB at 5 kHz and -17.6 dB at 20 kHz instead of -3 dB. The low-pass keeps onePoleK
+ * (within 0.15 dB of -3 dB up to 5 kHz at 48 kHz).
+ */
+export function onePoleHpK(hz: number, fs: number): number {
+  const f = Math.min(Math.max(hz, FREQ_MIN), fLimit(fs));
+  const cw = Math.cos((2 * Math.PI * f) / fs);
+  return 1 - 1 / (cw + Math.sqrt((1 - cw) * (3 - cw)));
+}
+
+/**
  * One-pole low/high-pass.
  *   SUBS in, y        ACC32 = x - y, saturated        (IS p.15)
  *   MULTRI ACC32, k   or MULTRR ACC32, kReg           (IS p.21 / p.20)
  *   ADDS ACC32, y     ACC32 = y + k(x - y), saturated (IS p.14)
  *   CPY_CC y, ACC32                                    (IS p.23)
- * Low-pass outputs y; high-pass outputs x - y (SUBS again).
+ * Low-pass outputs y; high-pass outputs x - y (SUBS again), with its own k (onePoleHpK) so it too is -3 dB at
+ * Cutoff. With Mode on a control each mode keeps its own k: a fixed Cutoff's two k are header presets
+ * (0 instructions), a linked Cutoff computes both lines; emitPick (XOR, AND, XOR) then CPY_CC picks one with the
+ * same mask as the output (+4 instructions and +3 registers; +7 and +1 with the Cutoff linked too).
  * A bound cutoff arrives normalized (f / 20000). The coefficient is then a straight line through the exact
  * k at both ends of the range (MULTRI/SLS via emitScale, ADDSI IS p.15), so a pot sweeps it smoothly but is
  * only exact at its ends.
@@ -45,23 +71,39 @@ export function codegen(ctx: CodegenContext): void {
   const fs = ctx.sampleRate;
   const emit = emitter(ctx);
 
-  let k = freq;
-  if (!isImm(freq)) {
+  const masks = modeIdx === undefined ? emitZones(ctx, emit, ctx.param('mode'), 2) : [];
+  /** The coefficient for `kf` (onePoleK or onePoleHpK): an immediate, or a straight line in a register. */
+  const coef = (kf: (hz: number, fs: number) => number, local: string): Operand => {
+    if (isImm(freq)) return { imm: s15(kf(freq.imm, fs)) };
     const n0 = FREQ_MIN / FREQ_MAX;
     const n1 = fLimit(fs) / FREQ_MAX;
-    const k0 = onePoleK(FREQ_MIN, fs);
-    const k1 = onePoleK(fLimit(fs), fs);
+    const k0 = kf(FREQ_MIN, fs);
+    const k1 = kf(fLimit(fs), fs);
     const slope = (k1 - k0) / (n1 - n0);
     ctx.comment('One-pole: linked cutoff -> coefficient (straight line between the exact end points)');
     emitScale(emit, freq, slope);
     ctx.emit('addsi', ACC, { imm: s15(k0 - slope * n0) });
-    k = ctx.alloc('k', { cls: 'coreReg', lifetime: 'sample' });
+    const r = ctx.alloc(local, { cls: 'coreReg', lifetime: 'sample' });
+    ctx.emit('cpy_cc', r, ACC);
+    return r;
+  };
+  let k: Operand;
+  if (modeIdx !== undefined) k = coef(modeIdx === 1 ? onePoleHpK : onePoleK, 'k');
+  else {
+    // Mode on a control: each mode keeps its own coefficient (ADR-030), picked with the same mask as the output.
+    const reg = (op: Operand, local: string): Operand => {
+      if (!isImm(op)) return op;
+      const r = ctx.alloc(local, { cls: 'coreReg', lifetime: 'persistent' });
+      ctx.preset(r, q15(op.imm), 'S.31');
+      return r;
+    };
+    const kl = reg(coef(onePoleK, 'k'), 'klp');
+    const kh = reg(coef(onePoleHpK, 'khp'), 'khp');
+    emitPick(emit, masks[0]!, kl, kh);
+    k = isImm(freq) ? ctx.alloc('kmode', { cls: 'coreReg', lifetime: 'sample' }) : kl; // the line is spent
     ctx.emit('cpy_cc', k, ACC);
-  } else {
-    k = { imm: s15(onePoleK(freq.imm, fs)) };
   }
 
-  const masks = modeIdx === undefined ? emitZones(ctx, emit, ctx.param('mode'), 2) : [];
   ctx.comment(`One-pole ${mode}: y += k * (x - y)`);
   ctx.emit('subs', input, y);
   if (isImm(k)) ctx.emit('multri', ACC, k);

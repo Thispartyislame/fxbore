@@ -439,7 +439,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "sym": "n::in.in",
         },
         {
-          "imm": 0.9952679263837431,
+          "imm": 0.707746080983995,
         },
       ],
       "op": "multri",
@@ -663,7 +663,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
       "comment": "Asymmetric drive: drive from control, bias from control",
     },
     {
-      "comment": "Bias from control: its own output s(b)/2, removed again below",
+      "comment": "Bias from control: its own output s(b)/2, removed again below; r = 1 / (1 - b^2), at half scale",
     },
     {
       "args": [
@@ -679,7 +679,95 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
     {
       "args": [
         {
+          "sym": "n::u",
+        },
+        {
           "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::u",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::u",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::u",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::r",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::u",
         },
         {
           "imm": -0.25,
@@ -737,7 +825,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "phys": "ACC32",
         },
         {
-          "imm": -0.156280517578125,
+          "imm": -0.17456059572566113,
         },
       ],
       "op": "addsi",
@@ -768,6 +856,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
         },
         {
           "imm": 5,
+        },
+      ],
+      "op": "sls",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::r",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 1,
         },
       ],
       "op": "sls",
@@ -973,6 +1083,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::sb",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::r",
     },
   ],
 }
@@ -3681,7 +3796,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "sym": "n::in.in",
         },
         {
-          "imm": 0.9952679263837431,
+          "imm": 0.6635119509224954,
         },
       ],
       "op": "multri",
@@ -3820,7 +3935,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
           "phys": "ACC32",
         },
         {
-          "imm": -0.187530517578125,
+          "imm": -0.20581059572566113,
         },
       ],
       "op": "addsi",
@@ -5522,6 +5637,61 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
     {
       "args": [
         {
+          "sym": "n::post",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.0013081405762020992,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::dc",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::post",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
           "phys": "ACC32",
         },
         {
@@ -5955,6 +6125,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
     {
       "cls": "coreReg",
       "lifetime": "persistent",
+      "sym": "n::dc",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
       "sym": "n::low.lp",
     },
     {
@@ -6363,6 +6538,61 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
         },
       ],
       "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::post",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.0013081405762020992,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::dc",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::post",
+        },
+        {
+          "sym": "n::dc",
+        },
+      ],
+      "op": "subs",
     },
     {
       "args": [
@@ -7218,6 +7448,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > dy
     {
       "cls": "coreReg",
       "lifetime": "persistent",
+      "sym": "n::dc",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "persistent",
       "sym": "n::low.lp",
     },
     {
@@ -7571,42 +7806,6 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "One-pole: linked cutoff -> coefficient (straight line between the exact end points)",
-    },
-    {
-      "args": [
-        {
-          "sym": "n::param.freq",
-        },
-        {
-          "imm": 0.9253617309609847,
-        },
-      ],
-      "op": "multri",
-    },
-    {
-      "args": [
-        {
-          "phys": "ACC32",
-        },
-        {
-          "imm": 0.0016892081896761483,
-        },
-      ],
-      "op": "addsi",
-    },
-    {
-      "args": [
-        {
-          "sym": "n::k",
-        },
-        {
-          "phys": "ACC32",
-        },
-      ],
-      "op": "cpy_cc",
-    },
-    {
       "args": [
         {
           "sym": "n::zone1",
@@ -7654,6 +7853,122 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "args": [
         {
           "sym": "n::zone1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "One-pole: linked cutoff -> coefficient (straight line between the exact end points)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.freq",
+        },
+        {
+          "imm": 0.9253617309609847,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.0016892081896761483,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::k",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "comment": "One-pole: linked cutoff -> coefficient (straight line between the exact end points)",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::param.freq",
+        },
+        {
+          "imm": 0.44835459933531696,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.0021593956883341468,
+        },
+      ],
+      "op": "addsi",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::khp",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::k",
+        },
+        {
+          "sym": "n::khp",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::zone1",
+        },
+      ],
+      "op": "and",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::khp",
+        },
+      ],
+      "op": "xor",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::k",
         },
         {
           "phys": "ACC32",
@@ -7790,13 +8105,18 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     },
     {
       "cls": "coreReg",
+      "lifetime": "persistent",
+      "sym": "n::zone1",
+    },
+    {
+      "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::k",
     },
     {
       "cls": "coreReg",
-      "lifetime": "persistent",
-      "sym": "n::zone1",
+      "lifetime": "sample",
+      "sym": "n::khp",
     },
   ],
 }
@@ -9372,7 +9692,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "sym": "n::in.in",
         },
         {
-          "sym": "n::lp",
+          "sym": "n::state",
         },
       ],
       "op": "subs",
@@ -9383,7 +9703,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": 0.09942313071785158,
+          "imm": 0.049797977851080026,
         },
       ],
       "op": "multri",
@@ -9391,10 +9711,21 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
+          "sym": "n::v",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "phys": "ACC32",
         },
         {
-          "sym": "n::lp",
+          "sym": "n::state",
         },
       ],
       "op": "adds",
@@ -9403,6 +9734,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
       "args": [
         {
           "sym": "n::lp",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::v",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::state",
         },
         {
           "phys": "ACC32",
@@ -9435,7 +9788,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
-          "sym": "n::h",
+          "sym": "n::v",
         },
         {
           "phys": "ACC32",
@@ -9460,7 +9813,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "sym": "n::h",
+          "sym": "n::v",
         },
       ],
       "op": "adds",
@@ -9493,12 +9846,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "cls": "coreReg",
       "lifetime": "persistent",
+      "sym": "n::state",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
       "sym": "n::lp",
     },
     {
       "cls": "coreReg",
       "lifetime": "sample",
-      "sym": "n::h",
+      "sym": "n::v",
     },
   ],
 }
@@ -9508,7 +9866,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
 {
   "lines": [
     {
-      "comment": "Tilt EQ: pivot from control, split coefficient from a fitted curve",
+      "comment": "Tilt EQ: pivot from control, split step from a fitted curve",
     },
     {
       "args": [
@@ -9516,7 +9874,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "sym": "n::param.freq",
         },
         {
-          "imm": -0.0025359151735013957,
+          "imm": -0.008491566416679646,
         },
       ],
       "op": "multri",
@@ -9527,7 +9885,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": 0.023551424185417676,
+          "imm": 0.04381327887488267,
         },
       ],
       "op": "addsi",
@@ -9549,7 +9907,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": -0.1369972629644841,
+          "imm": -0.13625005309263954,
         },
       ],
       "op": "addsi",
@@ -9571,7 +9929,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "imm": 0.5235950882730886,
+          "imm": 0.5235618173665032,
         },
       ],
       "op": "addsi",
@@ -9590,51 +9948,18 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
-          "sym": "n::k",
-        },
-        {
-          "phys": "ACC32",
-        },
-      ],
-      "op": "cpy_cc",
-    },
-    {
-      "args": [
-        {
-          "sym": "n::in.in",
-        },
-        {
-          "sym": "n::lp",
-        },
-      ],
-      "op": "subs",
-    },
-    {
-      "args": [
-        {
           "phys": "ACC32",
         },
         {
-          "sym": "n::k",
+          "imm": 1,
         },
       ],
-      "op": "multrr",
+      "op": "sra",
     },
     {
       "args": [
         {
-          "phys": "ACC32",
-        },
-        {
-          "sym": "n::lp",
-        },
-      ],
-      "op": "adds",
-    },
-    {
-      "args": [
-        {
-          "sym": "n::lp",
+          "sym": "n::g0",
         },
         {
           "phys": "ACC32",
@@ -9689,6 +10014,116 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
+          "sym": "n::g0",
+        },
+        {
+          "sym": "n::a",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 1,
+        },
+      ],
+      "op": "sls",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::k",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::in.in",
+        },
+        {
+          "sym": "n::state",
+        },
+      ],
+      "op": "subs",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::k",
+        },
+      ],
+      "op": "multrr",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::v",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::state",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::lp",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::v",
+        },
+      ],
+      "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::state",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
           "sym": "n::param.tilt",
         },
         {
@@ -9730,7 +10165,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "args": [
         {
-          "sym": "n::b",
+          "sym": "n::v",
         },
         {
           "phys": "ACC32",
@@ -9766,7 +10201,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
           "phys": "ACC32",
         },
         {
-          "sym": "n::b",
+          "sym": "n::v",
         },
       ],
       "op": "adds",
@@ -9799,12 +10234,22 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "cls": "coreReg",
       "lifetime": "persistent",
+      "sym": "n::state",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
       "sym": "n::lp",
     },
     {
       "cls": "coreReg",
       "lifetime": "sample",
-      "sym": "n::k",
+      "sym": "n::v",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::g0",
     },
     {
       "cls": "coreReg",
@@ -9814,7 +10259,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > fi
     {
       "cls": "coreReg",
       "lifetime": "sample",
-      "sym": "n::b",
+      "sym": "n::k",
     },
   ],
 }
@@ -10218,6 +10663,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
     {
       "args": [
         {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -10328,6 +10817,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "lifetime": "persistent",
       "sym": "n::last",
     },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
+    },
   ],
 }
 `;
@@ -10436,6 +10930,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -10592,6 +11130,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > mo
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::scaledIn",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
     },
   ],
 }
@@ -13349,6 +13892,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -13376,6 +13963,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "persistent",
       "size": 242,
       "sym": "n::line",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
     },
   ],
 }
@@ -13434,6 +14026,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -13461,6 +14097,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "persistent",
       "size": 1202,
       "sym": "n::line",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
     },
   ],
 }
@@ -13530,6 +14171,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -13546,6 +14231,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "persistent",
       "size": 16802,
       "sym": "n::line",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
     },
   ],
 }
@@ -13615,6 +14305,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -13631,6 +14365,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "persistent",
       "size": 28802,
       "sym": "n::line",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
     },
   ],
 }
@@ -13681,7 +14420,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
-          "imm": 0.48999999999999994,
+          "imm": 0.24499999999999997,
         },
       ],
       "op": "multri",
@@ -13718,6 +14457,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "interp",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
     },
     {
       "args": [
@@ -13769,7 +14519,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
-          "imm": 0.7,
+          "imm": 0.35,
         },
       ],
       "op": "multri",
@@ -13821,6 +14571,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::last",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::last",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -13862,6 +14656,28 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "args": [
         {
           "sym": "n::param.fade",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::f1",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::f1",
         },
         {
           "sym": "n::param.fade",
@@ -14051,7 +14867,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "sym": "n::last",
         },
         {
-          "sym": "n::param.fade",
+          "sym": "n::f1",
         },
       ],
       "op": "multrr",
@@ -14088,6 +14904,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "interp",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
     },
     {
       "args": [
@@ -14161,6 +14988,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
           "sym": "n::sum3",
         },
       ],
@@ -14205,7 +15043,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
-          "sym": "n::param.fade",
+          "sym": "n::f1",
         },
       ],
       "op": "multrr",
@@ -14282,6 +15120,17 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
+          "imm": 0.5,
+        },
+      ],
+      "op": "multri",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
           "sym": "n::sum4",
         },
       ],
@@ -14326,7 +15175,7 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
           "phys": "ACC32",
         },
         {
-          "sym": "n::param.fade",
+          "sym": "n::f1",
         },
       ],
       "op": "multrr",
@@ -14521,6 +15370,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::last",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::last",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::line",
         },
         {
@@ -14558,6 +15451,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "cls": "coreReg",
       "lifetime": "sample",
       "sym": "n::sum",
+    },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::f1",
     },
     {
       "cls": "coreReg",
@@ -14686,6 +15584,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -14822,6 +15764,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "sample",
       "sym": "n::b",
     },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
+    },
   ],
 }
 `;
@@ -14919,6 +15866,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::wr",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::wr",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -15060,6 +16051,11 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
       "lifetime": "sample",
       "sym": "n::off",
     },
+    {
+      "cls": "coreReg",
+      "lifetime": "sample",
+      "sym": "n::wr",
+    },
   ],
 }
 `;
@@ -15161,6 +16157,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::comb1",
         },
         {
@@ -15234,6 +16274,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -15337,6 +16421,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::comb3",
         },
         {
@@ -15432,6 +16560,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -15912,6 +17084,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::comb1",
         },
         {
@@ -15985,6 +17201,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [
@@ -16088,6 +17348,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
     {
       "args": [
         {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
+    },
+    {
+      "args": [
+        {
           "sym": "n::comb3",
         },
         {
@@ -16183,6 +17487,50 @@ exports[`every block, every variant: IS v1.2 mnemonics and immediate ranges > ti
         },
       ],
       "op": "adds",
+    },
+    {
+      "args": [
+        {
+          "sym": "n::t",
+        },
+        {
+          "phys": "ACC32",
+        },
+      ],
+      "op": "cpy_cc",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 31,
+        },
+      ],
+      "op": "sra",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "imm": 65535,
+        },
+      ],
+      "op": "andi",
+    },
+    {
+      "args": [
+        {
+          "phys": "ACC32",
+        },
+        {
+          "sym": "n::t",
+        },
+      ],
+      "op": "add",
     },
     {
       "args": [

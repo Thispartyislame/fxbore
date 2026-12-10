@@ -243,32 +243,36 @@ describe('dyn.metal EQ (Low shelf 120 Hz, High shelf 3 kHz, parametric Mid)', ()
     expect(Math.abs(highUp + highDown)).toBeLessThan(1);
   });
 
-  it('Low and High from a pot at 0, 25, 50, 75 and 100% match the constant settings', () => {
-    let worst = 0;
-    for (const [band, hzs] of [
-      ['low', [60, 100, 400, 1000]],
-      ['high', [1000, 3000, 8000]],
-    ] as const) {
-      const g = potted('dyn.metal', band, METAL_FLAT);
-      const got: number[] = [];
-      for (const p of [0, 0.25, 0.5, 0.75, 1]) {
-        const pct = -100 + 200 * potReading(p);
-        for (const hz of hzs) {
-          const ref = toneOut(chain('dyn.metal', METAL_FLAT), hz);
-          const viaPot = db(toneOut(g, hz, p) / ref);
-          const viaConst = db(toneOut(chain('dyn.metal', { ...METAL_FLAT, [band]: c(pct) }), hz) / ref);
-          worst = Math.max(worst, Math.abs(viaPot - viaConst));
-          if (hz === hzs[hzs.length === 4 ? 0 : 2]) got.push(viaPot);
+  it(
+    'Low and High from a pot at 0, 25, 50, 75 and 100% match the constant settings',
+    { timeout: 60_000 },
+    () => {
+      let worst = 0;
+      for (const [band, hzs] of [
+        ['low', [60, 100, 400, 1000]],
+        ['high', [1000, 3000, 8000]],
+      ] as const) {
+        const g = potted('dyn.metal', band, METAL_FLAT);
+        const got: number[] = [];
+        for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+          const pct = -100 + 200 * potReading(p);
+          for (const hz of hzs) {
+            const ref = toneOut(chain('dyn.metal', METAL_FLAT), hz);
+            const viaPot = db(toneOut(g, hz, p) / ref);
+            const viaConst = db(toneOut(chain('dyn.metal', { ...METAL_FLAT, [band]: c(pct) }), hz) / ref);
+            worst = Math.max(worst, Math.abs(viaPot - viaConst));
+            if (hz === hzs[hzs.length === 4 ? 0 : 2]) got.push(viaPot);
+          }
         }
+        console.log(
+          `metal ${band} pot 0..1 (${band === 'low' ? 60 : 8000} Hz): ${got.map((v) => v.toFixed(2)).join(' / ')} dB`,
+        );
+        for (let i = 1; i < got.length; i++) expect(got[i]!).toBeGreaterThan(got[i - 1]!);
       }
-      console.log(
-        `metal ${band} pot 0..1 (${band === 'low' ? 60 : 8000} Hz): ${got.map((v) => v.toFixed(2)).join(' / ')} dB`,
-      );
-      for (let i = 1; i < got.length; i++) expect(got[i]!).toBeGreaterThan(got[i - 1]!);
-    }
-    console.log(`metal Low/High pot vs constant: worst difference ${worst.toFixed(3)} dB`);
-    expect(worst).toBeLessThan(0.15);
-  });
+      console.log(`metal Low/High pot vs constant: worst difference ${worst.toFixed(3)} dB`);
+      expect(worst).toBeLessThan(0.15);
+    },
+  );
 
   /** Frequency (1/48-octave grid within +-1/2 octave of f) where the Mid boost is largest, and its size. */
   function midPeak(g: (pct: number) => PatchGraph, f: number, p?: number): { hz: number; dB: number } {

@@ -1,7 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS). Pending A1 review of operand encoding.
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitReadControlled } from '../shared/delayline.ts';
+import { emitReadControlled, emitWriteTowardZero } from '../shared/delayline.ts';
 import { boundAsLength } from '../shared/bound.ts';
 
 boundAsLength('time.delay', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
@@ -61,5 +61,6 @@ function writeBack(
   if (isImm(fb)) emit('multri', ACC, { imm: s15(fb.imm / 100) });
   else emit('multrr', ACC, fb);
   emit('adds', ACC, input);
+  emitWriteTowardZero(emit, ctx.alloc('wr', { cls: 'coreReg', lifetime: 'sample' }));
   emit('wrdel', line, ACC);
 }

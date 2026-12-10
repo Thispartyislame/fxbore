@@ -93,7 +93,8 @@ describe('mod.phaser: Stages on a pot or a switch', () => {
     ] as const) {
       const bound = out('mod.phaser', { ...others, stages: onSwitch(0, 0, 2) }, switches(on));
       const fixed = out('mod.phaser', { ...others, stages: c(n) });
-      expect(maxAbsDiff(bound, fixed), `${n} stages`).toBe(0);
+      // ADR-030: a choice on a switch passes through a fade gain of full scale (1 - 2^-31), a few 1e-8 off.
+      expect(maxAbsDiff(bound, fixed), `${n} stages`).toBeLessThan(1e-7);
     }
   });
 });

@@ -1,11 +1,12 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { boundAsRate, emitChoose, emitZones } from '../shared/bound.ts';
+import { boundAsRate, boundAsSmoothChoice, emitChoose, emitZones } from '../shared/bound.ts';
 import { ACC, emitter, isImm, lfoCoefficient, s15, type Emit } from '../shared/fx.ts';
 import { RATE_MAX, RATE_MIN, rateShift, setupLfo, type LfoHandle } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
 boundAsRate('mod.phaser', 'rate'); // Speed on a control: emitRateShape (bound.ts)
+boundAsSmoothChoice('mod.phaser', 'range'); // only the LFO's speed changes: no fade on a switch (ADR-030)
 
 /** The sweep moves each stage's 90-degree point between these frequencies. */
 export const PH_SWEEP_LO_HZ = 150;

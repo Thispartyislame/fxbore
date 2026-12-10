@@ -47,7 +47,8 @@ export const timeComb: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 1, delayWords: 1202 },
+  // ADR-030: +4 instructions and +1 register to round the feedback write toward zero.
+  cost: { instructions: 10, coreRegs: 2, delayWords: 1202 },
   codegen,
   breaksCycles: true,
   docs: {

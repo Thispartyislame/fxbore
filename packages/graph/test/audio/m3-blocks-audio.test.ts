@@ -50,10 +50,19 @@ const zPow = (hz: number, n: number, fs = FS): C => [
   -Math.sin((2 * Math.PI * hz * n) / fs),
 ];
 
-/** One-pole low-pass y += k (x - y), k = 1 - e^(-2 pi f / fs) (IS p.45 form): H = k / (1 - (1 - k) z^-1). */
 function lpH(f: number, hz: number, fs = FS): C {
   const k = q15(1 - Math.exp((-2 * Math.PI * f) / fs));
   return cdiv([k, 0], cadd([1, 0], cscale(zPow(hz, 1, fs), -(1 - k))));
+}
+
+/** Bilinear one-pole low-pass with step G (ADR-030): G (1 + z^-1) / (1 - (1 - 2G) z^-1). */
+function blG(f: number, fs = FS): number {
+  const g = Math.tan((Math.PI * f) / fs);
+  return g / (1 + g);
+}
+function blH(G: number, hz: number, fs = FS): C {
+  const z1 = zPow(hz, 1, fs);
+  return cdiv(cscale(cadd([1, 0], z1), G), cadd([1, 0], cscale(z1, -(1 - 2 * G))));
 }
 
 /** A patch whose block is driven from a knob: knob 1 (no smoothing) wired into `param`. */
@@ -195,9 +204,12 @@ describe('filter.shelf', () => {
 });
 
 describe('filter.tilt', () => {
-  /** Documented: y = 2^-t lp + 2^t hp, computed at half scale with S.15 gains for a constant tilt. */
+  /**
+   * Documented: y = 2^-t lp + 2^t hp, computed at half scale with S.15 gains for a constant tilt; the split is a
+   * bilinear one-pole at Pivot x 2^t (exact G for a constant tilt, G(Pivot) x 2^t on a control; ADR-030).
+   */
   function tiltDb(t: number, hz: number, f = 800, constant = true): number {
-    const L = lpH(f, hz);
+    const L = blH(constant ? q15(blG(f * 2 ** t)) : blG(f) * 2 ** t, hz);
     const H = cadd([1, 0], cscale(L, -1));
     // A controlled tilt goes through EXP2 with a guard of 2^-10 (both gains x 2^(-2^-10)).
     const gl = constant ? 2 * q15(2 ** -t / 2) : 2 ** (-t - 2 ** -10);
@@ -205,9 +217,10 @@ describe('filter.tilt', () => {
     return db(cabs(cadd(cscale(L, gl), cscale(H, gh))));
   }
 
-  it('+100%: lows about -6 dB, highs about +6 dB, flat-ish at the pivot, as the formula says', () => {
+  it('+100%: lows about -6 dB, highs about +6 dB, 0 dB at the pivot, as the formula says', () => {
     const g = chain('filter.tilt', { tilt: c(100), freq: c(800) });
     for (const hz of [40, 400, 800, 2000, 15000]) expect(gainDb(g, hz, 0.2)).toBeCloseTo(tiltDb(1, hz), 1);
+    expect(Math.abs(gainDb(g, 800, 0.2))).toBeLessThan(0.05);
     expect(gainDb(g, 40, 0.2)).toBeLessThan(-5.5);
     expect(gainDb(g, 15000, 0.2)).toBeGreaterThan(5.5);
   });
@@ -260,7 +273,7 @@ describe('dyn.asym', () => {
     const k = q15(1 - Math.exp((-2 * Math.PI * 10) / FS));
     let avg = 0;
     return xs.map((x) => {
-      let u = scaleBy(x, dbr(driveDb));
+      let u = scaleBy(x, dbr(driveDb) / (1.5 * (1 - b * b))); // ADR-030: drive / the clip's slope at b
       if (b > 0) u = clamp1(u + q15(b));
       let v = u * (q15(0.75) - 0.25 * u * u);
       if (b > 0) v += q15(-s(b) / 2);
@@ -420,8 +433,9 @@ describe('time.multitap', () => {
     const D = 4800;
     const want = new Map<number, number>();
     for (let i = 1; i <= 4; i++) {
-      want.set((i * D) / 4, 0.5 * 0.5 ** (i - 1));
-      want.set(D + (i * D) / 4, 0.25 * 0.5 ** (i - 1)); // the last tap (0.5) fed back at 50%
+      // ADR-030: the first echo plays at half level (ECHO_LEVEL); the feedback takes the last tap at full level.
+      want.set((i * D) / 4, 0.25 * 0.5 ** (i - 1));
+      want.set(D + (i * D) / 4, 0.125 * 0.5 ** (i - 1)); // the last tap (0.5) fed back at 50%
     }
     for (const [at, v] of want) expect(o.l[at], `sample ${at}`).toBeCloseTo(v, 3);
     const elsewhere = o.l.reduce((s, v, i) => (want.has(i) ? s : s + Math.abs(v)), 0);
@@ -431,7 +445,7 @@ describe('time.multitap', () => {
   it('3 echoes over 300 ms, Fade 100%, no repeats: three equal echoes at 100, 200, 300 ms and nothing after', () => {
     const g = chain('time.multitap', { time: c(300), taps: c('3'), fade: c(100), feedback: c(0) });
     const o = run(g, { n: 20000, left: impulse() });
-    for (const at of [4800, 9600, 14400]) expect(o.l[at]).toBeCloseTo(0.5, 4);
+    for (const at of [4800, 9600, 14400]) expect(o.l[at]).toBeCloseTo(0.25, 4); // half level (ADR-030)
     expect(rms(o.l.slice(14401))).toBe(0);
   });
 
@@ -613,7 +627,9 @@ describe('time.reverb', () => {
       // windows stay within ~40 dB of the start, above the floor that 16-bit delay memory leaves
       [0, 0.1, 0.3, 0.5, 0.65],
       [50, 0.2, 0.6, 1.0, 1.25],
-      [100, 0.5, 2.5, 9, 11.5],
+      // ADR-030: feedback writes round toward zero, so the quiet end of a long tail dies a little sooner (0.5-2.5 s
+      // measured 9.9 s before, 8.9 s after); the first second still gives 9.3 s.
+      [100, 0.5, 1.5, 8.5, 11.5],
     ];
     for (const [decay, t1, t2, lo, hi] of cases) {
       seed = 1;

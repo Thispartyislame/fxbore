@@ -140,11 +140,20 @@ export function headroomShift(maxDb: number): number {
  *   MULTRI m, dbScale/6.02/32 ; ADDSI ACC32, -shift/32 - guard ; EXP2 ACC32   gain / 2^shift      (IS p.21, p.15)
  *   MULTRR ACC32, src ; SLS ACC32, shift                                     x gain, saturated   (IS p.20, p.16)
  * 5 instructions (4 when shift = 0). Gain is 0.99932 times the setting (-0.006 dB, EXP2_GUARD).
+ * `trimDb` (0 or less) is a fixed gain change folded into the ADDSI at no cost (ADR-030: the soft clippers' input
+ * is turned down by their small-signal slope, so Level means what it says).
  */
-export function emitDbGain(emit: Emit, src: Operand, m: Operand, dbScale: number, maxDb: number): void {
+export function emitDbGain(
+  emit: Emit,
+  src: Operand,
+  m: Operand,
+  dbScale: number,
+  maxDb: number,
+  trimDb = 0,
+): void {
   const shift = headroomShift(maxDb);
   emitDbExponent(emit, m, dbScale);
-  emit('addsi', ACC, { imm: s15(-shift / 32 - EXP2_GUARD) });
+  emit('addsi', ACC, { imm: s15(-shift / 32 - EXP2_GUARD + Math.min(0, trimDb) / DB_PER_DOUBLING / 32) });
   emit('exp2', ACC);
   emit('multrr', ACC, src);
   if (shift > 0) emit('sls', ACC, { imm: shift });
@@ -394,6 +403,21 @@ export function boundAsRate(type: string, param: string): void {
 
 export function isRateParam(type: string, p: ParamDef): boolean {
   return RATE.has(`${type}.${p.id}`);
+}
+
+/**
+ * Choices that change nothing abruptly (a speed range: the LFO only turns faster), keyed like RATE. Lowering
+ * fades a block out and back in around a change of any other choice on a switch (ADR-030); these change at once.
+ */
+const SMOOTH_CHOICE = new Set<string>();
+
+/** Mark `${type}.${param}` as a choice that needs no fade (see SMOOTH_CHOICE). Called by block modules at load time. */
+export function boundAsSmoothChoice(type: string, param: string): void {
+  SMOOTH_CHOICE.add(`${type}.${param}`);
+}
+
+export function isSmoothChoice(type: string, p: ParamDef): boolean {
+  return SMOOTH_CHOICE.has(`${type}.${p.id}`);
 }
 
 /**

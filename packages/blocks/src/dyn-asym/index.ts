@@ -56,7 +56,7 @@ export const dynAsym: BlockDef = {
       step: 0.5,
       bindable: true,
       docs: {
-        what: 'The volume after the distortion, so you can match it with the clean sound.',
+        what: 'The volume after the distortion, so you can match it with the clean sound. A quiet note gets louder by exactly Drive plus Level; loud notes are squashed.',
         low: '-24 dB and below: much quieter than the clean sound.',
         mid: '-12 to -6 dB: about as loud as a clean guitar for most settings.',
         high: '0 dB: full volume; loud settings can clip a little more at the very end.',
@@ -64,8 +64,9 @@ export const dynAsym: BlockDef = {
       },
     },
   ],
-  // Unbound: 18 instructions, 4 core registers. Drive and Bias on controls: 26 and 5.
-  cost: { instructions: 26, coreRegs: 5 },
+  // Unbound: 18 instructions, 4 core registers. Drive and Bias on controls: 36 and 6 (ADR-030: +10 and +1 so a
+  // bias on a control keeps Drive + Level exact).
+  cost: { instructions: 36, coreRegs: 6 },
   codegen,
   breaksCycles: true,
   docs: {

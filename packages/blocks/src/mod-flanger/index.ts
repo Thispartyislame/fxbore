@@ -87,7 +87,8 @@ export const modFlanger: BlockDef = {
   ],
   // Unbound: up to 13 instructions. Depth on a control: +4, line sized for 8 ms. Feedback on a control: +4 and
   // 1 core register (its level compensation needs |fb|, see FL_FEEDBACK_MAX).
-  cost: { instructions: 21, coreRegs: 3, delayWords: 386, sineLfos: 1 },
+  // ADR-030: +4 instructions and +1 register to round the feedback write toward zero.
+  cost: { instructions: 25, coreRegs: 4, delayWords: 386, sineLfos: 1 },
   codegen,
   breaksCycles: true,
   docs: {

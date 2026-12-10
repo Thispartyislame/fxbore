@@ -42,12 +42,13 @@ export const timeDelay: BlockDef = {
         what: 'How much of each echo is sent back in to make another echo.',
         low: 'At 0% you hear exactly one echo.',
         mid: 'Around 30 to 50% each echo fades out over a few repeats.',
-        high: 'Above 80% the echoes keep going for a long time and can build up into a roar.',
+        high: 'Above 80% one note keeps coming back for many seconds. If you keep playing, the echoes stack up into a roar.',
         sensibleRange: '20 to 60% for most playing.',
       },
     },
   ],
-  cost: { instructions: 6, coreRegs: 1, delayWords: 28802 },
+  // ADR-030: +4 instructions and +1 register to round the feedback write toward zero.
+  cost: { instructions: 10, coreRegs: 2, delayWords: 28802 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -58,7 +59,7 @@ export const timeDelay: BlockDef = {
       'long repeating echoes in ambient and post-rock, and tap-tempo echoes in worship and pop music.',
     tryThis: [
       'Set Feedback to 0% and Time to 120 ms for a quick slapback, then mix it with the dry sound in a Mixer.',
-      'Set Feedback above 90% and play one note. Hear the echoes run away and pile up.',
+      'Set Feedback to 95% and play one note. Each echo is only a little quieter than the one before, so the note keeps coming back for many seconds. Then keep playing and hear the echoes pile up.',
       'Put a Tone Filter on the Echo output to make each repeat darker, like an old tape echo.',
     ],
     underTheHood: {
@@ -70,7 +71,7 @@ export const timeDelay: BlockDef = {
     },
     commonMistakes: [
       'Plugging only the Echo output into the Output block: you hear the echoes but not your playing. Use a Mixer.',
-      'Feedback near the top runs away and gets very loud. Turn it down if the echoes never stop.',
+      'Playing a lot with Feedback near the top: new notes stack on top of echoes that have not faded yet, so it gets loud and can distort. Turn Feedback down if it gets muddy.',
       'Using a very short time and expecting an echo: under about 50 ms the ear hears one thick sound instead.',
     ],
     related: { blocks: ['util.mixer', 'control.tap', 'filter.onepole'], lessons: ['u2-l2-delay'] },

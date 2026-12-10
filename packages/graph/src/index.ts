@@ -29,11 +29,16 @@ export {
   BYPASS_FADE_MS,
   BYPASS_SYM,
   bypassK,
+  CHOICE_FADE_MS,
+  CHOICE_QUIET,
   dbToRatio,
+  FIRST_SAMPLE_SYM,
   HIDDEN_SEP,
   hiddenOwner,
   lower,
   outSym,
+  SWITCH_EASE_MS,
+  switchEasedSym,
   topoOrder,
 } from './lower.ts';
 export {

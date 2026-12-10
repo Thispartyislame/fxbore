@@ -178,4 +178,19 @@ describe('footswitch bypass (ADR-028)', () => {
     }
     console.log(`bypass switch: largest second difference against the clean note's: ${rows.join(', ')}`);
   });
+
+  it('a program loaded while the pedal is off starts off: no burst of the effect (ADR-030)', () => {
+    // The sim reloads the program after every edit. Before ADR-030 the ease started at "on" and faded to the clean
+    // input over ~5 ms: Gain +12 dB on a -12 dBFS note burst to -0.1 dBFS for the first 3 ms.
+    const g = chain('util.gain', { amount: c(12) });
+    const note = sine(220, 0.25);
+    const { l } = run(g, { n: 960, left: note, controls: [{ at: 0, set: { enabled: false } }] });
+    let worst = 0;
+    for (let i = 0; i < 960; i++) worst = Math.max(worst, Math.abs(l[i]! - note(i)));
+    console.log(`reload while off: largest difference from the clean input ${db(worst).toFixed(1)} dB`);
+    expect(db(worst)).toBeLessThan(-100);
+    // ... and one loaded while on starts on, with the effect bit for bit from the first sample.
+    const on = run(chain('util.gain', { amount: c(0) }), { n: 960, left: note });
+    for (let i = 0; i < 960; i++) expect(Math.abs(on.l[i]! - note(i))).toBeLessThan(2 ** -23);
+  });
 });

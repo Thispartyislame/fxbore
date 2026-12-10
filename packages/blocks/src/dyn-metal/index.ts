@@ -120,7 +120,8 @@ export const dynMetal: BlockDef = {
     },
   ],
   // Worst case (every setting bound to a pot, 48 kHz). See packages/graph/test/audio/metal-blocks-audio.test.ts.
-  cost: { instructions: 111, coreRegs: 12 },
+  // ADR-030: +5 instructions and +1 register for the DC blocker after the clippers.
+  cost: { instructions: 116, coreRegs: 13 },
   codegen,
   breaksCycles: true,
   docs: {

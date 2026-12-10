@@ -36,14 +36,15 @@ describe('time.multitap: Echoes and Fade on a pot or a switch', () => {
     });
   };
 
-  it('Fade on a pot: each echo is Fade times the one before (pot 0, 0.5, 1 = 10%, 55%, 100%)', () => {
+  // ADR-030: the first echo is at half the input's loudness, so a held note cannot pile up past it.
+  it('Fade on a pot: the first echo is half as loud, each next one Fade times the one before (pot 0, 0.5, 1)', () => {
     for (const p of [0, 0.5, 1]) {
       const f = atPot(10, 100, p) / 100;
       const e = echoes({ taps: c('4'), fade: onPot(0, 10, 100) }, 4, pots(p));
       log(
-        `time.multitap fade pot ${p}: echo levels ${e.map((v) => v.toFixed(3)).join(' / ')} (model ${[0, 1, 2, 3].map((j) => (f ** j).toFixed(3)).join(' / ')})`,
+        `time.multitap fade pot ${p}: echo levels ${e.map((v) => v.toFixed(3)).join(' / ')} (model ${[0, 1, 2, 3].map((j) => (0.5 * f ** j).toFixed(3)).join(' / ')})`,
       );
-      e.forEach((v, j) => expect(v).toBeCloseTo(f ** j, 2));
+      e.forEach((v, j) => expect(v).toBeCloseTo(0.5 * f ** j, 2));
     }
   });
   it('the Fade pot at 0.4 sounds like Fade fixed there', () => {
@@ -78,7 +79,7 @@ describe('time.multitap: Echoes and Fade on a pot or a switch', () => {
       `time.multitap echoes pot 0.1: ${e2.map((v) => v.toFixed(2)).join(' / ')}; pot 0.9: ${e4.map((v) => v.toFixed(2)).join(' / ')}`,
     );
     expect(e2[0]).toBeLessThan(0.01); // nothing at T/4 with 2 echoes
-    expect(e4[0]).toBeCloseTo(1, 2);
+    expect(e4[0]).toBeCloseTo(0.5, 2); // ADR-030: the first echo is half as loud
   });
   it('Echoes and Fade on switches (off = 2 echoes / 30%, on = 4 echoes / 90%)', () => {
     for (const on of [false, true]) {

@@ -143,13 +143,14 @@ describe('mod.phaser: 8 stages', () => {
         expect(maxAbsDiff(bound, fixed), `pot ${p} -> ${n} stages`).toBe(0);
       });
     });
-    it('a switch picks 4 (off) or 8 (on), bit-exact', () => {
+    it('a switch picks 4 (off) or 8 (on), the same sound', () => {
       for (const [on, n] of [
         [false, '4'],
         [true, '8'],
       ] as const) {
         const bound = out({ ...others, stages: onSwitch(0, 1, 3) }, switches(on));
-        expect(maxAbsDiff(bound, out({ ...others, stages: c(n) })), `${n} stages`).toBe(0);
+        // ADR-030: a choice on a switch passes through a fade gain of full scale (1 - 2^-31), a few 1e-8 off.
+        expect(maxAbsDiff(bound, out({ ...others, stages: c(n) })), `${n} stages`).toBeLessThan(1e-7);
       }
     });
   });
@@ -444,7 +445,7 @@ describe('mod.tremolo: Square shape', () => {
     }
   });
 
-  it('Shape on a switch is bit-exact against the fixed shape', () => {
+  it('Shape on a switch sounds the same as the fixed shape', () => {
     const input = sine(220, 0.4);
     for (const depth of [c(100), c(60), onPot(1, 0, 100)]) {
       for (const [on, v] of [
@@ -463,7 +464,8 @@ describe('mod.tremolo: Square shape', () => {
           left: input,
           controls: ctl,
         }).l;
-        expect(maxAbsDiff(bound, fixed), `${depth.kind} ${v}`).toBe(0);
+        // ADR-030: a choice on a switch passes through a fade gain of full scale (1 - 2^-31), a few 1e-8 off.
+        expect(maxAbsDiff(bound, fixed), `${depth.kind} ${v}`).toBeLessThan(1e-7);
       }
     }
   });

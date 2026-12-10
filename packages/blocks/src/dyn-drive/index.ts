@@ -38,7 +38,7 @@ export const dynDrive: BlockDef = {
       step: 0.5,
       bindable: true,
       docs: {
-        what: 'The volume after the distortion, so you can match it with the clean sound.',
+        what: 'The volume after the distortion, so you can match it with the clean sound. A quiet note gets louder by exactly Drive plus Level; loud notes are squashed.',
         low: '-24 dB and below: much quieter than the clean sound.',
         mid: '-12 to -6 dB: about as loud as a clean guitar for most drive settings.',
         high: '0 dB: full volume; the clipped sound is already as loud as it can be.',

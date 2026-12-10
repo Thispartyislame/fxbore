@@ -1,7 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
+import { emitReadControlled, emitReadFixed, emitWriteTowardZero } from '../shared/delayline.ts';
 import { boundAsLength } from '../shared/bound.ts';
 
 boundAsLength('time.comb', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
@@ -40,6 +40,7 @@ export function codegen(ctx: CodegenContext): void {
   if (isImm(fb)) emit('multri', ACC, { imm: s15(fb.imm / 100) });
   else emit('multrr', ACC, fb);
   emit('adds', ACC, input);
+  emitWriteTowardZero(emit, ctx.alloc('wr', { cls: 'coreReg', lifetime: 'sample' }));
   emit('wrdel', line, ACC);
   emit('cpy_cc', out, ACC);
 }

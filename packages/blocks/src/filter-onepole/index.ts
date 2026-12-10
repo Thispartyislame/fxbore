@@ -47,8 +47,9 @@ export const filterOnepole: BlockDef = {
       },
     },
   ],
-  // Unbound: up to 9 instructions, 3 core registers. Mode and Cutoff on controls: 18 and 4.
-  cost: { instructions: 18, coreRegs: 4 },
+  // Unbound: up to 9 instructions, 3 core registers. Mode and Cutoff on controls: 25 and 6 (ADR-030: +7 and +2,
+  // so the high-pass keeps its own -3 dB coefficient when Mode is on a control).
+  cost: { instructions: 25, coreRegs: 6 },
   codegen,
   breaksCycles: true,
   docs: {

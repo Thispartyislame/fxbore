@@ -2,7 +2,7 @@
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
 import { boundAsLength, emitChoose, emitZones } from '../shared/bound.ts';
-import { emitReadControlled, emitReadFixed } from '../shared/delayline.ts';
+import { emitReadControlled, emitReadFixed, emitWriteTowardZero } from '../shared/delayline.ts';
 
 boundAsLength('time.multitap', 'time'); // Time on a control: emitRateShape, nearest scale (bound.ts)
 
@@ -14,25 +14,33 @@ export function tapDelay(i: number, n: number, d: number): number {
   return Math.round((i * d) / n);
 }
 
-/** Level of tap i (1..n): fade^(i - 1), so each tap is quieter than the one before by the Fade amount. */
+/**
+ * Level of the first echo (ADR-030). The echoes of a held note add up: at full level the defaults (3 echoes, Fade
+ * 70%, Repeats 20%) came out up to +8.75 dB louder than the input and clipped an ordinary plucked note. At half level
+ * the same pattern peaks below the input's level on a plucked note.
+ */
+export const ECHO_LEVEL = 0.5;
+
+/** Level of tap i (1..n): ECHO_LEVEL * fade^(i - 1), so each tap is quieter than the one before by the Fade amount. */
 export function tapLevel(i: number, fade: number): number {
-  return Math.pow(fade, i - 1);
+  return ECHO_LEVEL * Math.pow(fade, i - 1);
 }
 
 /**
  * Multi-tap echo: one delay line read at n evenly spaced points (taps), the longest at Time. The taps are added
- * up, tap i at level fade^(i-1); the longest tap is also fed back into the line.
+ * up, tap i at level ECHO_LEVEL * fade^(i-1); the longest tap (at full level) is also fed back into the line.
  *   longest tap: read (emitReadFixed / emitReadControlled: WRDLD or MULTRI, then INTERP; IS p.28, p.21, p.38);
- *                CPY_CC last, ACC32; [MULTRI ACC32, level]; CPY_CC sum, ACC32       (IS p.23, p.21)
- *   tap i < n:   read; [MULTRI ACC32, level]; ADDS ACC32, sum; CPY_CC sum (or out)  (IS p.14, saturating)
+ *                CPY_CC last, ACC32; MULTRI ACC32, level; CPY_CC sum, ACC32         (IS p.23, p.21)
+ *   tap i < n:   read; MULTRI ACC32, level; ADDS ACC32, sum; CPY_CC sum (or out)    (IS p.14, saturating)
  *   write:       MULTRI last, fb (or MULTRR last, fbReg); ADDS ACC32, in; WRDEL line, ACC32  (IS p.21/20, p.27)
  *                or WRDEL line, in with no feedback.
  * A controlled Time reads every tap at its share of Time * 300 ms, so the taps stay evenly spaced. The line
  * holds D + 2 words (INTERP reads one past the offset); a controlled Time reserves the full 300 ms.
  *
- * Fade on a control (register f = fade / 100): the levels f^j are made once per sample, MULTRR f, f; CPY_CC
- * f2, ACC32 (and f^3 the same way) (IS p.20, p.23), and each [MULTRI ACC32, level] becomes MULTRR ACC32, f^j.
- * Exact up to rounding; +2 instructions and 1 core register per power above f.
+ * Fade on a control (register f = fade / 100): the levels f^j / 2 are made once per sample, MULTRI f, 0.5;
+ * CPY_CC f1, ACC32; MULTRR f1, f; CPY_CC f2, ACC32 (and f^3 / 2 the same way) (IS p.21, p.20, p.23), and each
+ * MULTRI ACC32, level becomes MULTRR ACC32, f^j / 2 (MULTRI ACC32, 0.5 for the first tap).
+ * Exact up to rounding; +2 instructions and 1 core register per power.
  * Echoes on a control (a pot in three zones, a switch between two of the counts): emitZones (2 boundaries) picks
  * 2, 3 or 4. The longest tap (Time) is read once into `last`; each count's sum is built in its own register from
  * `last` and its own shorter taps (1 + 2 + 3 reads), and emitChoose picks one (bit-exact, see bound.ts).
@@ -68,10 +76,10 @@ export function codegen(ctx: CodegenContext): void {
   const scale = (i: number) => {
     if (fadeBound) {
       if (i > 1) emit('multrr', ACC, pow[i - 1]!);
+      else emit('multri', ACC, { imm: ECHO_LEVEL });
       return;
     }
-    const lv = tapLevel(i, fade);
-    if (lv < 1) emit('multri', ACC, { imm: s15(lv) });
+    emit('multri', ACC, { imm: s15(tapLevel(i, fade)) });
   };
 
   const taps = tapsBound ? '2, 3 or 4 (from control)' : `${n}`;
@@ -81,7 +89,9 @@ export function codegen(ctx: CodegenContext): void {
       : `Multi-tap echo: ${taps} taps, controlled time up to ${dMax} samples`,
   );
   if (fadeBound) {
-    pow[1] = fadeOp;
+    pow[1] = ctx.alloc('f1', { cls: 'coreReg', lifetime: 'sample' });
+    emit('multri', fadeOp, { imm: ECHO_LEVEL });
+    emit('cpy_cc', pow[1], ACC);
     for (let j = 2; j < n; j++) {
       pow[j] = ctx.alloc(`f${j}`, { cls: 'coreReg', lifetime: 'sample' });
       emit('multrr', pow[j - 1]!, fadeOp);
@@ -128,5 +138,6 @@ export function codegen(ctx: CodegenContext): void {
   if (isImm(fb)) emit('multri', last, { imm: s15(fb.imm / 100) });
   else emit('multrr', last, fb);
   emit('adds', ACC, input);
+  emitWriteTowardZero(emit, last);
   emit('wrdel', line, ACC);
 }

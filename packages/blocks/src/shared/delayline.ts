@@ -96,3 +96,25 @@ export function emitAllpass(
   emit('adds', ACC, t);
   if (!('phys' in dst && dst.phys === 'ACC32')) emit('cpy_cc', dst, ACC);
 }
+
+/**
+ * Round a feedback write toward zero (ADR-030). A write keeps the 16 MSBs of ACC32 (DS_V1 p.10; WRDEL, IS p.27),
+ * which rounds down (toward minus infinity) in our emulator, by half a word on average. Inside a feedback loop with
+ * gain g that bias builds up to a constant offset of about half a word / (1 - g): a reverb at Decay 100 kept
+ * -50 dBFS of DC for ever. Rounding to nearest instead leaves small tones that never die (limit cycles: -60 dBFS
+ * in the same reverb). Rounding toward zero makes every pass round the size of the value down, so a loop whose
+ * gain is below 1 always dies out to exactly 0:
+ *   CPY_CC t, ACC32; SRA ACC32, 31; ANDI ACC32, 0xFFFF; ADD ACC32, t   (IS p.23, p.17, p.31, p.14)
+ * adds 0xFFFF (just under one word) to a negative value only, so its 16 MSBs round up, toward zero. ADD wraps, but a
+ * negative value plus 0xFFFF can't. ACC32 must hold the value to write; it then holds the adjusted value. `t` is a
+ * scratch core register. 4 instructions.
+ * UNVERIFIED (question for Steve): how the chip rounds on a delay write. Whatever it does, this makes the stored
+ * value round toward zero if the chip truncates (our reading of "top 16 bits", DS_V1 p.10); if it rounds to
+ * nearest, the result is still within a word of what it was.
+ */
+export function emitWriteTowardZero(emit: Emit, t: Operand): void {
+  emit('cpy_cc', t, ACC);
+  emit('sra', ACC, { imm: 31 });
+  emit('andi', ACC, { imm: 0xffff });
+  emit('add', ACC, t);
+}
