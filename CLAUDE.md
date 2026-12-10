@@ -3,7 +3,8 @@
 > Working notes for every agent (added by the Orchestrator; the original brief follows unchanged).
 >
 > - Read `docs/STATUS.md` first, then `docs/CONTRACTS.md`. Contract types live in `packages/contracts` and change **only** through the Orchestrator plus an ADR in `docs/DECISIONS.md`.
-> - Run `pnpm check` (lint + typecheck + test) before every commit. `pnpm format` fixes formatting.
+> - Run `pnpm check` (lint + format check + typecheck + test) before every commit. `pnpm format` fixes formatting.
+> - Merge rule (2026-12-10, after main sat red for 15 pushes): the Orchestrator runs `pnpm check:full` (also requires the local reference material, so parity can't skip silently, and runs the e2e suite), pushes to `agent/integration`, and fast-forwards `main` and the build branch only after that CI run is green.
 > - `docs/reference/` is local-only and gitignored. Never copy code or text from it into tracked files. See `docs/reference/README.md` and ADR-004.
 > - Rule zero: no invented encodings, opcodes, register maps, header layouts or I2C sequences. Unknown facts get `UNVERIFIED` and a line in STATUS.md "Questions for Steve".
 

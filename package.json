@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
+    "check:full": "FXCORE_REQUIRE_REFERENCE=1 pnpm check && pnpm --filter @fxstudio/desktop e2e --trace off",
     "dev": "pnpm --filter @fxstudio/desktop dev"
   },
   "devDependencies": {

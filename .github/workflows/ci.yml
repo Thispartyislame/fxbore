@@ -22,10 +22,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Each check runs even when an earlier one failed, so one formatting slip can't hide failing tests
+      # (it did for five pushes, 2026-12-09/10).
       - run: pnpm lint
       - run: pnpm format:check
+        if: success() || failure()
       - run: pnpm typecheck
+        if: success() || failure()
       - run: pnpm test
+        if: success() || failure()
       # Built-in clips must be bit-identical in JavaScriptCore (WKWebView, the macOS app's engine) and V8.
       - name: Clips render identically under JavaScriptCore
         if: runner.os == 'macOS'
@@ -121,3 +126,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fxstudio/desktop exec playwright install --with-deps chromium
       - run: pnpm --filter @fxstudio/desktop e2e --trace off
+      # Keep what a failing test saw (error-context.md, screenshots); the log points at these files.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-test-results
+          path: apps/desktop/test-results/
+          retention-days: 14
