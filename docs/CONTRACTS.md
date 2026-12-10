@@ -1,4 +1,4 @@
-# Contracts v0.10.0
+# Contracts v0.11.0
 
 The code is the source of truth: **`packages/contracts/src/*.ts`**. This file explains who produces and who
 consumes each type, and the rules around them. Changing a contract means: Orchestrator approves, bump
@@ -63,6 +63,7 @@ consumes each type, and the rules around them. Changing a contract means: Orches
 5. **Fakes.** Until A1 ships real implementations, other agents code against the interfaces with local fakes kept
    in their own `test/` folders. Never import another agent's internals; import only the package root.
 
+- **0.11.0 (ADR-029):** `PlayerPayload.pressSwitches?`: switches a toggle-mode Switch block reads show as press buttons.
 - **0.10.0 (ADR-027):** `PlayerPayload`, `PlayerControlLabel`, `PLAYER_PAYLOAD_VERSION`: the client test player (`packages/player`, `renderPlayerHtml`).
 - **0.9.0 (ADR-024):** `MAXTEMPO_PRESET_SYM`; `IRPreset.sym` may name the fixed settable register MAXTEMPO (header preset, format `'int'`, 1..2^31-1).
 - **0.8.0 (ADR-018):** live source `input`/`gainDb`; optional `AudioEngine.listInputs`, `onInputMeter`, `latencyMs`; `AudioInputDevice`.

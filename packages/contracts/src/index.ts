@@ -10,4 +10,4 @@ export * from './lessons.ts';
 export * from './player.ts';
 
 /** Bump on any breaking change; every bump needs an ADR in docs/DECISIONS.md. */
-export const CONTRACTS_VERSION = '0.10.0';
+export const CONTRACTS_VERSION = '0.11.0';

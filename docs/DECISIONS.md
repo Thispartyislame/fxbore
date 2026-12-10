@@ -355,3 +355,17 @@ This adds a few instructions per Output and one persistent register per program;
 - Fixed-depth Square went from 5–6 to 14 instructions; the declared worst case is now 34 instructions and 6 core registers (was 28 / 4). The bypass costs 12 instructions once plus 6 per channel. The largest recipe went from 127 to 161 instructions (the limit is 1024), and each lesson patch grows by 24. The rule that full depth is exactly silent becomes "below −150 dB once settled".
 
 **UNVERIFIED.** That ENABLEDB reads 1 while the pedal is on: the pin is "Enable/nBypass" with a pull-up (DS_V1 p.4), and p.18 only says "debounced level". Also whether a given pedal also has a relay or hardware true bypass on its footswitch. If it does, the program's bypass is never heard there, but it does no harm. This is on the questions list for Steve.
+
+## ADR-029: Switches that a toggle-mode block reads are press buttons in the simulator
+
+A Switch block in **toggle** mode flips its state on each press pulse (SWnPE, IS p.42). That is the job of a momentary footswitch. The app's virtual pedal and the client player showed every switch as an on/off latch, so a toggle-mode block flipped only on every second click. "Off" left the effect on, and the next "On" turned it off. Steve saw this as a tremolo he couldn't remove and a pedal that got more and more confused as he changed settings. The emulator confirms it: with the latch UI, the sequence Off, On, Off, On, Off, On gave silent, full, full, silent, silent, full.
+
+From now on:
+
+- A switch that any toggle-mode Switch block reads is shown as a **press button**: down only while held (pointer, Space or Enter), like Tap.
+- Every other switch stays an on/off latch. Switch bindings and momentary blocks read the level, which is what a latching toggle switch gives.
+- The app works this out from the graph.
+- The player gets it from `PlayerPayload.pressSwitches` (contracts 0.11.0, optional, so older files still open with latches).
+- If a switch is read both as a level and by a toggle block, the press button wins, and the app says so on the switch.
+
+The toggle's state starts at 0 from the program header. The app reloads the program after every edit, so edits turn toggles off, as powering the pedal on does.

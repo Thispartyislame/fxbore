@@ -37,4 +37,10 @@ export interface PlayerPayload {
   controls: PlayerControlLabel[];
   /** Does the program drive the user outputs (LEDs)? If false the player hides the lights. */
   usesLeds: boolean;
+  /**
+   * Switches (0-based) that a Switch block in toggle mode reads (ADR-029): the program flips its state on each
+   * press, so the player shows a press button that is down only while held, not an on/off latch. Absent in
+   * files made before contracts 0.11.0: every switch latches.
+   */
+  pressSwitches?: number[];
 }
