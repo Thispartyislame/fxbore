@@ -162,6 +162,28 @@ describe('EmulatorHost', () => {
     expect(msgs).toEqual([{ type: 'leds', leds: [true, false] }]);
   });
 
+  it('re-sends the lights on load and on start, even when they did not change (Stop -> Play)', () => {
+    const { host, msgs } = makeHost();
+    host.handle({ type: 'controls', controls: controls({ tap: true }) });
+    host.handle({ type: 'run', running: true });
+    run(host, 16);
+    // The page clears its lights on Stop; the program still has Light 1 on.
+    host.handle({ type: 'run', running: false });
+    msgs.length = 0;
+    host.handle({ type: 'run', running: true });
+    run(host, 16);
+    expect(msgs.filter((m) => m.type === 'leds')).toEqual([{ type: 'leds', leds: [true, false] }]);
+    // A reload starts the program afresh: the lights it shows now are reported, and the next change too.
+    msgs.length = 0;
+    host.handle({ type: 'load', id: 1, image: image() });
+    host.handle({ type: 'controls', controls: controls({ tap: false }) });
+    host.handle({ type: 'controls', controls: controls({ tap: true }) });
+    expect(msgs.filter((m) => m.type === 'leds')).toEqual([
+      { type: 'leds', leds: [false, false] },
+      { type: 'leds', leds: [true, false] },
+    ]);
+  });
+
   it('acknowledges loads, and reports load errors with the request id', () => {
     const failing = new PassthroughEmulator(SR);
     failing.load = () => {
@@ -169,7 +191,10 @@ describe('EmulatorHost', () => {
     };
     const ok = makeHost();
     ok.host.handle({ type: 'load', id: 7, image: image() });
-    expect(ok.msgs).toEqual([{ type: 'loaded', id: 7 }]);
+    expect(ok.msgs).toEqual([
+      { type: 'loaded', id: 7 },
+      { type: 'leds', leds: [false, false] },
+    ]);
     const bad = makeHost(failing);
     bad.host.handle({ type: 'load', id: 8, image: image() });
     expect(bad.msgs).toEqual([{ type: 'error', id: 8, message: 'bad image' }]);

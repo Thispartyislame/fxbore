@@ -59,6 +59,9 @@ export class EmulatorHost {
         try {
           this.emulator.load(msg.image);
           this.emit({ type: 'loaded', id: msg.id });
+          // A fresh program: whatever the lights showed before, say what they show now, even if it is the same
+          // as the last report (the page may have turned its lights off on Stop).
+          this.checkLeds(true);
         } catch (e) {
           this.emit({ type: 'error', id: msg.id, message: e instanceof Error ? e.message : String(e) });
         }
@@ -83,6 +86,8 @@ export class EmulatorHost {
       case 'run':
         this.running = msg.running;
         if (!msg.running) this.resetMeters();
+        // Starting again: re-send the lights, since the page may have cleared them while stopped.
+        else this.checkLeds(true);
         return;
       case 'inputGain':
         // Non-finite or negative gains would poison the emulator's input; treat them as unity.
@@ -162,9 +167,10 @@ export class EmulatorHost {
     }
   }
 
-  private checkLeds(): void {
+  /** Report the lights when they changed since the last report, or always with `force`. */
+  private checkLeds(force = false): void {
     const [a, b] = this.emulator.userOutputs();
-    if (a !== this.leds[0] || b !== this.leds[1]) {
+    if (force || a !== this.leds[0] || b !== this.leds[1]) {
       this.leds = [a, b];
       this.emit({ type: 'leds', leds: [a, b] });
     }

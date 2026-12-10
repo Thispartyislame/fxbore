@@ -61,7 +61,11 @@ describe('AudioEngine (fake platform)', () => {
     engine.setControls(controls({ tap: true }));
     await Promise.resolve();
     await Promise.resolve();
-    expect(leds).toEqual([[true, false]]);
+    // Start reports the lights as they are (off), then the tap turns Light 1 on.
+    expect(leds).toEqual([
+      [false, false],
+      [true, false],
+    ]);
   });
 
   it('load rejects when the emulator rejects the image', async () => {
