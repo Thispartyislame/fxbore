@@ -25,7 +25,7 @@ describe('recent patches', () => {
     const st = memory();
     addRecent({ name: 'A', file: 'C:\\pedals\\a.fxstudio', at: 1, text: '{}' }, st);
     addRecent({ name: 'B', file: 'b.fxstudio', at: 2, text: '{}' }, st);
-    addRecent({ name: 'A again', file: '/home/x/a.fxstudio', at: 3, text: '{}' }, st);
+    addRecent({ name: 'A again', file: 'C:\\pedals\\a.fxstudio', at: 3, text: '{}' }, st);
     expect(listRecent(st).map((e) => e.name)).toEqual(['A again', 'B']);
     for (let i = 0; i < 10; i++)
       addRecent({ name: `P${i}`, file: `p${i}.fxstudio`, at: 10 + i, text: '{}' }, st);

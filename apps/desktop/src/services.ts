@@ -28,12 +28,14 @@ import {
   hiddenOwner,
   loadProjectWithInfo,
   lower,
+  ProjectLoadError,
   saveProject as graphSaveProject,
   validateEdge as graphValidateEdge,
   validateGraph as graphValidateGraph,
   type LoadResult,
 } from '@fxstudio/graph';
 import type { LiveAudioEngine } from '@fxstudio/audio';
+import { DAMAGED_PROJECT, projectShapeProblem } from './lib/projectCheck.ts';
 import {
   availableResources,
   compile,
@@ -333,9 +335,24 @@ export function saveProject(p: ProjectFile): string {
   return graphSaveProject(p);
 }
 
-/** Throws ProjectLoadError with a beginner-first diagnostic if the file can't be used. */
+/**
+ * Throws ProjectLoadError with a beginner-first diagnostic if the file can't be used. Runs every block's
+ * migrations (an old Pot block's 0-based pot number becomes the 1-based one the Inspector shows), and refuses a
+ * damaged file before anything tries to show it (`projectShapeProblem`).
+ */
 export function loadProject(json: string): LoadResult {
-  return loadProjectWithInfo(json);
+  // The shape check runs before the block migrations, which assume every node is a block.
+  const problem = projectShapeProblem(loadProjectWithInfo(json).project);
+  if (problem)
+    throw new ProjectLoadError({
+      severity: 'error',
+      code: 'PROJECT_DAMAGED',
+      message: DAMAGED_PROJECT,
+      detail: `${problem}.`,
+    });
+  const r = loadProjectWithInfo(json, blocks);
+  projectShapeProblem(r.project); // fills in the optional lists again on this fresh copy
+  return r;
 }
 
 /** Live guitar input (ADR-018): A4's engine extras and their plain-words error. */

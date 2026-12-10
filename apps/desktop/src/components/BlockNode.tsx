@@ -49,7 +49,15 @@ function paramSummary(p: ParamDef, value: unknown): string {
 function BlockNodeImpl({ data, selected }: NodeProps<BlockFlowNode>) {
   const { node, def } = data;
   if (!def) {
-    return <div className="block block-missing">Missing block: {node.type}</div>;
+    return (
+      <div
+        className="block block-missing"
+        data-testid={`node-${node.id}`}
+        title="This block isn't in this version of FXCore Studio. Click it to see what to do."
+      >
+        Unknown block: {node.type}
+      </div>
+    );
   }
   // ADR-011: bindable number params are drawn as extra control inputs with the param's id.
   const { inputs, outputs } = portsOf(node, def);

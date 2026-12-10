@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useUi } from '../store/ui.ts';
-import { confirmReplace, openProjectText, registerViewport, saveCurrentProject } from '../lib/project.ts';
+import {
+  confirmReplace,
+  openProjectText,
+  READ_ONLY_SAVE,
+  registerViewport,
+  saveCurrentProject,
+} from '../lib/project.ts';
 
 /**
  * Hidden file picker for `.fxstudio` projects. After a file is picked (and before anything is replaced), a
@@ -57,11 +63,7 @@ export function ProjectButtons() {
         className="btn"
         onClick={() => void saveCurrentProject()}
         disabled={readOnly}
-        title={
-          readOnly
-            ? 'This file came from a newer version of the app, so saving is turned off.'
-            : 'Save as .fxstudio'
-        }
+        title={readOnly ? READ_ONLY_SAVE : 'Save as .fxstudio'}
         data-testid="save"
       >
         Save

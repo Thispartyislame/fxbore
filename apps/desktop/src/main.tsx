@@ -7,6 +7,10 @@ import './styles/home.css';
 import './styles/live.css';
 import './styles/send-client.css';
 import { App } from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { emptyGraph } from './store/patchStore.ts';
+import { useUi } from './store/ui.ts';
+import { lessonStore } from './lessons/index.ts';
 import { patchStore } from './store/index.ts';
 import { usePlayer } from './store/player.ts';
 import { useControls } from './store/controls.ts';
@@ -38,6 +42,14 @@ if (import.meta.env.DEV) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary
+      onRecover={() => {
+        lessonStore.getState().exit();
+        patchStore.getState().load(emptyGraph());
+        useUi.setState({ home: false, readOnly: false });
+      }}
+    >
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

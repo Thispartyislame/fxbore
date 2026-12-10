@@ -43,8 +43,21 @@ export function fileLabel(file: string): string {
   return file.split(/[\\/]/).pop() || file;
 }
 
-const sameAs = (a: RecentProject, b: RecentProject) =>
-  a.file && b.file ? fileLabel(a.file) === fileLabel(b.file) : !a.file && !b.file && a.name === b.name;
+const hasFolder = (file: string) => /[\\/]/.test(file);
+
+/**
+ * Is `b` a newer copy of the same recent entry as `a`? Files with a folder (the desktop app's save dialog)
+ * match by their full path, so two "delay.fxstudio" in different folders stay apart. A browser download has
+ * only a name, and every new patch downloads as "Untitled-pedal.fxstudio", so downloads match only when the
+ * text is the same too. Entries with no file (examples) match by program name.
+ */
+const sameAs = (a: RecentProject, b: RecentProject) => {
+  if (a.file && b.file) {
+    if (hasFolder(a.file) && hasFolder(b.file)) return a.file === b.file;
+    return fileLabel(a.file) === fileLabel(b.file) && a.text === b.text;
+  }
+  return !a.file && !b.file && a.name === b.name;
+};
 
 function write(list: RecentProject[], storage: Store | undefined): void {
   try {

@@ -50,6 +50,19 @@ function round(v: number, digits: number): number {
   return Math.round(v * f) / f;
 }
 
+/**
+ * A value typed into a setting's number box, or null to put the old value back. Empty text (the user cleared
+ * the box) or anything that isn't a number reverts instead of becoming 0. The value is kept within the
+ * setting's range, and a whole-number setting (step 1, like a pot number) is rounded to a whole number.
+ */
+export function typedValue(text: string, p: Pick<ParamDef, 'min' | 'max' | 'step'>): number | null {
+  if (text.trim() === '') return null;
+  let v = Number(text);
+  if (!Number.isFinite(v)) return null;
+  if (p.step !== undefined && Number.isInteger(p.step) && p.step >= 1) v = Math.round(v / p.step) * p.step;
+  return clamp(v, p.min ?? -Infinity, p.max ?? Infinity);
+}
+
 export function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
