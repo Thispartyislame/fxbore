@@ -216,6 +216,48 @@ describe('emulator: instructions (IS v1.2)', () => {
     expect(o.l[0]).toBe(100);
   });
 
+  it('a reload starts the smoothed pot at the pot reading, so a pot-driven setting does not dip', () => {
+    const src = '.sreg pot0_k 4\ncpy_cs r0, pot0_smth\ncpy_sc out0, r0\n';
+    const e = createEmulator(48000);
+    e.setControls({
+      pots: [1, 0, 0, 0, 0, 0],
+      switches: [false, false, false, false, false],
+      tap: false,
+      enabled: true,
+    });
+    e.load(image(src));
+    const raw = 4095 * 2 ** 19;
+    expect(run(e, 3).l).toEqual([raw, raw, raw]);
+    e.load(image(src)); // an edit in the app reloads the program
+    expect(run(e, 3).l).toEqual([raw, raw, raw]);
+  });
+
+  it('keeps a tapped tempo across reloads, but a fresh emulator starts from the header', () => {
+    const src = '.sreg taptempo 480\ncpy_cs r0, taptempo\ncpy_sc out0, r0\n';
+    const e = emu(src);
+    const ctl = (tap: boolean) =>
+      e.setControls({
+        pots: [0, 0, 0, 0, 0, 0],
+        switches: [false, false, false, false, false],
+        tap,
+        enabled: true,
+      });
+    expect(run(e, 1).l[0]).toBe(480);
+    ctl(true);
+    run(e, 2);
+    ctl(false);
+    run(e, 298);
+    ctl(true);
+    expect(run(e, 1).l[0]).toBe(300);
+    ctl(false);
+    e.load(image(src));
+    expect(run(e, 1).l[0]).toBe(300);
+    // A program that can't count that far (MAXTEMPO below the tapped period) uses its own header value.
+    e.load(image('.sreg maxtempo 200\n.sreg taptempo 100\ncpy_cs r0, taptempo\ncpy_sc out0, r0\n'));
+    expect(run(e, 1).l[0]).toBe(100);
+    expect(run(emu(src), 1).l[0]).toBe(480);
+  });
+
   it('refuses programs it cannot run yet, with a clear error', () => {
     const e = createEmulator(48000);
     const pitch = image('.mem pd 1024\npitch rmp0|l1024|xf0, pd\n');

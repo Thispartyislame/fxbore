@@ -192,6 +192,11 @@ export class FxCoreEmulator implements Emulator {
   private readonly rampR = new Int32Array(2);
   private maxTempo = 0;
   private tapTempo = 0;
+  /**
+   * The last period measured from two taps on this emulator, kept when a program is (re)loaded, so an edit in
+   * the app (which reloads the program) doesn't throw away the user's tapped tempo. null = never tapped.
+   */
+  private tapped: number | null = null;
   private tapCount = 0;
   private tapArmed = false;
   private sw = 0;
@@ -275,13 +280,20 @@ export class FxCoreEmulator implements Emulator {
     for (let i = 0; i < 4; i++) this.lfoF[i] = (sfr[`lfo${i}_f`] ?? 0) | 0;
     for (let i = 0; i < 2; i++) this.rampF[i] = (sfr[`ramp${i}_f`] ?? 0) | 0;
     this.maxTempo = (sfr['maxtempo'] ?? 0) | 0;
-    this.tapTempo = (sfr['taptempo'] ?? 0) | 0;
+    // A tempo tapped on this emulator survives a reload (the app reloads after every edit), as long as the new
+    // program can still count that far. A fresh emulator starts from the header value.
+    // UNVERIFIED: what TAPTEMPO holds on the chip after power-on or a program change (DS_V1/IS v1.2 don't say).
+    const tapped = this.tapped;
+    this.tapTempo = tapped !== null && tapped <= this.maxTempo ? tapped : (sfr['taptempo'] ?? 0) | 0;
     this.tapCount = 0;
     this.tapArmed = false;
     this.prevSw = 0;
     this.prevTap = false;
-    for (let i = 0; i < 6; i++) this.potSmth[i] = 0;
     this.setControls(this.controls);
+    // The smoothed pot starts at the pot's current reading, so a reload doesn't dip a pot-driven setting while
+    // the filter climbs from 0. UNVERIFIED: POTn_SMTH's value on the chip right after power-on or a program
+    // load (DS_V1 p.22 gives only the per-sample update).
+    for (let i = 0; i < 6; i++) this.potSmth[i] = this.potRaw[i] as number;
   }
 
   setControls(c: ControlState): void {
@@ -381,6 +393,7 @@ export class FxCoreEmulator implements Emulator {
     if (tapPress) {
       if (this.tapArmed) {
         this.tapTempo = this.tapCount;
+        this.tapped = this.tapCount;
         flags |= 1 << 3; // NEWTT
         flags |= 1 << 5; // TB2nTB1: second tap
       }
