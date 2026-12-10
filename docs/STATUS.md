@@ -13,6 +13,7 @@
 
 ## Done
 
+- **Press buttons for toggle switches (ADR-029; app + client player):** a Switch block in toggle mode flips on each press, but the virtual pedal and the player showed a latch, so the switch display and the sound could end up opposite (emulator: Off, On, Off, On gave silent, sound, sound, silent). Those switches are now press buttons in both, each press held at least 40 ms so a fast click reaches the audio engine (our choice, not a chip fact). The player matches offline `runProgram` within 0.1 dB over the whole Awkward Teen Phase sequence. Steve's "knobs don't go down" report: two tabs had the patch open and both played at once; in one tab every pot moves both ways (Pot 2 down/up/down/up repeats exactly).
 - **Footswitch bypass and eased square tremolo (ADR-028; A2):** Steve found that "Whole pedal: Off" did nothing, because no program read ENABLE, and that Square tremolo clicked.
   - **Bypass:** every program now ends with a bypass on its Outputs. Off plays IN0/IN1 dry, with a 5 ms two-stage fade.
   - **Square tremolo:** edges ease over 2 ms.
@@ -190,3 +191,4 @@ pid=0x3911`, product "SandboxFX", and enables the drive and the FT260 HID bridge
 1. Verify and merge A2 (codegen audit vs IS v1.2; every block's generated code also run through the official assembler).
 2. A1: emulator + allocator/`compile(ir)` so the code pane shows real, assemblable code and the simulator makes real sound.
 3. M0 exit: Sandbox backend writes a known-good `.hex` to `output.hex` on a real pedal (needs Q2/Q3).
+4. App simulator vs client player follow-ups (agent audit, 2026-12-10): show a toggle's on/off state; same Stop/Play rule (app restarts the program, player keeps it); reset app controls when another patch opens; same clip-light and LED behaviour after Stop; show pot % in the app; one wording for the footswitch.
