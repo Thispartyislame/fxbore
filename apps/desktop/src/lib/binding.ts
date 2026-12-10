@@ -310,3 +310,70 @@ export function controlUses(
 export function drivesUserOutputs(asmText: string): boolean {
   return /^\s*set\s+user[01]\b/im.test(asmText);
 }
+
+/** The 0-based switch a Switch block reads (its `index` param is the user number 1..5), or null. */
+function switchBlockIndex(n: GraphNode): number | null {
+  const b = n.params.index;
+  const num = b === undefined ? 1 : b.kind === 'const' ? Number(b.value) : NaN;
+  return Number.isInteger(num) && num >= 1 && num <= SWITCH_COUNT ? num - 1 : null;
+}
+
+/** Is this a Switch block in toggle mode? It flips its state on each press (SWnPE, IS p.42; ADR-029). */
+function isToggleSwitchBlock(n: GraphNode): boolean {
+  if (n.type !== 'control.switch') return false;
+  const m = n.params.mode;
+  return m?.kind === 'const' && m.value === 'toggle';
+}
+
+/**
+ * Switches (0-based, ascending) that a Switch block in toggle mode reads (ADR-029). The program flips on each
+ * press, so the virtual pedal shows these as press buttons (down only while held), not on/off latches.
+ */
+export function pressSwitchIndexes(g: PatchGraph): number[] {
+  const out = new Set<number>();
+  for (const n of g.nodes) {
+    if (!isToggleSwitchBlock(n)) continue;
+    const i = switchBlockIndex(n);
+    if (i !== null) out.add(i);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * Who reads switch `index` (0-based), split by how: `toggle` are Switch blocks in toggle mode (they flip on
+ * each press); `level` are switch bindings and momentary Switch blocks (they follow the switch while it is
+ * down). Names as `controlUses` gives them ("Mixer: Mix", "Switch block"); `blockName` may name a Switch block
+ * by what it feeds instead.
+ */
+export function switchReaders(
+  g: PatchGraph,
+  index: number,
+  titleOf: (n: GraphNode) => string,
+  paramLabel: (n: GraphNode, paramId: string) => string,
+  blockName: (n: GraphNode) => string[] = (n) => [`${titleOf(n)} block`],
+): { toggle: string[]; level: string[] } {
+  const toggle: string[] = [];
+  const level: string[] = [];
+  for (const n of g.nodes) {
+    if (n.type === 'control.switch' && switchBlockIndex(n) === index)
+      (isToggleSwitchBlock(n) ? toggle : level).push(...blockName(n));
+    for (const [pid, b] of Object.entries(n.params))
+      if (b.kind === 'switch' && b.index === index) level.push(`${titleOf(n)}: ${paramLabel(n, pid)}`);
+  }
+  return { toggle: [...new Set(toggle)], level: [...new Set(level)] };
+}
+
+/**
+ * The virtual pedal's words for a press switch (ADR-029), for someone who has never seen a pedal: what each
+ * press does and, when other parts read the same switch as a level, that they only hear it while it is held.
+ */
+export function pressSwitchTitle(index: number, r: { toggle: string[]; level: string[] }): string {
+  const n = index + 1;
+  const what = r.toggle.length ? r.toggle.join(', ') : 'its effect';
+  let t = `Switch ${n} is a press button: each press turns ${what} on or off, like stepping on a footswitch.`;
+  if (r.level.length) {
+    const one = r.level.length === 1;
+    t += ` ${r.level.join(', ')} also read${one ? 's' : ''} Switch ${n}, but only hear${one ? 's' : ''} it as on while you hold the button down.`;
+  }
+  return t;
+}

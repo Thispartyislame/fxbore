@@ -25,6 +25,7 @@ import {
 import { hexToImage } from '@fxstudio/fxcore-core';
 import workletCode from 'virtual:player-worklet';
 import { PAYLOAD_ELEMENT_ID, PLAYER_FACTORY_ID } from './ids.ts';
+import { createPressHold, pressSwitchesOf } from './press.ts';
 
 type ListenMode = 'stereo' | 'left' | 'right';
 type SourceTab = 'builtin' | 'file' | 'live';
@@ -70,10 +71,12 @@ const labelOf = (key: string): string | undefined => {
   return undefined;
 };
 
+/** Switches a toggle-mode block reads (ADR-029): press buttons, down only while held. They start up. */
+const press = new Set(pressSwitchesOf(payload));
 const init = payload.initialControls;
 const controls: ControlState = {
   pots: init.pots.map((v) => clamp01(Number(v) || 0)) as ControlState['pots'],
-  switches: init.switches.map(Boolean) as ControlState['switches'],
+  switches: init.switches.map((on, i) => Boolean(on) && !press.has(i)) as ControlState['switches'],
   tap: false,
   enabled: init.enabled !== false,
 };
@@ -490,9 +493,76 @@ function buildPots(): void {
   });
 }
 
+/**
+ * Down while held, by pointer or by Space/Enter (Tap and the press switches). Lets go when the pointer is
+ * cancelled or the button loses focus, so it can't stick down. Each press lasts at least MIN_PRESS_MS.
+ */
+function holdable(btn: HTMLButtonElement, set: (down: boolean) => void): void {
+  const hold = createPressHold(set);
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    btn.setPointerCapture(e.pointerId);
+    hold.press();
+  });
+  btn.addEventListener('pointerup', () => hold.release());
+  btn.addEventListener('pointercancel', () => hold.release());
+  btn.addEventListener('lostpointercapture', () => hold.release());
+  btn.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!e.repeat) hold.press();
+  });
+  btn.addEventListener('keyup', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      hold.release();
+    }
+  });
+  btn.addEventListener('blur', () => hold.release());
+  btn.addEventListener('click', () => hold.click());
+}
+
+/** A switch a toggle-mode block reads (ADR-029): each press turns something on or off, like a footswitch. */
+function buildPressSwitch(i: number, host: HTMLElement): void {
+  const number = `Switch ${i + 1}`;
+  const { wrap, label } = makeCtl(`switch:${i}`);
+  wrap.classList.add('is-press');
+  wrap.classList.remove('is-unused'); // a toggle block reads it, labelled or not
+  wrap.title = `${number}${label ? `: ${label}` : ''}. This is a press button: each press turns it on or off, like stepping on a footswitch. Click it, or press Space while it is selected.`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toggle press';
+  btn.dataset.testid = `switch-${i}`;
+  btn.dataset.press = 'yes';
+  btn.setAttribute('aria-label', `${number}${label ? `: ${label}` : ''} (press button)`);
+  btn.textContent = 'Press';
+  const set = (down: boolean) => {
+    if (controls.switches[i] === down) return;
+    controls.switches[i] = down;
+    btn.classList.toggle('is-on', down);
+    btn.setAttribute('aria-pressed', String(down));
+    sendControls();
+  };
+  btn.setAttribute('aria-pressed', 'false');
+  holdable(btn, set);
+  wrap.append(btn);
+  const main = document.createElement('span');
+  main.className = 'ctl-label';
+  main.textContent = label ?? number;
+  const sub = document.createElement('span');
+  sub.className = 'ctl-sub';
+  sub.textContent = label ? `${number} · Press` : 'Press';
+  wrap.append(main, sub);
+  host.append(wrap);
+}
+
 function buildSwitches(): void {
   const host = $('switches');
   controls.switches.forEach((_, i) => {
+    if (press.has(i)) {
+      buildPressSwitch(i, host);
+      return;
+    }
     const number = `Switch ${i + 1}`;
     const { wrap, label } = makeCtl(`switch:${i}`);
     wrap.title = label ? `${number}: ${label}. Click to flip it.` : `${number} does nothing in this patch.`;
@@ -538,25 +608,7 @@ function buildTap(): void {
     sendControls();
   };
   btn.setAttribute('aria-pressed', 'false');
-  btn.addEventListener('pointerdown', (e) => {
-    btn.setPointerCapture(e.pointerId);
-    set(true);
-  });
-  btn.addEventListener('pointerup', () => set(false));
-  btn.addEventListener('pointercancel', () => set(false));
-  btn.addEventListener('keydown', (e) => {
-    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-      e.preventDefault();
-      set(true);
-    }
-  });
-  btn.addEventListener('keyup', (e) => {
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      set(false);
-    }
-  });
-  btn.addEventListener('blur', () => set(false));
+  holdable(btn, set);
 }
 
 function buildFootswitch(): void {

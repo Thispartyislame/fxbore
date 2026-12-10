@@ -14,7 +14,7 @@ import {
   type PlayerPayload,
 } from '@fxstudio/contracts';
 import { asmText, blocks, exportFiles, type CompileResult } from '../services.ts';
-import { drivesUserOutputs } from './binding.ts';
+import { drivesUserOutputs, pressSwitchIndexes } from './binding.ts';
 import type { Recipe } from './recipes.ts';
 
 /** Longest note to the client, in characters (a few paragraphs). */
@@ -110,6 +110,13 @@ function consumers(g: PatchGraph, from: GraphNode): string[] {
   return out;
 }
 
+/** What a Pot/Switch/Tap block does, in words: its own label, else what its wires feed, else its title. */
+export function controlBlockUses(g: PatchGraph, n: GraphNode): string[] {
+  if (n.label?.trim()) return [n.label.trim()];
+  const fed = consumers(g, n);
+  return fed.length ? fed : [titleOf(n)];
+}
+
 const CONTROL_BLOCK = { pot: 'control.pot', switch: 'control.switch', tap: 'control.tap' } as const;
 
 /**
@@ -124,10 +131,7 @@ export function controlUsesOf(g: PatchGraph, c: PlayerControl): string[] {
     if (n.type === blockType) {
       const b = n.params.index;
       const num = b?.kind === 'const' ? Number(b.value) : 1;
-      if (c.kind === 'tap' || num === c.index + 1) {
-        const fed = consumers(g, n);
-        out.push(...(n.label?.trim() ? [n.label.trim()] : fed.length ? fed : [titleOf(n)]));
-      }
+      if (c.kind === 'tap' || num === c.index + 1) out.push(...controlBlockUses(g, n));
     }
     for (const [pid, b] of Object.entries(n.params)) {
       const hit =
@@ -230,6 +234,10 @@ export function buildPlayerPayload(i: PlayerPayloadInput): PlayerPayload | null 
     seen.add(key);
     controls.push({ control: { ...l.control }, label: text });
   }
+  // Switches a toggle-mode Switch block reads are press buttons in the player (ADR-029). They start up, so the
+  // program's toggles start off, as on a pedal that was just switched on.
+  const press = pressSwitchIndexes(i.graph);
+  const switches = i.controls.switches.map((on, k) => on && !press.includes(k)) as ControlState['switches'];
   return {
     playerVersion: PLAYER_PAYLOAD_VERSION,
     title: cleanLine(i.title, TITLE_MAX) || cleanLine(i.graph.globals.programName, TITLE_MAX) || 'My pedal',
@@ -240,12 +248,13 @@ export function buildPlayerPayload(i: PlayerPayloadInput): PlayerPayload | null 
     digest: i.compiled.image.digest,
     initialControls: {
       pots: [...i.controls.pots] as ControlState['pots'],
-      switches: [...i.controls.switches] as ControlState['switches'],
+      switches,
       tap: false,
       enabled: i.controls.enabled,
     },
     controls,
     usesLeds: drivesUserOutputs(asmText(i.compiled.asm)),
+    ...(press.length ? { pressSwitches: press } : {}),
   };
 }
 

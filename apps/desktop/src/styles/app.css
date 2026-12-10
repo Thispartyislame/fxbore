@@ -1631,3 +1631,26 @@ p.meter-warn {
 .listen-field span {
   font-weight: 600;
 }
+
+/* ---------- Virtual pedal: press switches (ADR-029) ---------- */
+/* A switch a toggle-mode Switch block reads: a round cap that is lit only while held, with "press" under S1. */
+.toggle.press-switch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  border-radius: 999px;
+  border-style: dashed;
+  touch-action: none;
+  user-select: none;
+}
+.toggle.press-switch.is-on {
+  border-style: solid;
+}
+.press-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.toggle.press-switch.is-on .press-hint {
+  color: inherit;
+}

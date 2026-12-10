@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAYER_PAYLOAD_VERSION, type PlayerPayload } from '@fxstudio/contracts';
 import { hexToImage, toolchain } from '@fxstudio/fxcore-core';
 import {
@@ -13,6 +13,7 @@ import {
   renderPlayerHtml,
 } from '../src/index.ts';
 import { PLAYER_TEMPLATE } from '../src/template.generated.ts';
+import { createPressHold, MIN_PRESS_MS, pressSwitchesOf } from '../src/page/press.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -123,6 +124,54 @@ describe('renderPlayerHtml', () => {
 
   it('jsonForScript escapes every character that matters in HTML', () => {
     expect(jsonForScript({ a: '<>&\u2028\u2029' })).toBe('{"a":"\\u003c\\u003e\\u0026\\u2028\\u2029"}');
+  });
+});
+
+describe('press switches (ADR-029)', () => {
+  it('pressSwitches goes into the page and back unchanged', () => {
+    const p = payload({ pressSwitches: [0, 3] });
+    expect((JSON.parse(payloadText(renderPlayerHtml(p))) as PlayerPayload).pressSwitches).toEqual([0, 3]);
+  });
+
+  it('the page keeps whole numbers 0..4 only, once each, in order; an old file has none', () => {
+    expect(pressSwitchesOf({})).toEqual([]);
+    expect(pressSwitchesOf(payload())).toEqual([]);
+    expect(pressSwitchesOf({ pressSwitches: [] })).toEqual([]);
+    expect(pressSwitchesOf({ pressSwitches: [4, 0, 0, 2] })).toEqual([0, 2, 4]);
+    const junk = [-1, 5, 1.5, NaN, Infinity, '1', null, { i: 1 }, 3] as unknown as number[];
+    expect(pressSwitchesOf({ pressSwitches: junk })).toEqual([3]);
+    expect(pressSwitchesOf({ pressSwitches: 'nonsense' as unknown as number[] })).toEqual([]);
+  });
+
+  it('a fast click is held for the shortest press; a click on its own is one whole press', () => {
+    vi.useFakeTimers();
+    try {
+      let t = 0;
+      const log: boolean[] = [];
+      const h = createPressHold(
+        (d) => log.push(d),
+        MIN_PRESS_MS,
+        () => t,
+      );
+      h.press();
+      h.release();
+      h.click();
+      expect(log).toEqual([true]);
+      vi.advanceTimersByTime(MIN_PRESS_MS);
+      expect(log).toEqual([true, false]);
+      t += 1000;
+      h.click();
+      vi.advanceTimersByTime(MIN_PRESS_MS);
+      expect(log).toEqual([true, false, true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the page script reads the field and shows a "Press" label', () => {
+    expect(PLAYER_TEMPLATE).toContain('pressSwitches');
+    expect(PLAYER_TEMPLATE).toContain('Press');
+    expect(PLAYER_TEMPLATE).toContain('each press turns it on or off');
   });
 });
 

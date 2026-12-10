@@ -8,11 +8,21 @@
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { PLAYER_PAYLOAD_VERSION, type PlayerPayload } from '@fxstudio/contracts';
-import { hexToImage, toolchain } from '@fxstudio/fxcore-core';
+import {
+  PLAYER_PAYLOAD_VERSION,
+  type ControlState,
+  type GraphNode,
+  type ParamBinding,
+  type PatchGraph,
+  type PlayerPayload,
+  type ProgramImage,
+} from '@fxstudio/contracts';
+import { BLOCKS } from '@fxstudio/blocks';
+import { addNode, connect, createGraph, loadProjectWithInfo, lower } from '@fxstudio/graph';
+import { compile, hexToImage, runProgram, toolchain } from '@fxstudio/fxcore-core';
 import { renderPlayerHtml } from '@fxstudio/player';
 import { buildInputGainOutput, downloadText, peaksOver, pickSource, setNumber } from './helpers.ts';
 
@@ -133,6 +143,70 @@ function potPlayer(over: Partial<PlayerPayload> = {}): string {
   const image = toolchain.assemble(POT_PROGRAM).image;
   if (!image) throw new Error('POT_PROGRAM did not assemble');
   return writePlayer(payloadFor(toolchain.toHex(image), over));
+}
+
+/**
+ * A patch built into a program the way the app does it (apps/desktop/src/services.ts compilePatch): lower ->
+ * compile -> assemble. Throws on any error, so a test never plays a broken patch.
+ */
+function compileGraph(g: PatchGraph): ProgramImage {
+  const lowered = lower(g, BLOCKS);
+  const errs = (ds: readonly { severity: string; message: string }[]) =>
+    ds.filter((d) => d.severity === 'error').map((d) => d.message);
+  if (errs(lowered.diagnostics).length) throw new Error(errs(lowered.diagnostics).join('; '));
+  const c = compile(lowered.ir);
+  if (errs(c.diagnostics).length) throw new Error(errs(c.diagnostics).join('; '));
+  const text = c.asm.lines.map((l) => l.text).join('\n') + '\n';
+  const a = toolchain.assemble(text, { name: g.globals.programName });
+  if (!a.image) throw new Error(`did not assemble: ${errs(a.diagnostics).join('; ')}`);
+  return a.image;
+}
+
+function blockNode(
+  type: string,
+  id: string,
+  params: Record<string, number | string | boolean> = {},
+): GraphNode {
+  const def = BLOCKS.get(type)!;
+  const ps: Record<string, ParamBinding> = {};
+  for (const p of def.params)
+    ps[p.id] = { kind: 'const', value: (params[p.id] ?? p.default) as number | string | boolean };
+  return { id, type, typeVersion: def.version, position: { x: 0, y: 0 }, params: ps };
+}
+
+/**
+ * Input L -> Mixer Wet; Mixer -> Output Left; a toggle-mode Switch block on Switch 1 drives the Mix (ADR-029).
+ * Mix 0 % plays the unwired Dry (silence), 100 % the tone.
+ */
+function togglePlayer(over: Partial<PlayerPayload> = {}): string {
+  let g = createGraph('toggle', 'Toggle');
+  for (const n of [
+    blockNode('io.input', 'in'),
+    blockNode('util.mixer', 'mix'),
+    blockNode('io.output', 'out'),
+    blockNode('control.switch', 'sw', { index: 1, mode: 'toggle' }),
+  ])
+    g = addNode(g, n);
+  g = connect(g, { node: 'in', port: 'l' }, { node: 'mix', port: 'wet' }, BLOCKS);
+  g = connect(g, { node: 'mix', port: 'out' }, { node: 'out', port: 'l' }, BLOCKS);
+  g = connect(g, { node: 'sw', port: 'out' }, { node: 'mix', port: 'mix' }, BLOCKS);
+  const image = compileGraph(g);
+  return writePlayer(
+    payloadFor(toolchain.toHex(image), {
+      controls: [{ control: { kind: 'switch', index: 0 }, label: 'Sound on/off' }],
+      pressSwitches: [0],
+      ...over,
+    }),
+  );
+}
+
+const RECIPES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'content', 'recipes');
+
+/** Awkward Teen Phase (content/recipes), built as the app builds it. */
+function awkwardImage(): { image: ProgramImage; sampleRate: number } {
+  const text = readFileSync(join(RECIPES, 'awkward-teen-phase.fxstudio'), 'utf8');
+  const g = loadProjectWithInfo(text, BLOCKS).project.patch;
+  return { image: compileGraph(g), sampleRate: g.globals.sampleRate };
 }
 
 /** Open the file the way a double-click does (file://), with the test hook on. */
@@ -374,7 +448,8 @@ test('controls show their labels; the others say "not used"; switches and tap re
   await page.keyboard.down('Space');
   expect(await ctl()).toBe(true);
   await page.keyboard.up('Space');
-  expect(await ctl()).toBe(false);
+  // Each press lasts at least 40 ms (so the engine can't miss a fast one): up again soon after.
+  await expect.poll(ctl).toBe(false);
 });
 
 test('the lights are hidden when the program does not use them', async ({ page }) => {
@@ -525,6 +600,174 @@ test('live guitar opens an input in every browser that has a fake one (Firefox t
   const level = await outMedian(page.getByTestId('in-meter'));
   console.log(`${browserName} live input: ${level} dBFS`);
   expect(level).toBeGreaterThan(-60);
+});
+
+test('a switch a toggle block reads is a press button: each press turns the sound on or off', async ({
+  page,
+}) => {
+  // The app sent Switch 1 latched on: a press button starts up whatever the file says.
+  await openPlayer(
+    page,
+    togglePlayer({
+      initialControls: {
+        pots: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+        switches: [true, false, false, false, false],
+        tap: false,
+        enabled: true,
+      },
+    }),
+  );
+  const s1 = page.getByTestId('switch-0');
+  await expect(s1).toHaveAttribute('data-press', 'yes');
+  await expect(s1).toHaveAttribute('aria-pressed', 'false');
+  await expect(s1).toHaveText('Press');
+  await expect(page.locator('.ctl', { has: s1 })).toContainText('Switch 1 · Press');
+  await expect(page.locator('.ctl', { has: s1 })).toHaveAttribute('title', /each press turns it on or off/);
+  await expect(page.getByTestId('switch-1')).not.toHaveAttribute('data-press');
+  await expect(page.getByTestId('switch-1')).toHaveText('Off');
+  await playSine(page);
+  const level = async () => {
+    await page.waitForTimeout(400);
+    return outMax(page, 600);
+  };
+  const start = await level();
+  await s1.click();
+  const first = await level();
+  await s1.click();
+  const second = await level();
+  await s1.focus();
+  await page.keyboard.down('Space');
+  await expect(s1).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.up('Space');
+  await expect(s1).toHaveAttribute('aria-pressed', 'false');
+  const third = await level();
+  console.log(`player toggle: start ${start}, press ${first}, press ${second}, Space ${third} dBFS`);
+  expect(start).toBeLessThan(-90);
+  expect(first).toBeGreaterThan(-12.5);
+  expect(first).toBeLessThan(-11.5);
+  expect(second).toBeLessThan(-90);
+  expect(third).toBeGreaterThan(-12.5);
+});
+
+test('a player file from before press switches still shows every switch as an on/off latch', async ({
+  page,
+}) => {
+  await openPlayer(page, potPlayer());
+  for (const i of [0, 1, 2, 3, 4]) {
+    await expect(page.getByTestId(`switch-${i}`)).not.toHaveAttribute('data-press');
+    await expect(page.getByTestId(`switch-${i}`)).toHaveText('Off');
+  }
+  // Bad entries are ignored, good ones kept.
+  await openPlayer(page, potPlayer({ pressSwitches: [7, -1, 2.5, 3] }));
+  await expect(page.getByTestId('switch-3')).toHaveAttribute('data-press', 'yes');
+  for (const i of [0, 1, 2, 4])
+    await expect(page.getByTestId(`switch-${i}`)).not.toHaveAttribute('data-press');
+});
+
+/**
+ * Awkward Teen Phase in the player against the same program run offline on the emulator (runProgram): the
+ * player must play what the chip plays. Each phase: change controls, wait 0.8 s, then the output meter's
+ * lowest and highest readings over 1.5 s. Offline: the same control changes 2.3 s apart, meter blocks of
+ * sampleRate / 30 samples (the engine's), peak of L and R, the first 0.8 s of each phase skipped.
+ */
+test('Awkward Teen Phase plays in the player as on the emulator, through a sequence of changes', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { image, sampleRate } = awkwardImage();
+  const start: ControlState = {
+    pots: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+    switches: [false, false, false, false, false],
+    tap: false,
+    enabled: true,
+  };
+  type Step = { name: string; ui: () => Promise<void>; to: (c: ControlState) => void };
+  const click = (id: string) => () => page.getByTestId(id).click();
+  const manyChanges = async () => {
+    for (const i of [0, 1, 2, 3, 4]) {
+      const pot = page.getByTestId(`pot-${i}`);
+      await pot.focus();
+      for (let k = 0; k < 3; k++) await pot.press('PageDown');
+    }
+    await page.getByTestId('switch-1').click();
+    await page.getByTestId('switch-2').click();
+  };
+  const steps: Step[] = [
+    { name: 'start', ui: async () => undefined, to: () => undefined },
+    { name: 'bypassed', ui: click('footswitch'), to: (c) => void (c.enabled = false) },
+    { name: 'footswitch on', ui: click('footswitch'), to: (c) => void (c.enabled = true) },
+    { name: 'S1 on', ui: click('switch-0'), to: (c) => void (c.switches[0] = true) },
+    { name: 'S1 off', ui: click('switch-0'), to: (c) => void (c.switches[0] = false) },
+    {
+      name: 'pots 1-5 down, S2 and S3 on',
+      ui: manyChanges,
+      to: (c) => {
+        for (const i of [0, 1, 2, 3, 4])
+          c.pots[i] = Math.min(1, Math.max(0, Math.max(0, Math.max(0, c.pots[i]! - 0.1) - 0.1) - 0.1));
+        c.switches[1] = true;
+        c.switches[2] = true;
+      },
+    },
+    { name: 'S1 on again', ui: click('switch-0'), to: (c) => void (c.switches[0] = true) },
+    { name: 'S1 off again', ui: click('switch-0'), to: (c) => void (c.switches[0] = false) },
+    { name: 'bypassed again', ui: click('footswitch'), to: (c) => void (c.enabled = false) },
+  ];
+
+  // Offline, on the emulator.
+  const phase = Math.round(2.3 * sampleRate);
+  const skip = Math.round(0.8 * sampleRate);
+  const block = Math.round(sampleRate / 30);
+  const c: ControlState = { ...start, pots: [...start.pots], switches: [...start.switches] };
+  const changes = steps.map((st, k) => {
+    st.to(c);
+    return {
+      at: k * phase,
+      controls: { ...c, pots: [...c.pots], switches: [...c.switches] } as ControlState,
+    };
+  });
+  const n = steps.length * phase;
+  const sine = new Float32Array(n);
+  for (let i = 0; i < n; i++) sine[i] = 10 ** (-12 / 20) * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
+  const [l, r] = runProgram(image, [sine, sine], changes, n, { sampleRate });
+  const db = (x: number) => (x > 0 ? Math.max(-120, 20 * Math.log10(x)) : -120);
+  const offline = steps.map((_, k) => {
+    const vals: number[] = [];
+    for (let b = k * phase + skip; b + block <= (k + 1) * phase; b += block) {
+      let p = 0;
+      for (let i = b; i < b + block; i++) p = Math.max(p, Math.abs(l[i]!), Math.abs(r[i]!));
+      vals.push(db(p));
+    }
+    return { min: Math.min(...vals), max: Math.max(...vals) };
+  });
+
+  // In the player.
+  await openPlayer(
+    page,
+    writePlayer(
+      payloadFor(toolchain.toHex(image), {
+        sampleRate,
+        initialControls: start,
+        title: 'Awkward Teen Phase',
+        controls: [],
+      }),
+    ),
+  );
+  await playSine(page);
+  const out = page.getByTestId('out-meter');
+  const rows: string[] = [];
+  for (const [k, st] of steps.entries()) {
+    await st.ui();
+    await page.waitForTimeout(800);
+    const v = (await peaksOver(out, 1500)).map((x) => (Number.isFinite(x) ? x : -120));
+    const got = { min: Math.min(...v), max: Math.max(...v) };
+    const want = offline[k]!;
+    rows.push(
+      `${st.name}: player ${got.min.toFixed(1)}/${got.max.toFixed(1)}, emulator ${want.min.toFixed(1)}/${want.max.toFixed(1)} dBFS`,
+    );
+    expect.soft(Math.abs(got.min - want.min), `${st.name}: lowest reading`).toBeLessThanOrEqual(0.5);
+    expect.soft(Math.abs(got.max - want.max), `${st.name}: highest reading`).toBeLessThanOrEqual(0.5);
+  }
+  console.log(`Awkward Teen Phase, lowest/highest:\n${rows.join('\n')}`);
 });
 
 /** CI (player-browsers workflow): write a player file for the real-Safari check, which WebDriver opens. */
