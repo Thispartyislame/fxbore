@@ -1666,3 +1666,133 @@ p.meter-warn {
 .toggle.press-switch.is-on .press-hint {
   color: inherit;
 }
+
+/* The error boundary's "Something went wrong" page (components/ErrorBoundary.tsx). */
+.crash {
+  max-width: 560px;
+  margin: 12vh auto 0;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.crash h1 {
+  margin-top: 0;
+  font-size: 20px;
+}
+.crash-actions {
+  margin: 16px 0;
+}
+.crash pre {
+  white-space: pre-wrap;
+  color: var(--text-dim);
+}
+
+/* "Bypassed" in the top bar while Whole pedal is Off: easy to see, and a click turns the pedal back on. */
+.bypassed-badge {
+  color: var(--warn);
+  border-color: var(--warn);
+  font-weight: 600;
+}
+
+/* ---------- Narrow windows (the desktop app allows 900 px) ----------
+   Words marked .tb-long drop out ("Play my pedal" -> "Play", "Learn mode" -> "Learn"), Undo and Redo become
+   arrows, and the time-per-sample chip gives way (it is also in the Chip usage tab). The full names stay in
+   each control's aria-label and tooltip. */
+.tb-icon {
+  display: none;
+}
+@media (max-width: 1240px) {
+  .tb-long,
+  .tb-text {
+    display: none;
+  }
+  .tb-icon {
+    display: inline;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .topbar-group > .btn:has(> .tb-icon) {
+    min-width: 34px;
+    padding-inline: 8px;
+  }
+  .play {
+    min-width: 72px;
+  }
+  .play-controls .out-meter {
+    width: 40px;
+  }
+  /* The house icon alone says Home (its name stays in the aria-label and tooltip). */
+  .home-btn {
+    padding-inline: 8px;
+  }
+  .home-btn .tb-home {
+    display: none;
+  }
+  .play-source select {
+    width: 148px; /* still fits the longest clip name, "Strummed chords" */
+  }
+}
+/* While "Bypassed" shows, windows up to 1400 px also turn Undo and Redo into arrows and Home into its icon, so
+   the badge fits even with wide system fonts. */
+@media (max-width: 1400px) {
+  .topbar.is-bypassed .tb-text,
+  .topbar.is-bypassed .home-btn .tb-home {
+    display: none;
+  }
+  .topbar.is-bypassed .tb-icon {
+    display: inline;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .topbar.is-bypassed .topbar-group > .btn:has(> .tb-icon),
+  .topbar.is-bypassed .home-btn {
+    min-width: 34px;
+    padding-inline: 8px;
+  }
+}
+/* A small canvas: the overview map would cover the blocks it is meant to show (and their ports). */
+@media (max-width: 1000px), (max-height: 650px) {
+  .react-flow__minimap,
+  .overview-map-btn {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .topbar .budget-chip {
+    display: none;
+  }
+  .topbar > .program-name {
+    display: none;
+  }
+
+  /* Side panels give the canvas and the bottom tabs a little more room. */
+  .app {
+    grid-template-columns: 200px minmax(0, 1fr) 300px;
+  }
+  .tabs {
+    padding: 0 4px;
+    gap: 0;
+  }
+  .tab {
+    padding: 8px 8px;
+  }
+}
+
+/* The pedal's name, at the top of the inspector when no block is selected. */
+.pedal-name {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+.pedal-name > span {
+  font-weight: 600;
+}
+.pedal-name > input {
+  width: 100%;
+  padding: 4px 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

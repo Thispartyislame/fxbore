@@ -1,25 +1,27 @@
-import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import type { BlockDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { CATEGORY_INFO, filterPalette } from '../lib/palette.ts';
+import { freeSpot } from '../lib/flow.ts';
 import { BLOCK_MIME, GRID } from './Canvas.tsx';
 
 export function Palette() {
   const [query, setQuery] = useState('');
   const groups = useMemo(() => filterPalette(blocks, query), [query]);
-  const { screenToFlowPosition } = useReactFlow();
-  const added = useRef(0);
+  const { screenToFlowPosition, getNodes } = useReactFlow();
 
-  /** Keyboard / click path: drop the block in the middle of the visible canvas. */
+  /**
+   * Keyboard / click path: drop the block in the middle of the visible canvas, or to the right of it when a
+   * block is already there, so blocks never land on top of each other (left to right, like the sound).
+   */
   const addAtCentre = (def: BlockDef) => {
     const el = document.querySelector('.canvas-wrap');
     const r = el?.getBoundingClientRect();
     const p = r ? screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 };
-    const k = added.current++ % 6;
     const snap = (v: number) => Math.round(v / GRID) * GRID;
-    patchStore.getState().addNode(def.type, { x: snap(p.x - 80 + k * 32), y: snap(p.y - 40 + k * 32) });
+    patchStore.getState().addNode(def.type, freeSpot(getNodes(), snap(p.x - 80), snap(p.y - 40), GRID));
   };
 
   const onDragStart = (e: DragEvent, def: BlockDef) => {

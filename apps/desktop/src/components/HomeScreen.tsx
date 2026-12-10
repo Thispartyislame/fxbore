@@ -6,6 +6,7 @@ import type { LessonProgress } from '../lessons/lessonStore.ts';
 import { useUi } from '../store/ui.ts';
 import { usePatch } from '../store/index.ts';
 import { getStartScreen, setStartScreen } from '../lib/startScreen.ts';
+import { buildLabel } from '../buildInfo.ts';
 import { fileLabel, listRecent, removeRecent, type RecentProject } from '../lib/recent.ts';
 import { confirmReplace, newPatch, openProjectText, openRecipe, type NewPatchKind } from '../lib/project.ts';
 import { RECIPES, type Recipe } from '../lib/recipes.ts';
@@ -74,10 +75,11 @@ export function HomeButton({ onClick }: { onClick: () => void }) {
       className="btn home-btn"
       onClick={onClick}
       title="Home: lessons, new patch, open, recent patches"
+      aria-label="Home"
       data-testid="home-button"
     >
       <HouseIcon />
-      Home
+      <span className="tb-home">Home</span>
     </button>
   );
 }
@@ -456,6 +458,13 @@ export function HomeScreen({ onWelcomeAgain }: { onWelcomeAgain: () => void }) {
             />
             Next time, open straight to the editor (Home stays one click away, top left)
           </label>
+          <span
+            className="home-build"
+            title="Which build of FXCore Studio this is. Mention it when you report a problem."
+            data-testid="home-build"
+          >
+            {buildLabel()}
+          </span>
         </footer>
       </div>
     </dialog>

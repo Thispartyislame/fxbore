@@ -1,6 +1,6 @@
 /**
  * UI sweep (Steve: "Check the ui for anything sized wrong or incorrect"). Visits every screen and state at
- * 1280x720, 1366x768, 1920x1080 and 1366x768 at deviceScaleFactor 2, in both themes, and runs the audit in
+ * 900x600, 1093x614, 1280x720, 1366x768, 1920x1080 and 1366x768 at deviceScaleFactor 2, in both themes, and runs the audit in
  * e2e/ui-audit.ts on each: overflow, text cut short, overlapping controls, controls under 24 px, text under
  * 12 px, things off screen that can't be reached, WCAG AA contrast and stretched icons.
  *
@@ -31,6 +31,9 @@ const SIZES = [
   { width: 1366, height: 768, dpr: 1 },
   { width: 1920, height: 1080, dpr: 1 },
   { width: 1366, height: 768, dpr: 2 },
+  // A 1366x768 laptop at Windows' 125% scaling, and the narrowest window the desktop app allows (minWidth).
+  { width: 1093, height: 614, dpr: 1 },
+  { width: 900, height: 600, dpr: 1 },
 ] as const;
 
 /**
@@ -43,6 +46,12 @@ const ALLOW: { kind: IssueKind; el: RegExp; screen?: RegExp; why: string }[] = [
   // menus covering what is under them, glossary words inside sentences, and icons hidden from screen readers
   // (3:1). Add an entry here only with the reason it is not a bug, e.g.
   //   { kind: 'small-text', el: /react-flow__attribution/, why: 'third-party credit, styled by the library' },
+  {
+    kind: 'small-target',
+    el: /data-testid=port-/,
+    screen: /Awkward Teen Phase|editor bypassed|live guitar|send to a client/,
+    why: "In a short window (614 px) the recipe is taller than the canvas, so a block's port can sit just above the bottom tabs. The canvas pans: dragging it up moves the port away from the tabs.",
+  },
 ];
 
 interface Found extends Issue {
@@ -213,6 +222,11 @@ for (const size of SIZES) {
         await page.waitForTimeout(300);
         await s.check('editor Awkward Teen Phase');
         await editorTabs(s, 'Awkward Teen Phase');
+        // Whole pedal Off: the top bar shows "Bypassed".
+        await page.getByTestId('bypass').click();
+        await expect(page.getByTestId('bypassed')).toBeVisible();
+        await s.check('editor bypassed');
+        await page.getByTestId('bypass').click();
         // "Send to a client…" (Simulator tab; editorTabs ends there): the dialog with the recipe's 9 labels.
         await page.getByTestId('send-client').click();
         await expect(page.getByTestId('send-client-dialog')).toBeVisible();

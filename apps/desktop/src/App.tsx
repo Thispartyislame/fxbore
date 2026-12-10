@@ -4,6 +4,7 @@ import { isUnknown } from './services.ts';
 import { patchStore, useCompiled, usePatch } from './store/index.ts';
 import type { LearnMode } from './lib/learnMode.ts';
 import { useUi } from './store/ui.ts';
+import { useControls } from './store/controls.ts';
 import { meterLevel, percentText, UNKNOWN_WHY } from './lib/resources.ts';
 import { Palette } from './components/Palette.tsx';
 import { Canvas } from './components/Canvas.tsx';
@@ -40,7 +41,7 @@ function TimeBudgetChip() {
         title={`Time per sample: unknown. ${UNKNOWN_WHY.insclks}`}
         data-testid="budget-chip"
       >
-        Time per sample <strong>unknown</strong>
+        Time<span className="tb-long"> per sample</span> <strong>unknown</strong>
       </span>
     );
   }
@@ -52,7 +53,7 @@ function TimeBudgetChip() {
       title={TIME_TIP}
       data-testid="budget-chip"
     >
-      Time per sample <strong>{percentText(used, avail)}</strong>
+      Time<span className="tb-long"> per sample</span> <strong>{percentText(used, avail)}</strong>
     </span>
   );
 }
@@ -64,6 +65,8 @@ export function App() {
   const canUndo = usePatch((s) => s.past.length > 0);
   const canRedo = usePatch((s) => s.future.length > 0);
   const programName = usePatch((s) => s.graph.globals.programName);
+  // "Bypassed" takes room in the top bar: the bar makes space for it (see app.css).
+  const bypassed = useControls((s) => !s.controls.enabled);
   useUndoShortcuts();
 
   useEffect(() => {
@@ -77,9 +80,10 @@ export function App() {
    * Lesson 1; experienced users get the quick tour. Unsaved work is asked about first.
    */
   const firstLaunch = async (m: LearnMode) => {
-    choose(m);
     useUi.setState({ welcomeAgain: false });
     if (!(await confirmReplace(m === 'beginner' ? 'start the first lesson' : 'take the tour'))) return;
+    // Only now: a cancelled "Save first?" leaves Learn mode as it was.
+    choose(m);
     useUi.setState({ home: false });
     const first = lessonById(FIRST_LESSON);
     if (m === 'beginner' && first) startLesson(first);
@@ -89,7 +93,7 @@ export function App() {
   return (
     <ReactFlowProvider>
       <div className="app">
-        <header className="topbar">
+        <header className={`topbar${bypassed ? ' is-bypassed' : ''}`}>
           <HomeButton onClick={openHome} />
           <span className="brand">FXCore Studio</span>
           <span className="program-name" title={`Program name: ${programName}`}>
@@ -104,8 +108,13 @@ export function App() {
               onClick={() => patchStore.getState().undo()}
               disabled={!canUndo}
               title={canUndo ? 'Undo (Ctrl/Cmd+Z)' : 'Nothing to undo yet'}
+              aria-label="Undo"
             >
-              Undo
+              {/* Narrow windows show only the arrow; the name stays for screen readers and the tooltip. */}
+              <span className="tb-icon" aria-hidden="true">
+                {'\u21B6'}
+              </span>
+              <span className="tb-text">Undo</span>
             </button>
             <button
               type="button"
@@ -115,8 +124,12 @@ export function App() {
               title={
                 canRedo ? 'Redo (Shift+Ctrl/Cmd+Z)' : 'Nothing to redo: Redo brings back what Undo took away'
               }
+              aria-label="Redo"
             >
-              Redo
+              <span className="tb-icon" aria-hidden="true">
+                {'\u21B7'}
+              </span>
+              <span className="tb-text">Redo</span>
             </button>
           </div>
           <span className="spacer" />
@@ -130,9 +143,10 @@ export function App() {
             aria-pressed={learnMode === 'beginner'}
             onClick={() => choose(learnMode === 'beginner' ? 'experienced' : 'beginner')}
             title="Learn mode adds guided lessons and extra explanations."
+            aria-label={`Learn mode: ${learnMode === 'beginner' ? 'On' : 'Off'}`}
             data-testid="learn-toggle"
           >
-            Learn mode: {learnMode === 'beginner' ? 'On' : 'Off'}
+            Learn<span className="tb-long"> mode</span>: {learnMode === 'beginner' ? 'On' : 'Off'}
           </button>
           <button
             type="button"
