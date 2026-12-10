@@ -563,3 +563,48 @@ select {
   font-size: 14px;
   color: var(--text);
 }
+
+/* Press buttons and Tap while stopped: greyed out, since a press then would do nothing. */
+.toggle:disabled,
+.tap:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.press-hint {
+  color: var(--warn);
+}
+
+/* ---------- Narrow windows and phones: the Listen card goes under the pedal ---------- */
+@media (max-width: 860px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .browser-note {
+    flex: none;
+    text-align: left;
+  }
+}
+@media (max-width: 560px) {
+  .app {
+    padding: 10px;
+  }
+  .pots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .switches {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .foot-row {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .footswitch {
+    min-width: 0;
+  }
+}

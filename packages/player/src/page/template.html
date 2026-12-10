@@ -58,9 +58,12 @@
               <span class="ctl-label" id="foot-label"></span>
             </div>
           </div>
-          <p class="hint">
+          <p class="hint" id="pedal-hint" data-testid="pedal-hint">
             Drag a pot up or down, scroll over it, or use the arrow keys. Click a switch to flip it. Controls
             marked “not used” do nothing in this patch.
+          </p>
+          <p class="hint press-hint" id="press-hint" data-testid="press-hint" hidden>
+            Press Play first: the Press and Tap buttons only work while the sound is playing.
           </p>
         </section>
 
@@ -103,7 +106,7 @@
             Pick a sound below, then press Play.
           </p>
 
-          <div class="tabs" role="tablist" aria-label="What goes into the pedal">
+          <div class="tabs" id="tablist" role="tablist" aria-label="What goes into the pedal">
             <button
               type="button"
               role="tab"
