@@ -205,6 +205,21 @@ describe('lesson engine on u1-l1', () => {
     expect(JSON.parse(storage.get(PROGRESS_KEY)!)).toEqual({ 'u1-l1-signal-path': { step: 5, done: true } });
   });
 
+  it('lesson 1: deleting the Output block does not pass "cut the wire"; a new Output can be wired up', () => {
+    const { patch, L } = setupEngine();
+    L().start(script, md, { atStep: 3 }); // cut-wire
+    patch.getState().removeElements(['out']); // clicked the big block instead of the thin wire
+    expect(L().goalMet).toBe(false);
+    const o = patch.getState().addNode('io.output', { x: 400, y: 0 });
+    expect(o).not.toBe('out');
+    expect(L().goalMet).toBe(true); // no wire from Input to the Output now on the canvas
+    L().next();
+    expect(script.steps[L().stepIndex]!.id).toBe('reconnect');
+    expect(L().goalMet).toBe(false);
+    patch.getState().connect({ node: 'in', port: 'l' }, { node: o, port: 'l' });
+    expect(L().goalMet).toBe(true);
+  });
+
   it('hint ladder, show me, reset to step and skip', () => {
     const { patch, L } = setupEngine();
     L().start(script, md, { atStep: 3 }); // cut-wire

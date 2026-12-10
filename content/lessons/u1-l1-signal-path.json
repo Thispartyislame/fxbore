@@ -54,22 +54,37 @@
         }
       ],
       "goal": {
-        "kind": "not",
-        "check": {
-          "kind": "hasEdge",
-          "from": {
-            "node": "in",
-            "port": "l"
+        "kind": "all",
+        "checks": [
+          {
+            "kind": "hasNode",
+            "type": "io.input",
+            "as": "in"
           },
-          "to": {
-            "node": "out",
-            "port": "l"
+          {
+            "kind": "hasNode",
+            "type": "io.output",
+            "as": "out"
+          },
+          {
+            "kind": "not",
+            "check": {
+              "kind": "hasEdge",
+              "from": {
+                "node": "in",
+                "port": "l"
+              },
+              "to": {
+                "node": "out",
+                "port": "l"
+              }
+            }
           }
-        }
+        ]
       },
       "hints": [
-        "Click the line between the two blocks.",
-        "Once the line is highlighted, press Delete or Backspace."
+        "Click the thin line between the two blocks, not a block itself.",
+        "Once the line is highlighted, press Delete or Backspace. If a block went away, press Undo to bring it back."
       ],
       "solution": {
         "patch": "patches/empty-in-out.fxstudio"
@@ -80,15 +95,30 @@
       "textRef": "reconnect",
       "actions": [],
       "goal": {
-        "kind": "hasEdge",
-        "from": {
-          "node": "in",
-          "port": "l"
-        },
-        "to": {
-          "node": "out",
-          "port": "l"
-        }
+        "kind": "all",
+        "checks": [
+          {
+            "kind": "hasNode",
+            "type": "io.input",
+            "as": "in"
+          },
+          {
+            "kind": "hasNode",
+            "type": "io.output",
+            "as": "out"
+          },
+          {
+            "kind": "hasEdge",
+            "from": {
+              "node": "in",
+              "port": "l"
+            },
+            "to": {
+              "node": "out",
+              "port": "l"
+            }
+          }
+        ]
       },
       "hints": [
         "Start on the dot on the right edge of Input.",
