@@ -21,6 +21,11 @@ export const useControls = create<{
   setTap(down: boolean): void;
   setEnabled(on: boolean): void;
   setLeds(l: [boolean, boolean]): void;
+  /**
+   * Put the pedal back as a new pedal comes out of the box: on, switches up, pots in the middle, tap up. Called
+   * when a different patch, example pedal or lesson opens, so it doesn't play with the last patch's settings.
+   */
+  resetControls(): void;
 }>()((set, get) => {
   const patch = (p: Partial<ControlState>) => set({ controls: { ...get().controls, ...p } });
   return {
@@ -41,6 +46,9 @@ export const useControls = create<{
     },
     setEnabled(enabled) {
       patch({ enabled });
+    },
+    resetControls() {
+      set({ controls: initialControls() });
     },
     setLeds(leds) {
       const cur = get().leds;

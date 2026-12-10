@@ -3,6 +3,7 @@ import type { LessonScript, PatchGraph } from '@fxstudio/contracts';
 import { blocks, currentAudioEngine, loadProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { usePlayer } from '../store/player.ts';
+import { useControls } from '../store/controls.ts';
 import { isClip } from '../lib/sources.ts';
 import { emptyGraph } from '../store/patchStore.ts';
 import { lessonById, lessonMarkdown, lessonPatchText } from './content.ts';
@@ -47,6 +48,8 @@ export function startLesson(script: LessonScript, atStep = 0): void {
     // Storage blocked: "continue" just can't point at it.
   }
   const md = lessonMarkdown(script.markdown) ?? '';
+  // A lesson is a fresh pedal: not bypassed, switches up, pots in the middle.
+  useControls.getState().resetControls();
   lessonStore.getState().start(script, md, { atStep });
   if (!md) {
     lessonStore.setState({
@@ -58,6 +61,7 @@ export function startLesson(script: LessonScript, atStep = 0): void {
 export function startTour(): void {
   left = null;
   patchStore.getState().load(emptyGraph());
+  useControls.getState().resetControls();
   lessonStore.getState().start(TOUR, TOUR_MARKDOWN, { kind: 'tour' });
 }
 
