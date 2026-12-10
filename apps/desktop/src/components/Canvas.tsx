@@ -220,7 +220,7 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
         >
           Fit all
         </button>
-        <span className="spacer" />
+        {/* Next to the zoom buttons, not at the far right: the Live guitar strip hangs over that end. */}
         {!learn && (
           <button
             type="button"

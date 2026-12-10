@@ -136,11 +136,13 @@ export function App() {
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn theme-btn"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
           >
-            {theme === 'dark' ? 'Light' : 'Dark'} theme
+            {/* A sun or moon, not words: the top bar must fit a 1280 px window even with wide fonts. */}
+            <span aria-hidden="true">{theme === 'dark' ? '\u2600' : '\u263E'}</span>
           </button>
         </header>
         <Palette />

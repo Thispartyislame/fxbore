@@ -689,6 +689,8 @@ code {
 .diag-detail summary {
   cursor: pointer;
   width: fit-content;
+  min-height: 24px; /* a 24 px target (WCAG 2.5.8), whatever the font */
+  line-height: 24px;
 }
 .diag-detail code {
   display: block;
@@ -848,6 +850,13 @@ p.meter-warn {
   .play-source select {
     max-width: 148px; /* still fits "Strummed chords" */
   }
+}
+/* The theme switch is a sun or moon icon: a square button the size of the others. */
+.topbar .theme-btn {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-size: 16px;
+  line-height: 1;
 }
 /* Top-bar items never wrap their words; only the program name shrinks (with an ellipsis). */
 .topbar > *,
@@ -1154,6 +1163,9 @@ p.meter-warn {
 .learn-why {
   margin-left: 8px;
   font-size: 12px;
+  display: inline-block;
+  min-height: 24px; /* a 24 px target (WCAG 2.5.8), whatever the font */
+  line-height: 24px;
 }
 .learn-why-confirm {
   display: flex;
