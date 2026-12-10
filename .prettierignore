@@ -4,3 +4,5 @@ pnpm-lock.yaml
 **/src-tauri/gen/
 .claude/
 packages/player/src/template.generated.ts
+# Playwright output (local, gitignored)
+**/test-results/
