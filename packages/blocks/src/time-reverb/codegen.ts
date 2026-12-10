@@ -1,7 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitAllpass, emitReadFixed } from '../shared/delayline.ts';
+import { emitAllpass, emitReadFixed, emitWriteTowardZero } from '../shared/delayline.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
 /** Four parallel comb filters, ms. Different lengths so their echoes don't line up. */
@@ -98,6 +98,7 @@ export function codegen(ctx: CodegenContext): void {
     emit('cpy_cc', i === 0 ? sum : y, ACC);
     emit(isImm(g) ? 'multri' : 'multrr', ACC, g);
     emit('adds', ACC, xin);
+    emitWriteTowardZero(emit, t);
     emit('wrdel', c.line, ACC);
     if (i > 0) {
       emit('adds', y, sum);

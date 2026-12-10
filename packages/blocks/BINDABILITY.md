@@ -17,6 +17,8 @@ Lowering turns a binding (pot, switch, LFO, tap or wire) into a register. It app
 
 For a number, a switch gives two engineering values (`{kind:'switch', off, on}`). For a choice, it gives two option indices. DS p.18–19: each SWx input is a single bit, so one switch picks between two options. Three or more need a pot, or two switches feeding a Math block.
 
+**Switches are eased (ADR-030).** A switch jumps, so lowering eases every number setting a switch drives (a switch binding or a Switch block's output) over 5 ms, and a choice on a switch fades the block's audio outputs through a ~7 ms dip while the new choice is taken (the phaser's Speed range is exempt). "Bit-exact" below means, for a choice on a switch, within 3e-8 once the fade has settled; a number on a switch reaches the fixed value after the ease.
+
 ## Approaches
 
 - **(a) Linear.** The value already enters the code linearly (MULTRR, IS p.20, instead of MULTRI, IS p.21). This is exact apart from the last bit.
@@ -317,6 +319,8 @@ Flanger, Depth 3 ms, Speed 0.25 Hz, sines at −30 dBFS so the old peaks do not 
 | util.pan                 | 4 / 2            | 22 / 3        | 38 / 6            |                                                                                                          |
 | control.lfo              | 4 / 1            | 6 / 1         | 16 / 3            | was 15 / 3 before the Speed fix                                                                          |
 | output.led               | 3 / 0            | 17 / 3        | 33 / 6            | 28 / 5 before the follow-mode hysteresis                                                                 |
+
+ADR-030 raised some bound worst cases (instructions / core registers): drive 13 / 2 is unchanged in size, asym 36 / 6, metal 116 / 13, tilt 33 / 7, onepole 25 / 6, flanger 25 / 4, multitap 70 / 10, reverb 78 / 7, delay and comb 10 / 2, ping-pong 22 / 6. The declared costs in each block's `index.ts` are the source of truth.
 
 The worst cases add up when everything is on a control at once. The largest single block, dyn.metal, uses 111 of the 1024 instructions. Core registers are the tighter limit: the resource meter shows them, and the allocator shares sample-lifetime registers between blocks.
 

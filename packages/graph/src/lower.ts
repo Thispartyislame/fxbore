@@ -25,6 +25,7 @@ import {
   isDbLevel,
   isLengthParam,
   isRateParam,
+  isSmoothChoice,
   MAXTEMPO_HEADER_DEFAULT,
   msToSamples,
   normalizeBound,
@@ -32,6 +33,7 @@ import {
   S15_MAX,
   easeK,
   emitEase,
+  emitEaseSnap,
   TAP_LED_LONGEST_MS,
   TAP_TIMEOUT_FACTOR,
   tapScale,
@@ -65,6 +67,7 @@ import { validateGraph } from './validate.ts';
 
 export const HIDDEN_SEP = '#';
 const ZERO_PRESET_FORMAT = 'S.31'; // DS_V1 p.10, IS p.9: core registers are 32-bit S.31.
+const ACC_OP: Operand = { phys: 'ACC32' };
 
 interface WorkNode {
   id: string;
@@ -279,6 +282,23 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     }
   }
 
+  // ADR-030: a setting that follows a switch must not jump within one sample. A number setting reads the switch
+  // through an ease (one per switch, shared by all its number settings); a choice fades its block out, changes, and
+  // fades back in (emitChoiceFade).
+  const isSwitch = (nodeId: string) => work.get(nodeId)?.type === 'control.switch';
+  const easedSwitches = new Set<string>();
+  for (const w of work.values()) {
+    for (const p of w.def.params) {
+      const b = w.params[p.id]!;
+      if (b.kind === 'wire' && isSwitch(b.from.node) && !choiceCount(p)) easedSwitches.add(b.from.node);
+    }
+  }
+  let firstUsed = false;
+  const useFirst = (): Operand => {
+    firstUsed = true;
+    return { sym: FIRST_SAMPLE_SYM };
+  };
+
   // 4. Codegen per instance.
   const instances: IRInstance[] = [];
   const presets: IRPreset[] = [];
@@ -304,11 +324,30 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
 
     // Bound params: apply the binding shape up front, so codegen sees a ready normalized register.
     const boundOperand = new Map<string, Operand>();
+    const fades: Operand[] = [];
     for (const p of w.def.params) {
       const b = w.params[p.id]!;
       if (b.kind !== 'wire') continue;
-      const src: Operand = { sym: outSym(b.from.node, b.from.port) };
+      let src: Operand = { sym: outSym(b.from.node, b.from.port) };
       const from = work.get(b.from.node);
+      if (from?.type === 'control.switch') {
+        if (!choiceCount(p)) src = { sym: switchEasedSym(from.id) };
+        else if (!isSmoothChoice(w.type, p) && w.def.outputs.some((o) => o.type === 'audio')) {
+          const fade = emitChoiceFade(
+            emit,
+            code,
+            addRes,
+            presets,
+            useFirst(),
+            id,
+            p,
+            src,
+            g.globals.sampleRate,
+          );
+          src = fade.held;
+          fades.push(fade.gain);
+        }
+      }
       const dst: Operand = { sym: `${id}::param.${p.id}` };
       if (from?.type === 'control.tap' && (p.unit === 'ms' || p.unit === 'Hz')) {
         // A time or a rate on tap tempo (ADR-023), from a Tap binding or a wired Tap Tempo block.
@@ -407,6 +446,17 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
     };
     try {
       w.def.codegen(ctx);
+      if (easedSwitches.has(id))
+        emitSwitchEase(emit, code, addRes, presets, useFirst(), id, g.globals.sampleRate);
+      for (const gain of fades) {
+        for (const o of w.def.outputs) {
+          if (o.type !== 'audio') continue;
+          const out: Operand = { sym: outSym(id, o.id) };
+          code.push({ comment: `${o.label}: faded while a choice on a switch changes (ADR-030)` });
+          emit('multrr', out, gain);
+          emit('cpy_cc', out, ACC_OP);
+        }
+      }
     } catch (e) {
       diagnostics.push({
         severity: 'error',
@@ -420,7 +470,8 @@ export function lower(g: PatchGraph, defs: BlockDefs): { ir: IR; diagnostics: Di
   }
 
   raiseMaxTempo(instances, work, g.globals.sampleRate, diagnostics, presets);
-  addBypass(instances, presets, g.globals.sampleRate);
+  if (addBypass(instances, presets, g.globals.sampleRate, { sym: FIRST_SAMPLE_SYM })) firstUsed = true;
+  if (firstUsed) endFirstSample(instances, presets);
 
   return {
     ir: { ...header, instances, presets },
@@ -518,8 +569,10 @@ const OUT_TO_IN: Record<string, string> = { OUT0: 'IN0', OUT1: 'IN1' }; // IS p.
  *   ANDI ACC32, 0x8000       (IS p.31)  ENABLEDB, bit 15 (DS_V1 p.18)
  *   XORI ACC32, 0x8000       (IS p.31)  set while the pedal is off
  *   SLS ACC32, 16            (IS p.16)  0x8000 << 16 overflows and saturates to 0x7FFFFFFF; 0 stays 0: the target
- *   emitEase, 8 instructions  -> h (two persistent registers, both preset to 0 in the header, .CREG IS p.45, so the
- *                                program starts on)
+ *   CPY_CC target, ACC32     (IS p.23)
+ *   emitEaseSnap, 6 instructions (ADR-030): on the program's first sample both stages jump to the target, so a
+ *                                program loaded while the pedal is off starts off, with no burst of the effect
+ *   emitEase, 8 instructions  -> h (two persistent registers, both preset to 0 in the header, .CREG IS p.45)
  * The multiplies keep the 32 MSBs (IS p.20-21; floor in our emulator), so h falls all the way to exactly 0 while the
  * pedal is on, and every Output then writes the effect bit for bit as before. While off, h settles a few dozen
  * steps below 0x7FFFFFFF: a few 1e-8 of the effect still leak through (measured about -147 dB).
@@ -527,12 +580,14 @@ const OUT_TO_IN: Record<string, string> = { OUT0: 'IN0', OUT1: 'IN1' }; // IS p.
  *   MULTRR w, h; SUBS w, ACC32; CPY_CC t, ACC32   (IS p.20, p.15, p.23)  t = wet - h * wet
  *   CPY_CS ACC32, INn; MULTRR ACC32, h            (IS p.23, p.20)        h * dry
  *   ADDS ACC32, t; CPY_SC OUTn, ACC32             (IS p.15, p.24)
- * Cost: 12 instructions once, 7 per channel instead of 1, two persistent and one temporary core register.
+ * Cost: 19 instructions once (12 before ADR-030), 7 per channel instead of 1, two persistent and two temporary core
+ * registers, plus the first-sample flag (endFirstSample).
  * UNVERIFIED: that ENABLEDB reads 1 while the pedal is on (DS_V1 p.18 gives only "debounced level"), and whether a
  * given pedal also has a relay or true bypass; if it does, this bypass is never heard but does no harm.
  */
-function addBypass(instances: IRInstance[], presets: IRPreset[], fs: number): void {
+function addBypass(instances: IRInstance[], presets: IRPreset[], fs: number, firstSample: Operand): boolean {
   const h: Operand = { sym: BYPASS_SYM };
+  const s1: Operand = { sym: BYPASS_EASE_SYM };
   const acc: Operand = { phys: 'ACC32' };
   let first = true;
   for (const inst of instances) {
@@ -555,12 +610,17 @@ function addBypass(instances: IRInstance[], presets: IRPreset[], fs: number): vo
           inst.resources.push({ sym, cls: 'coreReg', lifetime: 'persistent' });
           presets.push({ sym, value: 0, format: ZERO_PRESET_FORMAT });
         }
+        const target: Operand = { sym: `${inst.nodeId}::bypass.target` };
+        inst.resources.push({ sym: target.sym, cls: 'coreReg', lifetime: 'sample' });
         code.push({ comment: 'Footswitch: fade toward the clean input while the pedal is off (ENABLE)' });
         op('cpy_cs', acc, { phys: 'SWITCH' });
         op('andi', acc, { imm: 0x8000 });
         op('xori', acc, { imm: 0x8000 });
         op('sls', acc, { imm: 16 });
-        emitEase(op, { sym: BYPASS_EASE_SYM }, h, bypassK(fs));
+        op('cpy_cc', target, acc);
+        code.push({ comment: 'Footswitch: on the first sample, start where the footswitch is (ADR-030)' });
+        emitEaseSnap(op, firstSample, s1, h, target);
+        emitEase(op, s1, h, bypassK(fs), target);
       }
       if (!inst.resources.some((r) => r.sym === tSym)) {
         inst.resources.push({ sym: tSym, cls: 'coreReg', lifetime: 'sample' });
@@ -578,6 +638,127 @@ function addBypass(instances: IRInstance[], presets: IRPreset[], fs: number): vo
     }
     inst.code = code;
   }
+  return !first;
+}
+
+/** The register that holds all ones on the program's first sample and 0 after it (ADR-030). */
+export const FIRST_SAMPLE_SYM = `${HIDDEN_SEP}start::first`;
+
+/**
+ * ADR-030: the first-sample flag. Preset to all ones in the header (`.creg rN -1` is stored as raw bits, ADR-012
+ * probes), cleared at the very end of the program's code, after every reader:
+ *   XOR first, first; CPY_CC first, ACC32   (IS p.31, p.23)
+ * 2 instructions and one persistent core register per program.
+ */
+function endFirstSample(instances: IRInstance[], presets: IRPreset[]): void {
+  const last = instances[instances.length - 1];
+  if (!last) return;
+  const first: Operand = { sym: FIRST_SAMPLE_SYM };
+  last.resources.push({ sym: FIRST_SAMPLE_SYM, cls: 'coreReg', lifetime: 'persistent' });
+  presets.push({ sym: FIRST_SAMPLE_SYM, value: -1, format: 'int' });
+  last.code.push({ comment: 'The first sample is over (ADR-030)' });
+  last.code.push({ op: 'xor', args: [{ ...first }, { ...first }] });
+  last.code.push({ op: 'cpy_cc', args: [{ ...first }, { ...ACC_OP }] });
+}
+
+/** How long a number setting takes to follow a switch, 10 % to 90 % (ADR-030). */
+export const SWITCH_EASE_MS = 5;
+/** How long a block fades out (and back in) when a choice on a switch changes, 10 % to 90 % (ADR-030). */
+export const CHOICE_FADE_MS = 2;
+/** A choice changes once its block has faded below this (2^-12, -72 dB) (ADR-030). */
+export const CHOICE_QUIET = 1 / 4096;
+
+/** The register that holds a switch's eased output (ADR-030). */
+export function switchEasedSym(nodeId: string): string {
+  return `${nodeId}::out.eased`;
+}
+
+type AddRes = (r: ResourceRequest) => void;
+type EmitFn = (op: string, ...args: Operand[]) => void;
+
+/**
+ * ADR-030: a switch block (or a switch binding's hidden one) that drives a number setting eases its 0 / full output
+ * through two one-poles in a row (emitEase), 10-90 % in SWITCH_EASE_MS, into switchEasedSym; every number setting
+ * the switch drives reads that instead of the raw output. On the first sample the ease starts where the switch is
+ * (emitEaseSnap). 14 instructions and two persistent core registers per switch. Choice settings keep the raw output.
+ */
+function emitSwitchEase(
+  emit: EmitFn,
+  code: IRInstance['code'],
+  addRes: AddRes,
+  presets: IRPreset[],
+  first: Operand,
+  id: string,
+  fs: number,
+): void {
+  const out: Operand = { sym: outSym(id, 'out') };
+  const s1: Operand = { sym: `${id}::out.ease` };
+  const s2: Operand = { sym: switchEasedSym(id) };
+  for (const s of [s1, s2]) {
+    addRes({ sym: s.sym, cls: 'coreReg', lifetime: 'persistent' });
+    presets.push({ sym: s.sym, value: 0, format: ZERO_PRESET_FORMAT });
+  }
+  code.push({
+    comment: `Ease the switch over ${SWITCH_EASE_MS} ms, so the settings it moves don't click (ADR-030)`,
+  });
+  emitEaseSnap(emit, first, s1, s2, out);
+  emitEase(emit, s1, s2, easeK(SWITCH_EASE_MS, fs), out);
+}
+
+/**
+ * ADR-030: a choice (filter type, number of stages, ...) on a switch can't move gradually, so the block fades out,
+ * the choice changes while it is silent, and the block fades back in. `raw` is the switch's 0 / full output; `held`
+ * is the choice the block uses; `gain` (preset full) multiplies each of the block's audio outputs afterwards.
+ *   held changes to raw when last sample's gain was below CHOICE_QUIET, or on the first sample:
+ *     ADDSI gain, -CHOICE_QUIET; SRA ACC32, 31; OR ACC32, first; CPY_CC m, ACC32   (IS p.15, p.17, p.30, p.23)
+ *     XOR raw, held; AND ACC32, m; XOR ACC32, held; CPY_CC held, ACC32           (IS p.31, p.30, p.31, p.23)
+ *   the gain's target is full while held = raw, else 0:
+ *     XOR raw, held; SR ACC32, 30; XORI ACC32, 1; SLS ACC32, 31                  (IS p.31, p.17, p.31, p.16)
+ *     (raw and held are 0 or 0x7FFFFFFF: 0x7FFFFFFF >> 30 = 1; 1 << 31 saturates to 0x7FFFFFFF)
+ *   emitEase, 10-90 % in CHOICE_FADE_MS -> gain
+ * 20 instructions, then 2 per audio output (MULTRR out, gain; CPY_CC out, ACC32: IS p.20, p.23); three persistent
+ * core registers and one temporary.
+ */
+function emitChoiceFade(
+  emit: EmitFn,
+  code: IRInstance['code'],
+  addRes: AddRes,
+  presets: IRPreset[],
+  first: Operand,
+  id: string,
+  p: ParamDef,
+  raw: Operand,
+  fs: number,
+): { held: Operand; gain: Operand } {
+  const held: Operand = { sym: `${id}::param.${p.id}.held` };
+  const s1: Operand = { sym: `${id}::fade.${p.id}.ease` };
+  const gain: Operand = { sym: `${id}::fade.${p.id}` };
+  const m: Operand = { sym: `${id}::fade.${p.id}.now` };
+  addRes({ sym: held.sym, cls: 'coreReg', lifetime: 'persistent' });
+  presets.push({ sym: held.sym, value: 0, format: ZERO_PRESET_FORMAT });
+  for (const s of [s1, gain]) {
+    addRes({ sym: s.sym, cls: 'coreReg', lifetime: 'persistent' });
+    presets.push({ sym: s.sym, value: 2 ** 31 - 1, format: 'int' });
+  }
+  addRes({ sym: m.sym, cls: 'coreReg', lifetime: 'sample' });
+  code.push({ comment: `${p.label}: change only while faded out (ADR-030)` });
+  emit('addsi', gain, { imm: -CHOICE_QUIET });
+  emit('sra', ACC_OP, { imm: 31 });
+  emit('or', ACC_OP, first);
+  emit('cpy_cc', m, ACC_OP);
+  emit('xor', raw, held);
+  emit('and', ACC_OP, m);
+  emit('xor', ACC_OP, held);
+  emit('cpy_cc', held, ACC_OP);
+  code.push({
+    comment: `${p.label}: fade out over ${CHOICE_FADE_MS} ms when the switch moves, back in once changed`,
+  });
+  emit('xor', raw, held);
+  emit('sr', ACC_OP, { imm: 30 });
+  emit('xori', ACC_OP, { imm: 1 });
+  emit('sls', ACC_OP, { imm: 31 });
+  emitEase(emit, s1, gain, easeK(CHOICE_FADE_MS, fs));
+  return { held, gain };
 }
 
 /** Binding shape (engineering units) -> normalized emitShape input, clamped to what S.15 can express. */

@@ -38,17 +38,18 @@ export const filterTilt: BlockDef = {
       taper: 'log',
       bindable: true,
       docs: {
-        what: 'The pitch the see-saw balances on: sounds well below it move one way, sounds well above it the other.',
+        what: 'The pitch the see-saw balances on: sounds well below it move one way, sounds well above it the other, and sounds at the Pivot stay as loud as they were.',
         low: '200 to 400 Hz: most of the guitar counts as "high", so tilting mostly changes the bass.',
         mid: '600 to 1200 Hz: the middle of the guitar, a balanced tone control.',
         high: '2000 to 4000 Hz: only the top counts as "high", so tilting mostly changes the sparkle.',
         sensibleRange:
-          '500 to 1500 Hz for a general tone control. On a pot the chip works the filter out from a close fit (within 0.1% of the shown frequency).',
+          '500 to 1500 Hz for a general tone control. On a pot the chip works the filter out from a close fit (within about 1% of the shown frequency).',
       },
     },
   ],
-  // Unbound: up to 18 instructions, 4 core registers. Tilt and Pivot on controls: 26 and 5.
-  cost: { instructions: 26, coreRegs: 5 },
+  // Tilt and Pivot on controls: 33 instructions and 7 core registers (ADR-030: the bilinear split at Pivot x 2^t,
+  // +7 and +2).
+  cost: { instructions: 33, coreRegs: 7 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -64,9 +65,10 @@ export const filterTilt: BlockDef = {
     ],
     underTheHood: {
       concept:
-        'A smoothing filter splits the sound into lows and highs at the Pivot. The highs are multiplied by 2 ' +
+        'A smoothing filter splits the sound into lows and highs. The highs are multiplied by 2 ' +
         'to the power of the tilt and the lows by 2 to the power of minus the tilt, so at full tilt one side ' +
-        'doubles (+6 dB) while the other halves (-6 dB). When a pot or LFO moves Tilt, the chip works those powers ' +
+        'doubles (+6 dB) while the other halves (-6 dB). The split point slides up or down a little with the ' +
+        'tilt, so the Pivot itself always stays at the same loudness. When a pot or LFO moves Tilt, the chip works those powers ' +
         'out every sample with its built-in power-of-two instruction.',
       diagram: 'In -> [smooth] -> lows x 2^-t;  In - lows = highs x 2^t;  Out = sum',
     },

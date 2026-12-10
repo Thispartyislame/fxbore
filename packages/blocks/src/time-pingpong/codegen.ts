@@ -1,7 +1,7 @@
 // Instructions cited to "FX Core Instruction Set" v1.2 (IS).
 import type { CodegenContext } from '@fxstudio/contracts';
 import { ACC, DELAY_WORDS_MAX, emitter, isImm, msToSamples, s15 } from '../shared/fx.ts';
-import { emitDelayOffset, emitReadFixed } from '../shared/delayline.ts';
+import { emitDelayOffset, emitReadFixed, emitWriteTowardZero } from '../shared/delayline.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 import { boundAsLength } from '../shared/bound.ts';
 
@@ -65,6 +65,7 @@ export function codegen(ctx: CodegenContext): void {
     if (isImm(fb)) emit('multri', b, { imm: s15(fb.imm / 100) });
     else emit('multrr', b, fb);
     emit('adds', ACC, input);
+    emitWriteTowardZero(emit, ctx.alloc('wr', { cls: 'coreReg', lifetime: 'sample' }));
     emit('wrdel', lineL, ACC);
   }
   emit('wrdel', lineR, a);

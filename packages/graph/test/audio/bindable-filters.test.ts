@@ -117,8 +117,9 @@ describe('filter.shelf: Corner and Mode on a pot or a switch', () => {
     expect(off[1]!).toBeGreaterThan(-1);
     expect(on[0]!).toBeGreaterThan(-1);
     expect(on[1]!).toBeLessThan(-10);
-    expect(potLow).toEqual(off);
-    expect(potHigh).toEqual(on);
+    // ADR-030: the switch passes through a fade gain of full scale (1 - 2^-31); the pot does not.
+    potLow.forEach((v, i) => expect(v).toBeCloseTo(off[i]!, 5));
+    potHigh.forEach((v, i) => expect(v).toBeCloseTo(on[i]!, 5));
     const fixedHigh = at(c('high'), pots());
     on.forEach((v, i) => expect(v).toBeCloseTo(fixedHigh[i]!, 6));
   });
@@ -152,7 +153,8 @@ describe('filter.onepole: Mode on a pot or a switch, with hysteresis', () => {
         controls: switches(on),
       }).l;
       const b = run(chainOf('filter.onepole', { ...p, mode: c(mode) }), { n: 4800, left: sine(300, 0.3) }).l;
-      expect(maxAbsDiff(a, b), mode).toBe(0);
+      // ADR-030: a choice on a switch passes through a fade gain of full scale (1 - 2^-31), a few 1e-8 off.
+      expect(maxAbsDiff(a, b), mode).toBeLessThan(1e-7);
     }
   });
   it('a pot resting near the middle does not flicker between the two types', () => {
@@ -229,7 +231,8 @@ describe('filter.svf: Resonance and Mode on a pot or a switch', () => {
         n: 2400,
         left: sine(1000, 0.2),
       }).l;
-      expect(maxAbsDiff(a, b), mode).toBe(0);
+      // ADR-030: a choice on a switch passes through a fade gain of full scale (1 - 2^-31), a few 1e-8 off.
+      expect(maxAbsDiff(a, b), mode).toBeLessThan(1e-7);
     }
   });
 });

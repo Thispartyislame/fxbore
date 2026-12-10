@@ -4,7 +4,8 @@
 // "in the spirit of" modern scooped high-gain metal distortion. None of it is copied from a circuit, schematic or
 // another product; we had no source we could cite for the values of any particular pedal.
 import type { CodegenContext, Operand } from '@fxstudio/contracts';
-import { ACC, emitScale, emitter, isImm } from '../shared/fx.ts';
+import { ACC, emitScale, emitter, isImm, s15 } from '../shared/fx.ts';
+import { dcK } from '../filter-dcblock/codegen.ts';
 import { svfF } from '../dyn-chainsaw/codegen.ts';
 import {
   bandIsFlat,
@@ -27,6 +28,12 @@ export const METAL_STAGE_DB_SPAN = 33;
 export const METAL_PRE_HP_HZ = 250;
 export const METAL_INTER_LP_HZ = 6000;
 export const METAL_POST_LP_HZ = 7500;
+/**
+ * DC blocker after the clippers (ADR-030). A plucked low note comes out of the two clipping stages lopsided: its
+ * average sits well away from 0 and follows the note (-0.16 at the defaults, -0.44 with Low at 100%, because the Low
+ * shelf boosts it too). That is heard as a thump at each note and makes one side of the wave clip first.
+ */
+export const METAL_DC_HZ = 10;
 /** Shelf corners of Low and High. */
 export const METAL_LOW_HZ = 120;
 export const METAL_HIGH_HZ = 3000;
@@ -69,8 +76,10 @@ export function emitMidF(
 /**
  * Scooped metal distortion:
  *   In -> high-pass 250 Hz -> x stage gain -> soft clip -> low-pass 6 kHz -> x stage gain -> soft clip
- *      -> low-pass 7.5 kHz -> (to 1/32 scale) -> Low shelf 120 Hz -> Mid peak (sweepable) -> High shelf 3 kHz
- *      -> x Level -> (back to full scale) -> Out
+ *      -> low-pass 7.5 kHz -> DC blocker 10 Hz -> (to 1/32 scale) -> Low shelf 120 Hz -> Mid peak (sweepable)
+ *      -> High shelf 3 kHz -> x Level -> (back to full scale) -> Out
+ * The DC blocker is filter.dcblock's (SUBS post, dc; MULTRI ACC32, k; ADDS ACC32, dc; CPY_CC dc, ACC32; SUBS post, dc;
+ * IS p.15, p.21, p.14, p.23): 5 instructions and one persistent register.
  * Same stages as dyn.chainsaw (stages.ts); the mid band's F comes from emitMidF when Mid Frequency is bound.
  */
 export function codegen(ctx: CodegenContext): void {
@@ -104,6 +113,12 @@ export function codegen(ctx: CodegenContext): void {
   emitSoftClip(emit, u);
   emit('cpy_cc', u, ACC);
   emitLowPass(emit, u, post, lpK(METAL_POST_LP_HZ, fs));
+  const dc = ctx.alloc('dc', { cls: 'coreReg', lifetime: 'persistent' });
+  emit('subs', post, dc);
+  emit('multri', ACC, { imm: s15(dcK(METAL_DC_HZ, fs)) });
+  emit('adds', ACC, dc);
+  emit('cpy_cc', dc, ACC);
+  emit('subs', post, dc);
   emit('multri', ACC, { imm: 1 / 2 ** EQ_SHIFT });
   emit('cpy_cc', x, ACC);
 

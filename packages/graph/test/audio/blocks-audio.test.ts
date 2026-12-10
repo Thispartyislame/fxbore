@@ -220,20 +220,21 @@ describe('control.pot', () => {
 });
 
 describe('control.switch (UNVERIFIED: emulator assumes SWnDB = 1 while pressed)', () => {
+  // A switch eases over 5 ms (ADR-030), so each reading is taken 1000 samples (14 time constants) after a change.
   it('momentary: on (about 1.0) only while switch 2 is held', () => {
     const o = run(probe(['sw', 'control.switch', { index: c(2) }]), {
-      n: 300,
+      n: 4000,
       left: () => PROBE_IN,
       controls: [
         { at: 100, set: { switches: [true, false, false, false, false] } }, // switch 1: ignored
-        { at: 150, set: { switches: [false, true, false, false, false] } },
-        { at: 200, set: { switches: [false, false, false, false, false] } },
+        { at: 1100, set: { switches: [false, true, false, false, false] } },
+        { at: 2100, set: { switches: [false, false, false, false, false] } },
       ],
     });
     expect(ctlValue(o.l[99] as number)).toBe(0);
-    expect(ctlValue(o.l[149] as number)).toBe(0);
-    expect(ctlValue(o.l[199] as number)).toBeCloseTo(1, 4);
-    expect(ctlValue(last(o.l))).toBe(0);
+    expect(ctlValue(o.l[1099] as number)).toBe(0);
+    expect(ctlValue(o.l[2099] as number)).toBeCloseTo(1, 4);
+    expect(ctlValue(last(o.l))).toBeCloseTo(0, 4);
   });
 
   it('toggle: each press flips it, releasing does nothing', () => {
@@ -242,15 +243,15 @@ describe('control.switch (UNVERIFIED: emulator assumes SWnDB = 1 while pressed)'
       set: { switches: [down, false, false, false, false] as [boolean, boolean, boolean, boolean, boolean] },
     });
     const o = run(probe(['sw', 'control.switch', { mode: c('toggle') }]), {
-      n: 400,
+      n: 4200,
       left: () => PROBE_IN,
-      controls: [press(100, true), press(150, false), press(250, true), press(300, false)],
+      controls: [press(100, true), press(150, false), press(2100, true), press(2150, false)],
     });
     expect(ctlValue(o.l[99] as number)).toBe(0);
-    expect(ctlValue(o.l[120] as number)).toBeCloseTo(1, 4);
-    expect(ctlValue(o.l[200] as number)).toBeCloseTo(1, 4);
-    expect(ctlValue(o.l[260] as number)).toBe(0);
-    expect(ctlValue(last(o.l))).toBe(0);
+    expect(ctlValue(o.l[1100] as number)).toBeCloseTo(1, 4);
+    expect(ctlValue(o.l[2099] as number)).toBeCloseTo(1, 4);
+    expect(ctlValue(o.l[3100] as number)).toBeCloseTo(0, 4);
+    expect(ctlValue(last(o.l))).toBeCloseTo(0, 4);
   });
 });
 
@@ -309,9 +310,13 @@ describe('filter.onepole', () => {
     const w = (2 * Math.PI * f) / FS;
     return db((1 - a) / Math.sqrt(1 - 2 * a * Math.cos(w) + a * a));
   };
-  // High-pass is x - y: H = a (1 - z^-1) / (1 - a z^-1).
+  // High-pass is x - y with its own a (ADR-030): H = a (1 - z^-1) / (1 - a z^-1), -3 dB exactly at fc.
+  const hpA = (fc: number) => {
+    const cw = Math.cos((2 * Math.PI * fc) / FS);
+    return 1 / (cw + Math.sqrt((1 - cw) * (3 - cw)));
+  };
   const hpDb = (fc: number, f: number) => {
-    const a = Math.exp((-2 * Math.PI * fc) / FS);
+    const a = hpA(fc);
     const w = (2 * Math.PI * f) / FS;
     return db((a * 2 * Math.sin(w / 2)) / Math.sqrt(1 - 2 * a * Math.cos(w) + a * a));
   };
@@ -326,12 +331,12 @@ describe('filter.onepole', () => {
     expect(gainDb(g, 100)).toBeGreaterThan(-0.1); // the lows pass
   });
 
-  it('high-pass 1 kHz: about -3.6 dB at the cutoff, at least 10 dB down at a quarter of it, highs pass', () => {
+  it('high-pass 1 kHz: -3 dB at the cutoff, at least 10 dB down at a quarter of it, highs pass', () => {
     const g = chain('filter.onepole', { mode: c('highpass'), freq: c(1000) });
     expect(gainDb(g, 1000)).toBeCloseTo(hpDb(1000, 1000), 1);
-    expect(Math.abs(gainDb(g, 1000) - -3)).toBeLessThanOrEqual(1);
+    expect(Math.abs(gainDb(g, 1000) - -3.01)).toBeLessThanOrEqual(0.05);
     expect(gainDb(g, 250)).toBeLessThanOrEqual(-10);
-    // A one-pole high-pass only reaches 0 dB at half the sample rate: -0.6 dB at 12 kHz (formula above).
+    // A one-pole high-pass only reaches 0 dB at half the sample rate (formula above).
     expect(gainDb(g, 12000)).toBeCloseTo(hpDb(1000, 12000), 1);
     expect(gainDb(g, 12000)).toBeGreaterThan(-1);
   });
@@ -445,11 +450,11 @@ describe('dyn.drive', () => {
   const curve = (params: Record<string, ParamBinding>) =>
     run(chain('dyn.drive', params), { n: xs.length, left: (i) => xs[i] as number }).l;
 
-  it('0 dB drive, 0 dB level: the soft-clip curve 1.5x - 0.5x^3', () => {
+  it('0 dB drive, 0 dB level: the soft-clip curve 1.5u - 0.5u^3 of u = x / 1.5 (slope 1 for small signals)', () => {
     const y = curve({ drive: c(0), level: c(0) });
     for (let i = 0; i < xs.length; i += 37) {
-      const x = Math.fround(xs[i] as number);
-      expect(y[i]).toBeCloseTo(1.5 * x - 0.5 * x ** 3, 3);
+      const u = Math.fround(xs[i] as number) / 1.5;
+      expect(y[i]).toBeCloseTo(1.5 * u - 0.5 * u ** 3, 3);
     }
   });
 
@@ -469,8 +474,8 @@ describe('dyn.drive', () => {
     }
   });
 
-  it('small signals get 1.5 x drive x level louder (12 dB, -6 dB: 1.5 x 3.98 x 0.501)', () => {
+  it('small signals get drive x level louder (12 dB, -6 dB: 3.98 x 0.501; ADR-030)', () => {
     const o = run(chain('dyn.drive', { drive: c(12), level: c(-6) }), { n: 4, left: () => 0.01 });
-    expect(last(o.l) / 0.01).toBeCloseTo(1.5 * 10 ** (12 / 20) * 10 ** (-6 / 20), 1);
+    expect(last(o.l) / 0.01).toBeCloseTo(10 ** (12 / 20) * 10 ** (-6 / 20), 2);
   });
 });

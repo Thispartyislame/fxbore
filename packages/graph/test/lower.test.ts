@@ -5,6 +5,7 @@ import {
   addNode,
   BYPASS_EASE_SYM,
   BYPASS_SYM,
+  FIRST_SAMPLE_SYM,
   connect,
   createGraph,
   dbToRatio,
@@ -199,6 +200,8 @@ describe('lower', () => {
       // ADR-028: every program with an Output gets the footswitch bypass registers, starting on (0 = not bypassed).
       { sym: BYPASS_EASE_SYM, value: 0, format: 'S.31' },
       { sym: BYPASS_SYM, value: 0, format: 'S.31' },
+      // ADR-030: all ones on the first sample, so the bypass starts where ENABLE is.
+      { sym: FIRST_SAMPLE_SYM, value: -1, format: 'int' },
     ]);
   });
 
@@ -249,6 +252,7 @@ describe('lower', () => {
       { sym: 'gain#amount::lfo.F', value: (2 * Math.PI * 3) / 48000, format: 'S.31' },
       { sym: BYPASS_EASE_SYM, value: 0, format: 'S.31' }, // ADR-028
       { sym: BYPASS_SYM, value: 0, format: 'S.31' },
+      { sym: FIRST_SAMPLE_SYM, value: -1, format: 'int' }, // ADR-030
     ]);
   });
 

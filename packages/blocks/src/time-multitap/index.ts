@@ -86,8 +86,9 @@ export const timeMultitap: BlockDef = {
     },
   ],
   // Unbound: up to 22 instructions, 3 core registers. Fade on a control: up to +4 and +2 (f^2, f^3). Echoes on a
-  // control: every count is built and one picked. Everything on controls: 61 and 9.
-  cost: { instructions: 61, coreRegs: 9, delayWords: 14402 },
+  // control: every count is built and one picked. Everything on controls: 70 and 10 (ADR-030: half-level echoes
+  // and the feedback write rounded toward zero).
+  cost: { instructions: 70, coreRegs: 10, delayWords: 14402 },
   codegen,
   breaksCycles: true,
   docs: {
@@ -105,14 +106,14 @@ export const timeMultitap: BlockDef = {
       concept:
         "The block keeps the last 300 ms of sound in the chip's echo memory and listens back to it at several " +
         'points (taps) at once. With 4 echoes and Time at 300 ms, the taps are 75, 150, 225 and 300 ms back. ' +
-        'Each tap is made quieter by the Fade amount, they are added together, and part of the last tap is ' +
-        'written back into the memory so the pattern repeats.',
+        'The first tap is played at half loudness and each later one is made quieter again by the Fade amount. ' +
+        'They are added together, and part of the last tap is written back into the memory so the pattern repeats.',
       diagram:
         'In -> (+) -> [echo memory] -> taps at 1/n, 2/n ... n/n of Time -> x fade -> sum -> Echoes;  last tap x Repeats -> (+)',
     },
     commonMistakes: [
       'Plugging only the Echoes output into the Output: you hear the echoes but not your playing. Use a Mixer.',
-      'High Repeats with Fade at 100%: the echoes add up and can clip. Turn Repeats or Fade down.',
+      'Each echo starts at half the loudness of your playing, so the pattern is not louder than you. With Repeats high and Fade at 100%, long held notes can still stack up and distort: turn Repeats or Fade down.',
       'Using it together with a long Delay: both need lots of echo memory, and the chip may run out.',
     ],
     related: {

@@ -191,8 +191,9 @@ describe('specific codegen', () => {
   });
 
   it('dyn.drive: soft clip keeps immediates in S.15', () => {
+    // Drive 0 dB still scales by 1 / 1.5, the clip's small-signal slope (ADR-030).
     expect(ops(runCodegen(dynDrive, { drive: 0, level: 0 }))).toEqual([
-      'cpy_cc',
+      'multri',
       'cpy_cc',
       'multrr',
       'multri',

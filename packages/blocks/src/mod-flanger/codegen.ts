@@ -2,6 +2,7 @@
 import type { CodegenContext } from '@fxstudio/contracts';
 import { boundAsRate, chorusDepth } from '../shared/bound.ts';
 import { ACC, emitter, isImm, s15 } from '../shared/fx.ts';
+import { emitWriteTowardZero } from '../shared/delayline.ts';
 import { setupLfo } from '../shared/lfo.ts';
 import { emitMix } from '../util-mixer/codegen.ts';
 
@@ -68,6 +69,7 @@ export function codegen(ctx: CodegenContext): void {
       emit('multrr', last, fb);
       emit('adds', ACC, t);
     }
+    emitWriteTowardZero(emit, ctx.alloc('wr', { cls: 'coreReg', lifetime: 'sample' }));
     emit('wrdel', line, ACC);
     depth.emitR15(emit);
     emit('chr', lfo.sel, line);

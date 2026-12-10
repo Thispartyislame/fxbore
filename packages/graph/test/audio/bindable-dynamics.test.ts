@@ -43,10 +43,11 @@ function smallGainDb(type: string, params: Record<string, ParamBinding>, p: numb
 const log = (s: string) => console.log(s);
 
 describe.each([
-  // type, max drive dB, other params, small-signal factor after the drive (soft clip slope x level)
-  ['dyn.drive', 36, { level: c(-6) }, 1.5 * dbr(-6)],
+  // type, max drive dB, other params, small-signal factor after the drive (level only: ADR-030 divides the soft
+  // clip's slope out of the drive, so a quiet note gets exactly Drive plus Level)
+  ['dyn.drive', 36, { level: c(-6) }, dbr(-6)],
   ['dyn.hardclip', 40, { level: c(-9) }, dbr(-9)],
-  ['dyn.asym', 30, { level: c(-6), bias: c(25) }, 1.5 * (1 - 0.25 ** 2) * dbr(-6)],
+  ['dyn.asym', 30, { level: c(-6), bias: c(25) }, dbr(-6)],
 ] as const)('%s: Drive on a pot', (type, max, others, k) => {
   it(`small sounds are raised by the drive: 0, ${max / 2} and ${max} dB at pot 0, 0.5 and 1`, () => {
     for (const p of [0, 0.5, 1]) {

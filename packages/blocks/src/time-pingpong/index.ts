@@ -67,7 +67,8 @@ export const timePingpong: BlockDef = {
       },
     },
   ],
-  cost: { instructions: 18, coreRegs: 5, delayWords: 19204 },
+  // ADR-030: +4 instructions and +1 register to round the feedback write toward zero.
+  cost: { instructions: 22, coreRegs: 6, delayWords: 19204 },
   codegen,
   breaksCycles: true,
   docs: {

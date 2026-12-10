@@ -263,7 +263,87 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
         {
           "args": [
             {
+              "sym": "out::bypass.target",
+            },
+            {
               "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "Footswitch: on the first sample, start where the footswitch is (ADR-030)",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.target",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::amount",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.target",
             },
             {
               "sym": "#bypass::ease",
@@ -508,6 +588,31 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
           ],
           "op": "cpy_sc",
         },
+        {
+          "comment": "The first sample is over (ADR-030)",
+        },
+        {
+          "args": [
+            {
+              "sym": "#start::first",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "xor",
+        },
+        {
+          "args": [
+            {
+              "sym": "#start::first",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
       ],
       "nodeId": "out",
       "resources": [
@@ -524,7 +629,17 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
         {
           "cls": "coreReg",
           "lifetime": "sample",
+          "sym": "out::bypass.target",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
           "sym": "out::bypass.wetpart",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#start::first",
         },
       ],
       "title": "Output",
@@ -542,6 +657,11 @@ exports[`lower > M1 patch: IR snapshot 1`] = `
       "format": "S.31",
       "sym": "#bypass::amount",
       "value": 0,
+    },
+    {
+      "format": "int",
+      "sym": "#start::first",
+      "value": -1,
     },
   ],
   "sampleRate": 48000,
@@ -607,7 +727,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "sym": "in::out.l",
             },
             {
-              "imm": 0.9952679263837431,
+              "imm": 0.6635119509224954,
             },
           ],
           "op": "multri",
@@ -915,6 +1035,163 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           ],
           "op": "cpy_cc",
         },
+        {
+          "comment": "Ease the switch over 5 ms, so the settings it moves don't click (ADR-030)",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.out",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.ease",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.eased",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.eased",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.out",
+            },
+            {
+              "sym": "sw::out.ease",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.ease",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.eased",
+            },
+          ],
+          "op": "subs",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 0.01389382734587663,
+            },
+          ],
+          "op": "multri",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "sw::out.eased",
+            },
+          ],
+          "op": "adds",
+        },
+        {
+          "args": [
+            {
+              "sym": "sw::out.eased",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
       ],
       "nodeId": "sw",
       "resources": [
@@ -927,6 +1204,16 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "cls": "coreReg",
           "lifetime": "persistent",
           "sym": "sw::state",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "sw::out.ease",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "sw::out.eased",
         },
       ],
       "title": "Switch",
@@ -1513,6 +1800,50 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
         {
           "args": [
             {
+              "sym": "delay::wr",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 31,
+            },
+          ],
+          "op": "sra",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "imm": 65535,
+            },
+          ],
+          "op": "andi",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "delay::wr",
+            },
+          ],
+          "op": "add",
+        },
+        {
+          "args": [
+            {
               "sym": "delay::line",
             },
             {
@@ -1540,6 +1871,11 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           "size": 28802,
           "sym": "delay::line",
         },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
+          "sym": "delay::wr",
+        },
       ],
       "title": "Delay",
     },
@@ -1566,7 +1902,7 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
               "phys": "ACC32",
             },
             {
-              "sym": "sw::out.out",
+              "sym": "sw::out.eased",
             },
           ],
           "op": "multrr",
@@ -1660,7 +1996,87 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
         {
           "args": [
             {
+              "sym": "out::bypass.target",
+            },
+            {
               "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "comment": "Footswitch: on the first sample, start where the footswitch is (ADR-030)",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.target",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::ease",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::ease",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "and",
+        },
+        {
+          "args": [
+            {
+              "phys": "ACC32",
+            },
+            {
+              "sym": "#bypass::amount",
+            },
+          ],
+          "op": "or",
+        },
+        {
+          "args": [
+            {
+              "sym": "#bypass::amount",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
+        {
+          "args": [
+            {
+              "sym": "out::bypass.target",
             },
             {
               "sym": "#bypass::ease",
@@ -1905,6 +2321,31 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
           ],
           "op": "cpy_sc",
         },
+        {
+          "comment": "The first sample is over (ADR-030)",
+        },
+        {
+          "args": [
+            {
+              "sym": "#start::first",
+            },
+            {
+              "sym": "#start::first",
+            },
+          ],
+          "op": "xor",
+        },
+        {
+          "args": [
+            {
+              "sym": "#start::first",
+            },
+            {
+              "phys": "ACC32",
+            },
+          ],
+          "op": "cpy_cc",
+        },
       ],
       "nodeId": "out",
       "resources": [
@@ -1921,7 +2362,17 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
         {
           "cls": "coreReg",
           "lifetime": "sample",
+          "sym": "out::bypass.target",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "sample",
           "sym": "out::bypass.wetpart",
+        },
+        {
+          "cls": "coreReg",
+          "lifetime": "persistent",
+          "sym": "#start::first",
         },
       ],
       "title": "Output",
@@ -1938,6 +2389,16 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
     {
       "format": "S.31",
       "sym": "sw::state",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "sw::out.ease",
+      "value": 0,
+    },
+    {
+      "format": "S.31",
+      "sym": "sw::out.eased",
       "value": 0,
     },
     {
@@ -1964,6 +2425,11 @@ exports[`lower > a whole M2 pedal lowers without errors (snapshot) 1`] = `
       "format": "S.31",
       "sym": "#bypass::amount",
       "value": 0,
+    },
+    {
+      "format": "int",
+      "sym": "#start::first",
+      "value": -1,
     },
   ],
   "sampleRate": 48000,
