@@ -204,7 +204,7 @@ describe('mod.phaser: Speed and Speed range', () => {
       expect(Math.abs(fast / (4 * want) - 1), `pot ${p} fast`).toBeLessThan(0.002);
     }
     log(`mod.phaser Speed on Pot 1, Speed range on Switch 2: ${rows.join('; ')}`);
-  });
+  }, 30_000); // several seconds of emulated audio; the macOS CI runner took 5.9 s (2026-12-10)
 
   it('Speed range on a switch is bit-exact against the fixed range, with Speed fixed or on a pot', () => {
     const n = 9600;
