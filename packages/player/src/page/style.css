@@ -245,6 +245,16 @@ h2 {
 .ctl.is-unused .toggle:not(.is-on) {
   color: var(--text-dim);
 }
+/* A press button (ADR-029): round like a footswitch cap, dashed until held, never left lit. */
+.toggle.press {
+  border-radius: 999px;
+  border-style: dashed;
+  touch-action: none;
+  user-select: none;
+}
+.toggle.press.is-on {
+  border-style: solid;
+}
 .foot-row {
   display: flex;
   align-items: flex-start;

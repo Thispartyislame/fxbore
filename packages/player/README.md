@@ -48,6 +48,10 @@ the bundles. `test/render.test.ts` fails when any of them changes without a rebu
 - The listening stage (Headphones: stereo, left output in both ears, right output in both ears) is a
   splitter and a merger after the engine and its meters, as in `apps/desktop/src/audio/engine.ts`.
 - Live input opens only after the client picks an interface. It is released on Stop.
+- Switches listed in `payload.pressSwitches` (ADR-029: a toggle-mode Switch block reads them) are press
+  buttons, down only while held (pointer, Space or Enter), like Tap, with a "Press" label. They start up.
+  Only whole numbers 0..4 count (`src/page/press.ts`); a file without the field shows every switch as an
+  on/off latch, as before.
 - With `?test` in the address, the page exposes `window.__fxplayer` (what each ear hears, the controls, the
   sample rate) for `apps/desktop/e2e/player.spec.ts`. Without it, nothing is exposed.
 - No network: the page fetches nothing. The policy sets `connect-src 'none'`, and tests check that the file
