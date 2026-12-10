@@ -14,6 +14,7 @@ import {
 } from '../src/index.ts';
 import { PLAYER_TEMPLATE } from '../src/template.generated.ts';
 import { createPressHold, MIN_PRESS_MS, pressSwitchesOf } from '../src/page/press.ts';
+import { wheelStep } from '../src/page/wheel.ts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -192,5 +193,18 @@ describe('the committed template', () => {
         'packages/audio/src/clips.ts',
       ]),
     );
+  });
+});
+
+describe('wheelStep', () => {
+  it('turns a pot in proportion to the scroll, at most 5 % per event, up for scrolling up', () => {
+    expect(wheelStep({ deltaY: -100, deltaMode: 0 })).toBeCloseTo(0.02, 6);
+    expect(wheelStep({ deltaY: 100, deltaMode: 0 })).toBeCloseTo(-0.02, 6);
+    // 25 one-pixel trackpad events used to slam the knob from 50 % to 100 %.
+    expect(25 * wheelStep({ deltaY: -1, deltaMode: 0 })).toBeLessThan(0.01);
+    expect(wheelStep({ deltaY: -3, deltaMode: 1 })).toBeCloseTo(0.0198, 6);
+    expect(wheelStep({ deltaY: -1, deltaMode: 2 })).toBe(0.05);
+    expect(wheelStep({ deltaY: 5000, deltaMode: 0 })).toBe(-0.05);
+    expect(wheelStep({ deltaY: Number.NaN, deltaMode: 0 })).toBe(0);
   });
 });

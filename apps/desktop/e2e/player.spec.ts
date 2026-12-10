@@ -443,7 +443,14 @@ test('controls show their labels; the others say "not used"; switches and tap re
     page.evaluate(
       () => (window as unknown as { __fxplayer: { controls(): { tap: boolean } } }).__fxplayer.controls().tap,
     );
+  // Tap only works while the sound plays (a press while stopped would never reach the program).
   const tap = page.getByTestId('tap');
+  await expect(tap).toBeDisabled();
+  await expect(tap).toHaveAttribute('title', /Press Play first/);
+  await expect(page.getByTestId('press-hint')).toBeVisible();
+  await playSine(page);
+  await expect(tap).toBeEnabled();
+  await expect(page.getByTestId('press-hint')).toBeHidden();
   await tap.focus();
   await page.keyboard.down('Space');
   expect(await ctl()).toBe(true);
@@ -774,4 +781,300 @@ test('Awkward Teen Phase plays in the player as on the emulator, through a seque
 test('writes a player file for the real-Safari check', async () => {
   test.skip(!process.env.PLAYER_FIXTURE_OUT, 'only when PLAYER_FIXTURE_OUT is set');
   writeFileSync(process.env.PLAYER_FIXTURE_OUT!, readFileSync(potPlayer()));
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// Bug hunt fixes (player): each test failed on the player before its fix.
+
+/** Input L -> Delay -> Output Left: 1000 ms, feedback 35 %. Only the echoes reach the output. */
+function delayPlayer(): string {
+  let g = createGraph('echo', 'Echo');
+  for (const n of [
+    blockNode('io.input', 'in'),
+    blockNode('time.delay', 'dl', { time: 1000, feedback: 35 }),
+    blockNode('io.output', 'out'),
+  ])
+    g = addNode(g, n);
+  g = connect(g, { node: 'in', port: 'l' }, { node: 'dl', port: 'in' }, BLOCKS);
+  g = connect(g, { node: 'dl', port: 'out' }, { node: 'out', port: 'l' }, BLOCKS);
+  return writePlayer(payloadFor(toolchain.toHex(compileGraph(g)), { controls: [] }));
+}
+
+/** Input L -> Output Left, and an LED block that is always on (Light 1). */
+function ledPlayer(): string {
+  let g = createGraph('light', 'Light');
+  for (const n of [
+    blockNode('io.input', 'in'),
+    blockNode('io.output', 'out'),
+    blockNode('output.led', 'led'),
+  ])
+    g = addNode(g, n);
+  g = connect(g, { node: 'in', port: 'l' }, { node: 'out', port: 'l' }, BLOCKS);
+  return writePlayer(payloadFor(toolchain.toHex(compileGraph(g)), { controls: [], usesLeds: true }));
+}
+
+test('press buttons and Tap are greyed out while stopped, so a press is never silently lost', async ({
+  page,
+}) => {
+  await openPlayer(page, togglePlayer());
+  const s1 = page.getByTestId('switch-0');
+  await expect(s1).toBeDisabled();
+  await expect(page.getByTestId('tap')).toBeDisabled();
+  await expect(page.getByTestId('press-hint')).toContainText('Press Play first');
+  await playSine(page);
+  await expect(s1).toBeEnabled();
+  await expect(page.getByTestId('press-hint')).toBeHidden();
+  await s1.click();
+  await page.waitForTimeout(400);
+  expect(await outMax(page, 600)).toBeGreaterThan(-12.5);
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await expect(s1).toBeDisabled();
+  await expect(s1).toHaveAttribute('aria-pressed', 'false');
+  // A click on the greyed-out button changes nothing.
+  await s1.click({ force: true });
+  await expect(s1).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Stop then Play starts the patch afresh: no old echoes, press switches off again', async ({ page }) => {
+  // The toggle: on before Stop, off again after Play (as switching the pedal on).
+  await openPlayer(page, togglePlayer());
+  await playSine(page);
+  await page.getByTestId('switch-0').click();
+  await page.waitForTimeout(400);
+  const on = await outMax(page, 600);
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await page.getByTestId('play').click();
+  await playing(page);
+  await page.waitForTimeout(400);
+  const after = await outMax(page, 600);
+  console.log(`toggle: on ${on}, after Stop/Play ${after} dBFS`);
+  expect(on).toBeGreaterThan(-12.5);
+  expect(after).toBeLessThan(-90);
+
+  // The echo: a tone for 2.5 s, Stop, then Play with no input. Nothing may come out.
+  await openPlayer(page, delayPlayer());
+  await playSine(page);
+  await page.waitForTimeout(2500);
+  expect(await outMax(page, 300)).toBeGreaterThan(-40);
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await page.getByTestId('tab-file').click(); // no file chosen: silence goes in
+  await page.getByTestId('play').click();
+  await playing(page);
+  const tail = await outMax(page, 2500);
+  console.log(`echo after Stop/Play with no input: ${tail} dBFS`);
+  expect(tail).toBeLessThan(-90);
+});
+
+test('the lights go out on Stop and come back on Play', async ({ page }) => {
+  await openPlayer(page, ledPlayer());
+  const led = page.getByTestId('led-0');
+  await expect(led).not.toHaveClass(/is-on/);
+  await playSine(page);
+  await expect(led).toHaveClass(/is-on/);
+  await page.getByTestId('play').click();
+  await expect(page.getByTestId('play')).toHaveText('▶ Play');
+  await page.waitForTimeout(1000);
+  await expect(led).not.toHaveClass(/is-on/);
+  await expect(led).toHaveAttribute('aria-label', 'Light 1 off');
+  // The program still has the light on: Play shows it again.
+  await page.getByTestId('play').click();
+  await playing(page);
+  await expect(led).toHaveClass(/is-on/, { timeout: 2000 });
+  await expect(led).toHaveAttribute('aria-label', 'Light 1 on');
+});
+
+test('the sound tabs work from the keyboard: arrows, Home and End', async ({ page }) => {
+  await openPlayer(page, potPlayer());
+  const tabs = ['tab-builtin', 'tab-file', 'tab-live'].map((id) => page.getByTestId(id));
+  // Only the chosen tab is a Tab stop, before and after a click.
+  const stops = () => Promise.all(tabs.map((t) => t.getAttribute('tabindex')));
+  expect(await stops()).toEqual(['0', '-1', '-1']);
+  await tabs[1]!.click();
+  expect(await stops()).toEqual(['-1', '0', '-1']);
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs[2]!).toBeFocused();
+  await expect(tabs[2]!).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#panel-live')).toBeVisible();
+  await page.keyboard.press('ArrowRight'); // round to the first
+  await expect(tabs[0]!).toBeFocused();
+  await expect(tabs[0]!).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs[2]!).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(tabs[0]!).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tabs[2]!).toHaveAttribute('aria-selected', 'true');
+  expect(await stops()).toEqual(['-1', '-1', '0']);
+});
+
+test('on a phone the Listen card goes under the pedal, and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlayer(
+    page,
+    potPlayer({
+      title: 'Awkward Teen Phase',
+      controls: [
+        ...[0, 1, 2, 3, 4, 5].map((index) => ({
+          control: { kind: 'pot' as const, index },
+          label: `A long label for pot ${index + 1}`,
+        })),
+        { control: { kind: 'switch', index: 0 }, label: 'Mode' },
+        { control: { kind: 'tap' }, label: 'Echo time' },
+        { control: { kind: 'footswitch' }, label: 'Effect on/off' },
+      ],
+      usesLeds: true,
+    }),
+  );
+  for (const tab of ['tab-builtin', 'tab-file', 'tab-live']) {
+    await page.getByTestId(tab).click();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, tab).toBeLessThanOrEqual(390);
+  }
+  const pedal = (await page.locator('.pedal-card').boundingBox())!;
+  const listen = (await page.locator('.sound-card').boundingBox())!;
+  expect(pedal.width).toBeGreaterThan(330);
+  expect(listen.y).toBeGreaterThanOrEqual(pedal.y + pedal.height);
+  // Every knob is on screen, side by side with no overlap.
+  for (const i of [0, 1, 2, 3, 4, 5]) {
+    const k = (await page.getByTestId(`pot-${i}`).boundingBox())!;
+    expect(k.x).toBeGreaterThanOrEqual(0);
+    expect(k.x + k.width).toBeLessThanOrEqual(390);
+  }
+});
+
+test('a damaged file says so and offers no Play; a cut-short file too', async ({ page }) => {
+  // Files changed after they were written (by hand, or cut short on the way).
+  const spoil = (from: string, to: string) => {
+    const file = potPlayer();
+    const html = readFileSync(file, 'utf8');
+    expect(html).toContain(from);
+    writeFileSync(file, html.replace(from, to));
+    return file;
+  };
+  await page.goto(`${pathToFileURL(spoil('"programHex":"', '"programHex":"XX')).href}?test`);
+  await expect(page.getByTestId('unsupported')).toContainText('This file is damaged');
+  await expect(page.getByTestId('play')).toBeDisabled();
+  await expect(page.getByTestId('status')).toContainText('can’t play');
+  await expect(page.locator('.pedal-card')).toBeHidden();
+
+  await page.goto(`${pathToFileURL(spoil('"initialControls":', '"lostControls":')).href}?test`);
+  await expect(page.getByTestId('unsupported')).toContainText('This file is damaged');
+  await expect(page.getByTestId('unsupported')).toContainText('starting control settings');
+  await expect(page.getByTestId('play')).toBeDisabled();
+});
+
+test('a file dropped on the drop box is read once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __decodes: number };
+    w.__decodes = 0;
+    const orig = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function (
+      this: BaseAudioContext,
+      ...args: Parameters<BaseAudioContext['decodeAudioData']>
+    ) {
+      w.__decodes++;
+      return orig.apply(this, args);
+    } as BaseAudioContext['decodeAudioData'];
+  });
+  await openPlayer(page, potPlayer());
+  await page.getByTestId('tab-file').click();
+  await page.getByTestId('play').click();
+  await playing(page);
+  const bytes = [...readFileSync(wav('dropped.wav', 1, [{ hz: 300, db: -12 }]))];
+  await page.evaluate((data) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(data)], 'dropped.wav', { type: 'audio/wav' }));
+    document
+      .getElementById('drop')!
+      .dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, bytes);
+  await expect(page.getByTestId('file-name')).toContainText('dropped.wav');
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as { __decodes: number }).__decodes)).toBe(1);
+});
+
+test('pots: a small trackpad flick moves a little, a right-button drag does nothing, the end lets the page scroll', async ({
+  page,
+}) => {
+  await openPlayer(page, potPlayer());
+  const pot = page.getByTestId('pot-1');
+  const value = async () => Number(await pot.getAttribute('data-value'));
+  expect(await value()).toBeCloseTo(0.5, 3);
+  await pot.hover();
+  for (let i = 0; i < 25; i++) await page.mouse.wheel(0, -1);
+  await expect.poll(value).toBeGreaterThan(0.5);
+  expect(await value()).toBeLessThan(0.52);
+  // A mouse-wheel notch: 2 %.
+  const before = await value();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(value).toBeCloseTo(before + 0.02, 3);
+
+  // Right-button drag: the knob stays put.
+  const box = (await pot.boundingBox())!;
+  const v0 = await value();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(box.x + box.width / 2, box.y - 60, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  expect(await value()).toBe(v0);
+
+  // At the top of its range, scrolling up over the knob is left to the page.
+  await pot.focus();
+  await page.keyboard.press('End');
+  const prevented = await pot.evaluate((el) => {
+    const up = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    el.dispatchEvent(up);
+    const down = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+    el.dispatchEvent(down);
+    return [up.defaultPrevented, down.defaultPrevented];
+  });
+  expect(prevented).toEqual([false, true]);
+});
+
+test('the pedal hint talks about press buttons when the patch has them', async ({ page }) => {
+  await openPlayer(page, togglePlayer());
+  await expect(page.getByTestId('pedal-hint')).toContainText('Press button');
+  await expect(page.getByTestId('pedal-hint')).not.toContainText('flip');
+  await openPlayer(
+    page,
+    potPlayer({ controls: [{ control: { kind: 'switch', index: 1 }, label: 'Bright' }] }),
+  );
+  await expect(page.getByTestId('pedal-hint')).toContainText('Click a switch to flip it');
+});
+
+test('an unplugged interface keeps saying it was disconnected', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'uses the Chromium fake interface');
+  // Keep hold of the opened track, so the test can "unplug" it; after that the interface is gone.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __gone: boolean };
+    w.__tracks = [];
+    w.__gone = false;
+    const md = navigator.mediaDevices;
+    const orig = md.getUserMedia.bind(md);
+    md.getUserMedia = async (c) => {
+      if (w.__gone) throw new DOMException('gone', 'NotFoundError');
+      const s = await orig(c);
+      w.__tracks.push(...s.getAudioTracks());
+      return s;
+    };
+  });
+  await openPlayer(page, potPlayer());
+  await page.getByTestId('tab-live').click();
+  const device = page.getByTestId('live-device');
+  await expect(device.locator('option')).not.toHaveCount(1);
+  await device.selectOption((await device.locator('option').nth(1).getAttribute('value'))!);
+  await page.getByTestId('play').click();
+  await playing(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __gone: boolean };
+    w.__gone = true;
+    for (const t of w.__tracks) t.dispatchEvent(new Event('ended'));
+  });
+  await expect(page.getByTestId('live-problem')).toHaveAttribute('data-code', 'lost');
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId('live-problem')).toHaveAttribute('data-code', 'lost');
+  await expect(page.getByTestId('live-problem')).toContainText('disconnected');
 });

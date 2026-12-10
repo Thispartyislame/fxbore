@@ -26,6 +26,7 @@ import { hexToImage } from '@fxstudio/fxcore-core';
 import workletCode from 'virtual:player-worklet';
 import { PAYLOAD_ELEMENT_ID, PLAYER_FACTORY_ID } from './ids.ts';
 import { createPressHold, pressSwitchesOf } from './press.ts';
+import { wheelStep } from './wheel.ts';
 
 type ListenMode = 'stereo' | 'left' | 'right';
 type SourceTab = 'builtin' | 'file' | 'live';
@@ -43,19 +44,54 @@ function readPayload(): PlayerPayload {
   return JSON.parse(el?.textContent ?? 'null') as PlayerPayload;
 }
 
+/** Say the file can't play, and take away everything that would suggest otherwise (Play, the pedal). */
 function damaged(e: unknown): never {
+  const text = `This file is damaged and can’t play. Ask for a new copy. (${errText(e)})`;
   const p = document.getElementById('unsupported');
   if (p) {
-    p.textContent = `This file is damaged and can’t play. Ask for a new copy. (${errText(e)})`;
+    p.textContent = text;
     p.hidden = false;
   }
+  const play = document.getElementById('play') as HTMLButtonElement | null;
+  if (play) {
+    play.disabled = true;
+    play.title = 'This file can’t play.';
+  }
+  const status = document.getElementById('status');
+  if (status) {
+    status.textContent = 'This file can’t play: see the message above.';
+    status.classList.add('is-problem');
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('.pedal-card, .tabs, .panel, .listen'))
+    el.hidden = true;
   throw e;
+}
+
+/** The parts of the payload the page needs before anything else, checked so a cut-short file says so. */
+function checkPayload(p: unknown): asserts p is PlayerPayload {
+  const o = p as Partial<PlayerPayload> | null;
+  if (!o || typeof o !== 'object') throw new Error('no patch data in the file');
+  if (typeof o.programHex !== 'string') throw new Error('the program is missing');
+  if (!(typeof o.sampleRate === 'number' && o.sampleRate > 0)) throw new Error('the sample rate is missing');
+  const c = o.initialControls;
+  if (
+    !c ||
+    !Array.isArray(c.pots) ||
+    c.pots.length !== 6 ||
+    !Array.isArray(c.switches) ||
+    c.switches.length !== 5
+  )
+    throw new Error('the starting control settings are missing');
+  if (o.controls !== undefined && !Array.isArray(o.controls))
+    throw new Error('the control names are damaged');
 }
 
 let payload!: PlayerPayload;
 let image!: ProgramImage;
 try {
-  payload = readPayload();
+  const p: unknown = readPayload();
+  checkPayload(p);
+  payload = p;
   image = hexToImage(payload.programHex);
 } catch (e) {
   damaged(e);
@@ -158,8 +194,12 @@ function getEngine(): Promise<Engine> {
   // Reports already on their way from the audio thread when Stop is pressed are dropped.
   engine.onMeter((m) => running && showOutMeter(m));
   engine.onInputMeter((m) => running && showInMeter(m));
-  engine.onUserOutputs(showLeds);
+  engine.onUserOutputs((leds) => running && showLeds(leds));
   engine.onLiveInputLost(() => {
+    // Forget the interface, so the next step plays silence and keeps this message, rather than trying the
+    // missing interface again and replacing it with "wasn't found".
+    live.deviceId = '';
+    $<HTMLSelectElement>('live-device').value = '';
     liveProblem('lost');
     void applySource();
   });
@@ -274,7 +314,11 @@ async function play(): Promise<void> {
   renderPlay();
   setStatus('Starting…');
   try {
+    const fresh = engineP === null;
     const e = await getEngine();
+    // Start from scratch, as the app does and as switching the pedal on does: no echoes left from before
+    // Stop, and switches that a press turns on or off start off again. (The first Play has just loaded it.)
+    if (!fresh) await e.engine.load(image);
     e.engine.setControls(controls);
     running = true;
     await applySource();
@@ -337,6 +381,7 @@ async function stop(): Promise<void> {
     }
   } finally {
     busy = false;
+    showLeds([false, false]);
     showOutMeter(null);
     showInMeter(null);
     setStatus(idleText());
@@ -448,6 +493,7 @@ function buildPots(): void {
     };
     let drag: { y: number; v: number } | null = null;
     knob.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return; // a right-click opens the menu, it doesn't turn the knob
       knob.setPointerCapture(e.pointerId);
       knob.focus();
       drag = { y: e.clientY, v: controls.pots[i]! };
@@ -463,8 +509,12 @@ function buildPots(): void {
     knob.addEventListener(
       'wheel',
       (e) => {
+        const v = controls.pots[i]!;
+        const step = wheelStep(e);
+        // At the end of the range, the wheel scrolls the page as usual.
+        if (step === 0 || (step > 0 && v >= 1) || (step < 0 && v <= 0)) return;
         e.preventDefault();
-        if (e.deltaY !== 0) set(controls.pots[i]! + (e.deltaY < 0 ? 0.02 : -0.02));
+        set(v + step);
       },
       { passive: false },
     );
@@ -497,10 +547,12 @@ function buildPots(): void {
  * Down while held, by pointer or by Space/Enter (Tap and the press switches). Lets go when the pointer is
  * cancelled or the button loses focus, so it can't stick down. Each press lasts at least MIN_PRESS_MS.
  */
-function holdable(btn: HTMLButtonElement, set: (down: boolean) => void): void {
+function holdable(btn: HTMLButtonElement, set: (down: boolean) => void, title: string): void {
   const hold = createPressHold(set);
+  // Stopping lets go at once: nothing stays held down while stopped.
+  pressable.push({ btn, title, release: () => (hold.release(), set(false)) });
   btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || btn.disabled) return;
     btn.setPointerCapture(e.pointerId);
     hold.press();
   });
@@ -510,7 +562,7 @@ function holdable(btn: HTMLButtonElement, set: (down: boolean) => void): void {
   btn.addEventListener('keydown', (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
-    if (!e.repeat) hold.press();
+    if (!e.repeat && !btn.disabled) hold.press();
   });
   btn.addEventListener('keyup', (e) => {
     if (e.key === ' ' || e.key === 'Enter') {
@@ -519,7 +571,9 @@ function holdable(btn: HTMLButtonElement, set: (down: boolean) => void): void {
     }
   });
   btn.addEventListener('blur', () => hold.release());
-  btn.addEventListener('click', () => hold.click());
+  btn.addEventListener('click', () => {
+    if (!btn.disabled) hold.click();
+  });
 }
 
 /** A switch a toggle-mode block reads (ADR-029): each press turns something on or off, like a footswitch. */
@@ -544,7 +598,7 @@ function buildPressSwitch(i: number, host: HTMLElement): void {
     sendControls();
   };
   btn.setAttribute('aria-pressed', 'false');
-  holdable(btn, set);
+  holdable(btn, set, `${number}${label ? `: ${label}` : ''}. Each press turns it on or off.`);
   wrap.append(btn);
   const main = document.createElement('span');
   main.className = 'ctl-label';
@@ -589,6 +643,18 @@ function buildSwitches(): void {
   });
 }
 
+/** The line under the pedal, worded for the kinds of switch this patch has. */
+function pedalHint(): string {
+  const latches = controls.switches.some((_, i) => !press.has(i) && labelOf(`switch:${i}`));
+  const switches =
+    press.size && latches
+      ? 'Click an On/Off switch to flip it; a Press button turns its sound on or off each time you press it, like a footswitch.'
+      : press.size
+        ? 'Each click on a Press button turns its sound on or off, like stepping on a footswitch.'
+        : 'Click a switch to flip it.';
+  return `Drag a pot up or down, scroll over it, or use the arrow keys. ${switches} Controls marked “not used” do nothing in this patch.`;
+}
+
 function buildTap(): void {
   const label = labelOf('tap');
   const wrap = $('tap-wrap');
@@ -608,7 +674,11 @@ function buildTap(): void {
     sendControls();
   };
   btn.setAttribute('aria-pressed', 'false');
-  holdable(btn, set);
+  holdable(
+    btn,
+    set,
+    label ? `Tap tempo: ${label}. Tap it in time with the music.` : 'Tap tempo does nothing in this patch.',
+  );
 }
 
 function buildFootswitch(): void {
@@ -721,6 +791,26 @@ function renderPlay(): void {
   btn.setAttribute('aria-pressed', String(running));
   btn.disabled = busy || !supported;
   btn.title = running ? 'Stop the sound.' : 'Hear the patch with the sound picked below.';
+  renderPressable();
+}
+
+/** Press buttons and Tap, with what each does while playing, so they can be turned off while stopped. */
+const pressable: Array<{ btn: HTMLButtonElement; title: string; release: () => void }> = [];
+const PRESS_WHILE_STOPPED = 'Press Play first: this button only does something while the sound is playing.';
+
+/**
+ * Press buttons and Tap work only while the sound plays (a press while stopped would never reach the program,
+ * and Play starts it afresh anyway). While stopped they are greyed out and say "Press Play first".
+ */
+function renderPressable(): void {
+  const on = running && !busy;
+  for (const p of pressable) {
+    if (!on) p.release();
+    p.btn.disabled = !on;
+    p.btn.title = on ? p.title : PRESS_WHILE_STOPPED;
+  }
+  const hint = document.getElementById('press-hint');
+  if (hint) hint.hidden = on || (press.size === 0 && !labelOf('tap'));
 }
 
 function selectTab(t: SourceTab): void {
@@ -733,6 +823,24 @@ function selectTab(t: SourceTab): void {
   }
   if (t === 'live' && !devicesListed && hasMic) void lookForInputs();
   if (running) void applySource();
+}
+
+/** The usual keys for a row of tabs: Left/Right move to the next one (round), Home/End to the ends. */
+function onTabKey(e: KeyboardEvent): void {
+  const tabs = (['builtin', 'file', 'live'] as const).filter(
+    (n) => !$<HTMLButtonElement>(`tab-${n}`).disabled,
+  );
+  const at = tabs.indexOf(tab);
+  let next: number;
+  if (e.key === 'ArrowRight') next = (at + 1) % tabs.length;
+  else if (e.key === 'ArrowLeft') next = (at - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = tabs.length - 1;
+  else return;
+  e.preventDefault();
+  const name = tabs[next]!;
+  if (name !== tab) selectTab(name);
+  $(`tab-${name}`).focus();
 }
 
 function buildBuiltin(): void {
@@ -798,6 +906,7 @@ function buildFile(): void {
   drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
   drop.addEventListener('drop', (e) => {
     e.preventDefault();
+    e.stopPropagation(); // the page's own drop handler below would read the same file again
     drop.classList.remove('is-over');
     void takeFile(e.dataTransfer?.files?.[0]);
   });
@@ -943,11 +1052,14 @@ function main(): void {
   buildTap();
   buildFootswitch();
   $('leds-wrap').hidden = !payload.usesLeds;
+  $('pedal-hint').textContent = pedalHint();
   buildBuiltin();
   buildFile();
   buildLive();
   for (const name of ['builtin', 'file', 'live'] as const)
     $(`tab-${name}`).addEventListener('click', () => selectTab(name));
+  $('tablist').addEventListener('keydown', onTabKey);
+  selectTab(tab); // only the chosen tab is in the Tab order; the arrow keys reach the others
   $('play').addEventListener('click', () => void (running ? stop() : play()));
   const listenSel = $<HTMLSelectElement>('listen');
   listenSel.title = 'Only changes what you hear on this computer. The pedal’s two outputs stay the same.';
