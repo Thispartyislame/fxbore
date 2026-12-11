@@ -139,16 +139,26 @@ function useLevelMatch() {
   const ib = rb && simImage(rb);
   const key =
     ia && ib
-      ? `${ia.digest}|${ib.digest}|${source}|${JSON.stringify(controls)}|${graph.globals.sampleRate}`
+      ? `${ia.digest}|${ib.digest}|${source}|${JSON.stringify(controls)}|${ga.globals.sampleRate}|${gb.globals.sampleRate}`
       : null;
 
   useEffect(() => {
-    if (!ab.on || !ab.matchLevels || !key || !ia || !ib) return;
+    if (!ab.on || !ab.matchLevels || !key || !ia || !ib || !ga || !gb) return;
     if (useAb.getState().match?.key === key) return;
     let live = true;
     const t = setTimeout(() => {
       useAb.getState().setMatch(useAb.getState().match, 'measuring');
-      measureInWorker([ia, ib], source, controls, graph.globals.sampleRate).then(
+      // Each side at its own sample rate (another patch file may use a different one), as the simulator plays it.
+      const rateA = ga.globals.sampleRate;
+      const rateB = gb.globals.sampleRate;
+      const measured =
+        rateA === rateB
+          ? measureInWorker([ia, ib], source, controls, rateA)
+          : Promise.all([
+              measureInWorker([ia], source, controls, rateA),
+              measureInWorker([ib], source, controls, rateB),
+            ]).then(([a, b]) => [a[0], b[0]]);
+      measured.then(
         ([la, lb]) => {
           if (!live || !la || !lb) return;
           useAb.getState().setMatch({

@@ -22,7 +22,7 @@ import {
 } from '@fxstudio/contracts';
 import { BLOCKS } from '@fxstudio/blocks';
 import { addNode, connect, createGraph, loadProjectWithInfo, lower } from '@fxstudio/graph';
-import { compile, hexToImage, runProgram, toolchain } from '@fxstudio/fxcore-core';
+import { compile, createEmulator, hexToImage, toolchain } from '@fxstudio/fxcore-core';
 import { renderPlayerHtml } from '@fxstudio/player';
 import { buildInputGainOutput, downloadText, peaksOver, pickSource, setNumber } from './helpers.ts';
 
@@ -672,7 +672,7 @@ test('a player file from before press switches still shows every switch as an on
 });
 
 /**
- * Awkward Teen Phase in the player against the same program run offline on the emulator (runProgram): the
+ * Awkward Teen Phase in the player against the same program run offline on the emulator: the
  * player must play what the chip plays. Each phase: change controls, wait 0.8 s, then the output meter's
  * lowest and highest readings over 1.5 s. Offline: the same control changes 2.3 s apart, meter blocks of
  * sampleRate / 30 samples (the engine's), peak of L and R, the first 0.8 s of each phase skipped.
@@ -735,7 +735,24 @@ test('Awkward Teen Phase plays in the player as on the emulator, through a seque
   const n = steps.length * phase;
   const sine = new Float32Array(n);
   for (let i = 0; i < n; i++) sine[i] = 10 ** (-12 / 20) * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
-  const [l, r] = runProgram(image, [sine, sine], changes, n, { sampleRate });
+  // As the player does: its first controls are set before the program loads, so the smoothed pots start at
+  // the pots (not at 0, as in runProgram) and the pot-driven LFO phases match the player's.
+  const e = createEmulator(sampleRate);
+  e.setControls(changes[0]!.controls);
+  e.load(image);
+  const l = new Float32Array(n);
+  const r = new Float32Array(n);
+  for (const [k, ch] of changes.entries()) {
+    const to = changes[k + 1]?.at ?? n;
+    e.setControls(ch.controls);
+    e.process(
+      sine.subarray(ch.at, to),
+      sine.subarray(ch.at, to),
+      l.subarray(ch.at, to),
+      r.subarray(ch.at, to),
+      to - ch.at,
+    );
+  }
   const db = (x: number) => (x > 0 ? Math.max(-120, 20 * Math.log10(x)) : -120);
   const offline = steps.map((_, k) => {
     const vals: number[] = [];

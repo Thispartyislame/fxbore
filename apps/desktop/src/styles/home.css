@@ -465,6 +465,13 @@ kbd {
   border-top: 1px solid var(--border);
   font-size: 13px;
   color: var(--text-dim);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.home-build {
+  font-size: 12px;
 }
 .home-foot label {
   display: inline-flex;

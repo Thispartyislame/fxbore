@@ -73,7 +73,6 @@ export function TransportPane() {
   const trimDb = usePlayer((s) => s.trimDb);
   const controls = useControls((s) => s.controls);
   const leds = useControls((s) => s.leds);
-  const graph = usePatch((s) => s.graph);
   const press = usePressSwitches();
   const problem = !!error || !compiled.sim.ok;
   const ctl = useControls.getState();
@@ -105,7 +104,7 @@ export function TransportPane() {
         <div className="pedal" aria-label="Virtual pedal" data-testid="pedal" data-tour="transport">
           <div className="pedal-knobs">
             {controls.pots.map((v, i) => {
-              const uses = controlUses(graph, 'pot', i, titleOf, paramLabel);
+              const uses = controlUses(played, 'pot', i, titleOf, paramLabel);
               return (
                 <Knob
                   key={i}
@@ -126,7 +125,7 @@ export function TransportPane() {
           <div className="pedal-row">
             <div className="pedal-switches" role="group" aria-label="Switches">
               {controls.switches.map((on, i) => {
-                const uses = controlUses(graph, 'switch', i, titleOf, paramLabel);
+                const uses = controlUses(played, 'switch', i, titleOf, paramLabel);
                 if (press.includes(i))
                   return (
                     <PressSwitch
@@ -135,7 +134,7 @@ export function TransportPane() {
                       down={on}
                       title={pressSwitchTitle(
                         i,
-                        switchReaders(graph, i, titleOf, paramLabel, (n) => controlBlockUses(graph, n)),
+                        switchReaders(played, i, titleOf, paramLabel, (n) => controlBlockUses(played, n)),
                       )}
                     />
                   );

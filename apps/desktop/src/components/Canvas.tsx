@@ -23,6 +23,7 @@ import { useNotice } from '../store/notice.ts';
 import { portFromHandle, readableFit, toFlowEdges, toFlowNodes, type BlockFlowNode } from '../lib/flow.ts';
 import { BlockNode } from './BlockNode.tsx';
 import { useLesson } from '../lessons/index.ts';
+import { modalOpen } from '../lib/modal.ts';
 import { useUi } from '../store/ui.ts';
 
 function GhostBlock() {
@@ -224,7 +225,7 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
         {!learn && (
           <button
             type="button"
-            className={`btn btn-small toggle-btn${showMap ? ' is-on' : ''}`}
+            className={`btn btn-small toggle-btn overview-map-btn${showMap ? ' is-on' : ''}`}
             aria-pressed={showMap}
             onClick={() => setShowMap((v) => !v)}
             title="Show or hide the small overview map in the corner"
@@ -243,6 +244,8 @@ export function Canvas({ theme }: { theme: 'dark' | 'light' }) {
           onEdgesChange={onEdgesChange}
           onNodeDragStop={onNodeDragStop}
           onDelete={onDelete}
+          // Delete/Backspace while Home or another modal covers the canvas must not remove hidden blocks.
+          onBeforeDelete={async () => !modalOpen()}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}

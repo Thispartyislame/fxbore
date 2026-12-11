@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { LESSONS } from '../lessons/content.ts';
 import { startLesson, startTour, useLesson } from '../lessons/index.ts';
 import { confirmReplace } from '../lib/project.ts';
@@ -24,9 +24,58 @@ export function LessonsMenu() {
     return () => window.removeEventListener('mousedown', close);
   }, [open]);
 
+  const button = useRef<HTMLButtonElement>(null);
+  const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  /** Move focus within the open menu (arrow keys, Home, End). */
+  const focusItem = (to: 'next' | 'prev' | 'first' | 'last') => {
+    const all = items();
+    if (all.length === 0) return;
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    const n = all.length;
+    const k =
+      to === 'first' ? 0 : to === 'last' ? n - 1 : to === 'next' ? (i + 1) % n : i <= 0 ? n - 1 : i - 1;
+    all[k]?.focus();
+  };
+  // Focus the first item when the menu opens from the keyboard (arrow key on the button).
+  const [focusFirst, setFocusFirst] = useState<'first' | 'last' | null>(null);
+  useEffect(() => {
+    if (open && focusFirst) {
+      focusItem(focusFirst);
+      setFocusFirst(null);
+    }
+  }, [open, focusFirst]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setFocusFirst(e.key === 'ArrowDown' ? 'first' : 'last');
+      } else focusItem(e.key === 'ArrowDown' ? 'next' : 'prev');
+    } else if (open && (e.key === 'Home' || e.key === 'End')) {
+      e.preventDefault();
+      focusItem(e.key === 'Home' ? 'first' : 'last');
+    }
+  };
+
   return (
-    <div className="menu" ref={ref}>
+    <div
+      className="menu"
+      ref={ref}
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        // Tabbing out of the menu closes it. (No new focus = a click somewhere, which the mousedown handler
+        // sees; some browsers don't focus a clicked button, so that case must not close the menu here.)
+        const to = e.relatedTarget as Node | null;
+        if (open && to && !ref.current?.contains(to)) setOpen(false);
+      }}
+    >
       <button
+        ref={button}
         type="button"
         className="btn"
         aria-expanded={open}

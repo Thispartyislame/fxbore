@@ -4,17 +4,29 @@
  */
 import { create } from 'zustand';
 import type { PatchGraph } from '@fxstudio/contracts';
-import { loadProject, ProjectLoadError, projectFromGraph, saveProject } from '../services.ts';
+import { blocks, loadProject, ProjectLoadError, projectFromGraph, saveProject } from '../services.ts';
 import { patchStore } from '../store/index.ts';
 import { emptyGraph } from '../store/patchStore.ts';
 import { useNotice } from '../store/notice.ts';
 import { useUi } from '../store/ui.ts';
+import { useControls } from '../store/controls.ts';
 import { saveNotice, saveUserFile } from './saveFile.ts';
 import { addRecent, type RecentProject } from './recent.ts';
 import { createUnsavedTracker } from './unsaved.ts';
 import { recipeProjectText, useOpenedRecipe, type Recipe } from './recipes.ts';
+import { leaveLesson } from '../lessons/index.ts';
 
 export const unsaved = createUnsavedTracker(patchStore);
+
+// Read-only belongs to the file it came from: any other patch that replaces the canvas (a lesson, the tour, a
+// new patch) can be saved again. `openProjectText` sets it back to the file's own value right after loading.
+patchStore.subscribe((s, prev) => {
+  if (s.loadSeq !== prev.loadSeq && useUi.getState().readOnly) useUi.setState({ readOnly: false });
+});
+
+/** Why Save is off for a file from a newer version of the app (top bar, "Save first?" and the notice). */
+export const READ_ONLY_SAVE =
+  "This file was made by a newer version of FXCore Studio, so it can't be saved here: saving would throw away the parts this version doesn't understand.";
 
 type Viewport = { x: number; y: number; zoom: number };
 let getViewport: () => Viewport = () => ({ x: 0, y: 0, zoom: 1 });
@@ -31,6 +43,11 @@ export function registerViewport(get: () => Viewport, set: (v: Viewport) => void
  * Returns true when the file was written, false when the user cancelled or it failed.
  */
 export async function saveCurrentProject(): Promise<boolean> {
+  if (useUi.getState().readOnly) {
+    // Saving here would write an older file over one made by a newer version, and lose what it added.
+    useNotice.getState().show({ severity: 'warning', message: READ_ONLY_SAVE });
+    return false;
+  }
   const { graph: g, snapshots } = patchStore.getState();
   const text = saveProject(projectFromGraph(g, getViewport(), snapshots));
   const outcome = await saveUserFile('project', g.globals.programName, text);
@@ -57,7 +74,10 @@ export function openProjectText(text: string, file?: string, opts: { recent?: bo
   const notice = useNotice.getState().show;
   try {
     const r = loadProject(text);
+    // A running lesson ends here: its "Reset step" or "Show me" would otherwise replace the file just opened.
+    leaveLesson();
     patchStore.getState().load(r.project.patch, r.project.snapshots ?? []);
+    useControls.getState().resetControls();
     useUi.setState({ readOnly: r.readOnly });
     setViewport(r.project.ui?.viewport ?? { x: 0, y: 0, zoom: 1 });
     if (opts.recent !== false) {
@@ -65,8 +85,17 @@ export function openProjectText(text: string, file?: string, opts: { recent?: bo
       if (file) entry.file = file;
       addRecent(entry);
     }
+    const missing = r.project.patch.nodes.filter((n) => !blocks.get(n.type)).length;
     const first = r.diagnostics[0];
-    if (first) notice(first);
+    if (missing > 0)
+      notice({
+        severity: 'warning',
+        message:
+          missing === 1
+            ? "This patch has a block this version of FXCore Studio doesn't know, so it can't play. Click the block to remove it."
+            : `This patch has ${missing} blocks this version of FXCore Studio doesn't know, so it can't play. Click each one to remove it.`,
+      });
+    else if (first) notice(first);
     return true;
   } catch (e) {
     if (e instanceof ProjectLoadError) notice(e.diagnostic);
@@ -103,6 +132,7 @@ function thruGraph(): PatchGraph {
 export function newPatch(kind: NewPatchKind): void {
   const g = kind === 'thru' ? thruGraph() : emptyGraph();
   patchStore.getState().load(g);
+  useControls.getState().resetControls();
   useUi.setState({ readOnly: false });
 }
 

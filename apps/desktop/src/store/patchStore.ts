@@ -60,6 +60,8 @@ export interface PatchState {
   renameSnapshot(id: string, name: string): void;
   deleteSnapshot(id: string): void;
   setLabel(nodeId: NodeId, label: string): void;
+  /** The pedal's name (`globals.programName`): used by Save, the top bar and the pedal tab. One undo step. */
+  setProgramName(name: string): void;
   setSelection(nodes: NodeId[], edges?: EdgeId[]): void;
   undo(): void;
   redo(): void;
@@ -303,6 +305,14 @@ export function createPatchStore(
         commit('Rename', (d) => {
           const n = d.nodes.find((x) => x.id === nodeId);
           if (n) n.label = label;
+        });
+      },
+
+      setProgramName(name) {
+        const v = name.trim();
+        if (!v) return;
+        commit('Rename pedal', (d) => {
+          d.globals.programName = v;
         });
       },
 

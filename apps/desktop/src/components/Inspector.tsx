@@ -3,7 +3,7 @@ import { GlossaryText } from './Glossary.tsx';
 import type { BlockDef, GraphNode, ParamDef } from '@fxstudio/contracts';
 import { blocks } from '../services.ts';
 import { patchStore, useCompiled, usePatch } from '../store/index.ts';
-import { formatValue, numberText, sliderValue, toSlider, unitLabel } from '../lib/format.ts';
+import { formatValue, numberText, sliderValue, toSlider, typedValue, unitLabel } from '../lib/format.ts';
 import { isBindable, isSugar, sugarSourceText } from '../lib/binding.ts';
 import { BindingEditor, SourcePicker } from './ParamBindingEditor.tsx';
 import { RESOURCE_INFO } from '../lib/resources.ts';
@@ -19,9 +19,12 @@ function NumberParam({ node, p, value }: { node: GraphNode; p: ParamDef; value: 
   const set = (v: number) => patchStore.getState().setParam(node.id, p.id, v);
   const commitText = () => {
     if (text === numberText(value)) return; // unchanged: keep the exact value behind the rounded text
-    const v = Number(text);
-    if (Number.isFinite(v)) set(Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, v)));
-    else setText(numberText(value));
+    const v = typedValue(text, p);
+    if (v === null) setText(numberText(value));
+    else {
+      set(v);
+      setText(numberText(v)); // shows the rounded or clamped value even when the setting didn't change
+    }
   };
   const def = typeof p.default === 'number' ? p.default : undefined;
   const defPos = def === undefined ? undefined : toSlider(p, def);
@@ -211,6 +214,31 @@ function LearnMore({ def, nodeId }: { def: BlockDef; nodeId: string }) {
   );
 }
 
+/** The pedal's name, shown when no block is selected. Save uses it for the file name. */
+function PedalName() {
+  const name = usePatch((s) => s.graph.globals.programName);
+  const [text, setText] = useState(name);
+  useEffect(() => setText(name), [name]);
+  const commit = () => {
+    if (text.trim() && text.trim() !== name) patchStore.getState().setProgramName(text);
+    else setText(name); // empty: keep the old name
+  };
+  return (
+    <label className="pedal-name">
+      <span>Pedal name</span>
+      <input
+        value={text}
+        maxLength={60}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        title="Your pedal's name. Saving uses it for the file name."
+        data-testid="pedal-name"
+      />
+    </label>
+  );
+}
+
 export function Inspector() {
   const selection = usePatch((s) => s.selection);
   const graph = usePatch((s) => s.graph);
@@ -225,9 +253,33 @@ export function Inspector() {
     body = (
       <p className="panel-hint">{selection.nodes.length} blocks selected. Press Delete to remove them.</p>
     );
+  } else if (node && !def) {
+    body = (
+      <div className="panel-hint" data-testid="inspector-missing">
+        <p>
+          <strong>This block isn&rsquo;t in this version of FXCore Studio.</strong>
+        </p>
+        <p>
+          The patch was made with a block this app doesn&rsquo;t know, so it can&rsquo;t make a sound or show
+          settings. Your pedal won&rsquo;t play until you remove it.
+        </p>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => patchStore.getState().removeElements([node.id])}
+          data-testid="inspector-missing-delete"
+        >
+          Delete this block
+        </button>
+        <p className="mono" title="The block's type, as saved in the file">
+          {node.type}
+        </p>
+      </div>
+    );
   } else if (!node || !def) {
     body = (
       <div className="panel-hint">
+        <PedalName />
         <p>Click a block on the canvas to see and change its settings here.</p>
         <p>
           New here? Every block explains itself: select one and open <em>Learn more</em>.

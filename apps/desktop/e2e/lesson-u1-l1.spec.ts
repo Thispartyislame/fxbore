@@ -87,7 +87,7 @@ test('hint ladder, show me, reset to step and skip on u1-l1', async ({ page }) =
 
   const hints = page.getByTestId('lesson-hints');
   await page.getByTestId('lesson-hint').click();
-  await expect(hints).toContainText('Click the line between the two blocks.');
+  await expect(hints).toContainText('Click the thin line between the two blocks');
   await expect(page.getByTestId('lesson-showme')).toHaveCount(0);
   await page.getByTestId('lesson-hint').click(); // stronger hint
   await expect(hints).toContainText('press Delete or Backspace');

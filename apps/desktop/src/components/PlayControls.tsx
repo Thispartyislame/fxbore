@@ -14,7 +14,7 @@ import { useLive } from '../store/live.ts';
 import { LivePanel, lookForInputs } from './LivePanel.tsx';
 import { usePlayer } from '../store/player.ts';
 import { useControls } from '../store/controls.ts';
-import { compileCached, usePatch } from '../store/index.ts';
+import { compileCached } from '../store/index.ts';
 import { useAb } from '../store/ab.ts';
 import { useUi } from '../store/ui.ts';
 import { lessonStore } from '../lessons/index.ts';
@@ -47,7 +47,8 @@ function sourceKeyNow(): string {
 export function PlayControls() {
   const played = usePlayedGraph();
   const compiled = compileCached(played);
-  const sampleRate = usePatch((s) => s.graph.globals.sampleRate);
+  // The rate of what is played: with A/B on, a side can be another patch file made for a different rate.
+  const sampleRate = played.globals.sampleRate;
   const [handle, setHandle] = useState<SimEngineHandle | null>(null);
   const engine: LiveAudioEngine | null = handle?.engine ?? null;
   const running = usePlayer((s) => s.running);
@@ -74,11 +75,22 @@ export function PlayControls() {
   }, [press]);
   useEffect(() => engine?.onUserOutputs((l) => useControls.getState().setLeds(l)), [engine]);
   useEffect(() => engine?.onMeter(setMeter), [engine]);
-  useEffect(() => engine?.setControls(controls), [engine, controls]);
+  // Only while the patch owns the engine: a block's "Preview" plays with its own fixed controls.
+  const owner = usePlayer((s) => s.owner);
   useEffect(() => {
-    handle?.setTrimDb(running ? trimDb : 0);
-    usePlayer.setState({ trimDb: running ? trimDb : 0 });
-  }, [handle, running, trimDb]);
+    if (owner === 'patch') engine?.setControls(controls);
+  }, [engine, controls, owner]);
+  // The A/B trim belongs to a program: it changes only once that side's program is the one loaded, so the old
+  // side never plays (for a moment) with the new side's trim.
+  const loadedDigest = usePlayer((s) => s.loadedDigest);
+  const wantDigest = (override ?? simImage(compiled)).digest;
+  const trimNow = useRef(0);
+  useEffect(() => {
+    if (!running) trimNow.current = 0;
+    else if (loadedDigest === wantDigest) trimNow.current = trimDb;
+    handle?.setTrimDb(trimNow.current);
+    usePlayer.setState({ trimDb: trimNow.current });
+  }, [handle, running, trimDb, loadedDigest, wantDigest]);
   useEffect(() => usePlayer.setState({ engineRate: handle ? handle.sampleRate : null }), [handle]);
 
   /** The source last sent to which engine, so the same clip isn't re-rendered and restarted for nothing. */
@@ -140,11 +152,16 @@ export function PlayControls() {
   };
 
   // Reload the program while playing, so every change is heard straight away. Audio keeps running.
+  // Switching A/B sides is one click, not a drag: load the other side at once.
+  const abSide = useAb((s) => (s.on ? s.side : null));
+  const lastSide = useRef(abSide);
   useEffect(() => {
     if (!engine || !running) return;
-    const t = setTimeout(() => void loadInto(engine, latest.current), RELOAD_DEBOUNCE_MS);
+    const sideChanged = lastSide.current !== abSide;
+    lastSide.current = abSide;
+    const t = setTimeout(() => void loadInto(engine, latest.current), sideChanged ? 0 : RELOAD_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [engine, running, compiled, override]);
+  }, [engine, running, compiled, override, abSide]);
 
   /** Get the engine for the patch's sample rate (a new AudioContext if the rate changed), load and start. */
   const startAt = async (rate: number) => {
@@ -161,7 +178,6 @@ export function PlayControls() {
   };
 
   // A block preview took the engine: the patch is no longer playing.
-  const owner = usePlayer((s) => s.owner);
   useEffect(() => {
     if (running && owner !== 'patch') {
       setRunning(false);
@@ -293,6 +309,7 @@ export function PlayControls() {
         className={`btn btn-primary play${running ? ' is-on' : ''}`}
         onClick={running ? stop : play}
         aria-pressed={running}
+        aria-label={running ? 'Stop' : 'Play my pedal'}
         title={
           running
             ? 'Stop the sound.'
@@ -301,7 +318,13 @@ export function PlayControls() {
         data-testid="play"
         data-tour="transport.play"
       >
-        {running ? '■ Stop' : '▶ Play my pedal'}
+        {running ? (
+          '■ Stop'
+        ) : (
+          <>
+            ▶ Play<span className="tb-long"> my pedal</span>
+          </>
+        )}
       </button>
       <label className="play-source" title="What goes in: the sound played into your pedal">
         <span>What goes in</span>
@@ -349,6 +372,17 @@ export function PlayControls() {
           <div className="meter-fill" style={{ width: `${level * 100}%` }} />
         </div>
       </div>
+      {!controls.enabled && (
+        <button
+          type="button"
+          className="btn btn-small bypassed-badge"
+          onClick={() => useControls.getState().setEnabled(true)}
+          title="Whole pedal is Off (bypassed): you hear your sound with no effect. Click to turn the pedal back on."
+          data-testid="bypassed"
+        >
+          Bypassed
+        </button>
+      )}
       {isLive && <LivePanel />}
       {problem && (
         <button

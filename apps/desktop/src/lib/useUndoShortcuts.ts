@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { patchStore } from '../store/index.ts';
+import { modalOpen } from './modal.ts';
 
 export type HistoryAction = 'undo' | 'redo' | 'selectAll' | null;
 
@@ -28,7 +29,8 @@ export function useUndoShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const a = historyActionFor(e);
-      if (!a || isTextField(e.target)) return;
+      // Nothing behind Home or another modal dialog is edited (the dialog's own text fields keep their undo).
+      if (!a || isTextField(e.target) || modalOpen()) return;
       e.preventDefault();
       const st = patchStore.getState();
       if (a === 'undo') st.undo();

@@ -107,3 +107,32 @@ export function readableFit(bounds: Rect, width: number, height: number): Viewpo
   if (bounds.height * zoom + 2 * FIT_EDGE_PX > height) y = FIT_EDGE_PX - bounds.y * zoom;
   return { x, y, zoom };
 }
+
+/** Size assumed for a block not drawn yet, and the space kept around blocks (flow units). */
+const NEW_BLOCK = { width: 200, height: 120 };
+const BLOCK_GAP = 24;
+
+type Placed = { position: { x: number; y: number }; measured?: { width?: number; height?: number } };
+
+/** The first spot from (x, y) going right, in steps of `step`, where a new block overlaps no block. */
+export function freeSpot(
+  nodes: readonly Placed[],
+  x: number,
+  y: number,
+  step: number,
+): { x: number; y: number } {
+  const hits = (px: number) =>
+    nodes.some((n) => {
+      const w = n.measured?.width ?? NEW_BLOCK.width;
+      const h = n.measured?.height ?? NEW_BLOCK.height;
+      return (
+        px < n.position.x + w + BLOCK_GAP &&
+        px + NEW_BLOCK.width + BLOCK_GAP > n.position.x &&
+        y < n.position.y + h + BLOCK_GAP &&
+        y + NEW_BLOCK.height + BLOCK_GAP > n.position.y
+      );
+    });
+  let px = x;
+  for (let i = 0; i < 200 && hits(px); i++) px += step;
+  return { x: px, y };
+}

@@ -19,6 +19,7 @@ import { getLearnMode, LEARN_MODE_KEY, setLearnMode } from './learnMode.ts';
 import { historyActionFor } from './useUndoShortcuts.ts';
 import {
   FIT_EDGE_PX,
+  freeSpot,
   inHandle,
   MIN_FIT_ZOOM,
   outHandle,
@@ -188,5 +189,19 @@ describe('readable fit to view', () => {
     expect(v.zoom).toBe(MIN_FIT_ZOOM);
     expect(v.x).toBe(FIT_EDGE_PX);
     expect(v.y + (160 * v.zoom) / 2).toBeCloseTo(165);
+  });
+});
+
+describe('blocks added by click or Enter', () => {
+  it('land in a free spot to the right, never on top of another block', () => {
+    expect(freeSpot([], 100, 100, 16)).toEqual({ x: 100, y: 100 });
+    const a = { position: { x: 100, y: 100 }, measured: { width: 180, height: 90 } };
+    const p = freeSpot([a], 100, 100, 16);
+    expect(p.y).toBe(100);
+    expect(p.x).toBeGreaterThanOrEqual(100 + 180 + 24);
+    const q = freeSpot([a, { position: p }], 100, 100, 16);
+    expect(q.x).toBeGreaterThanOrEqual(p.x + 200 + 24);
+    // Far enough below is free already.
+    expect(freeSpot([a], 100, 300, 16)).toEqual({ x: 100, y: 300 });
   });
 });
